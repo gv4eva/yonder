@@ -2611,6 +2611,9 @@ html .convo-view.solo > .convo-tabs {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* The sign-in card of an agent whose message waits for the sign-in, at the end of the chat. */
+.convo > li.held { white-space: normal; }
+.convo > li.held .setup { padding: 0; border-bottom: 0; }
 /* A message of the user is a round bubble with no border, as in iOS Messages, so that it is easy to read and to tap
    on the phone. The words are at 15 px, as in the prompt box, a bit larger than the 13 px of the app. */
 .convo .user {

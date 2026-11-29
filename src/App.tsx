@@ -5818,6 +5818,14 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
           <Queued key={x.q} text={x.text} pictures={x.media.length > 0 && <MediaRow media={x.media} owner={owner} />} onSend={() => stop(true, x)} onEdit={() => edit(x)} onDelete={() => edit(x, true)} />
         ))}
         {live && <UserTurn text={live} />}
+        {/* The message waits for the sign-in of the CLI or the profile of the agent (hold in bridge/main.ts). The card signs
+            in here, and the bridge sends the message when the sign-in ends.
+            shortcut: only for an agent of this computer; an agent of another computer still signs in in the Settings there. */}
+        {w.signIn && !link.far && (
+          <li className="held">
+            {w.signIn.startsWith("claude:") ? <ClaudeSetup profile={w.signIn.slice(7)} name={clis.clis.find((c) => c.id === w.signIn!.slice(7))?.name} /> : <Logins only={w.signIn} />}
+          </li>
+        )}
         {/* While the agent works, a shiny "Yondering…" shows at the end, as the spinner of Claude Code. The shine is the
             ShinyText of React Bits, as "Listening" in the talk view, with no bird in front of it. While the agent waits
             on a background task, such as a wait or a Monitor, it says "Monitoring…", and both words show when the turn
