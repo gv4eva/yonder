@@ -3249,7 +3249,8 @@ function setUp(force = false) {
 // The sign-in of Claude Code. `claude auth login` prints a link, and reads the code (`<code>#<state>`) that the page of
 // the link shows after the approval. It has no device sign-in. The page of a profile with its own folder signs in that
 // folder, as "claude:<id>".
-const CLAUDE_SIGN_IN: SignIn = { args: ["auth", "login"], url: /visit: (https:\S+)/, paste: true };
+// Claude Code prints the link on the next line: "visit:\nhttps://…", inside a terminal link.
+const CLAUDE_SIGN_IN: SignIn = { args: ["auth", "login"], url: /visit:\s*(https:\S+)/, paste: true };
 const claudeKey = (p?: Profile) => (p ? `claude:${p.id}` : "claude");
 function claudeSignIn(p?: Profile) {
   signIn(claudeKey(p), p?.name ?? "Claude Code", CLAUDE, CLAUDE_SIGN_IN, envOf(p), async () => {
