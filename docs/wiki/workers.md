@@ -243,7 +243,7 @@
     and "Claude Code". An install that fails shows its last line and Try
     again.
   - Then the bridge runs `claude auth login`. It prints "If the browser
-    didn't open, visit: <link>". That link is the manual one: its page
+    didn't open, visit:" and the link on the next line. That link is the manual one: its page
     shows a code of the form `<code>#<state>` after the approval, so it
     works on the phone and on another computer. The login reads the code
     on its stdin. `BROWSER=yonder-no-browser` names no program, so the
