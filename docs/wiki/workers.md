@@ -221,9 +221,10 @@
 - Before each start, the bridge runs `claude auth status`. With no login,
   `claude --bg` starts the session, and its only answer is "Not logged
   in · Please run /login", so the user sees an agent that never works.
-  So the start fails with "Claude Code is not signed in on <host>. The
-  Agents tab of Yonder shows the link to sign in", and the bridge starts
-  the setup below. The CLIs row of Claude Code in the Settings shows "Not
+  So the start does not run, the bridge starts the setup below, and the
+  agent waits for the sign-in with its message (see `hold` in "Sign-in
+  and install from the phone"). A run of a schedule fails with "Claude
+  Code is not signed in on <host>". The CLIs row of Claude Code in the Settings shows "Not
   installed" or "Not signed in". The login check reads only
   `"loggedIn": false`, so an old Claude Code with no `auth status`
   still starts. An `ANTHROPIC_API_KEY` passes the check, but a background
@@ -926,6 +927,20 @@
   back at each switch of project, while the default profile is signed
   in. An agent that uses the plain folder and fails still
   shows the card.
+- A message to an agent whose Claude Code or profile is signed out is not lost (`hold` in
+  `bridge/main.ts`). The agent keeps the message in its queue, waits with "Waits for the sign-in of
+  <name>", and gets `signIn` ("claude", or "claude:<profile id>"). This holds for the first task of
+  a new agent, a later message, and a turn that ends with "Please run /login" (it gets "Continue.",
+  because the transcript has the message). The conversation of the agent shows the card of that
+  sign-in at the end of the chat (`ClaudeSetup` for a profile, `Logins` for Claude Code), so the
+  user signs in there and does not go to the Settings. The end of the sign-in sends the queue
+  (`freeHeld`), on the profile of the sign-in, also when the message changed the profile. A good
+  turn on the same login frees the queue too, for a sign-in in a terminal. The agent stays after a
+  restart of the bridge, and the card comes back: `/setup?profile=` starts the sign-in while an
+  agent waits for it, because `claude auth status` can say "signed in" for an expired token. A
+  delete of the last queued message ends the wait. A run of a schedule still fails, so that its
+  push goes. `bun run check-held` checks it with a fake `claude`. Not done: other CLIs, and an
+  agent of another computer, whose card stays in the Settings of that computer.
 - `/logins`: GET gives the cards of the computer, and POST `{ id,
   action, code }` runs `login`, `install`, `code` or `cancel`
   (`cliLogin`). POST waits up to 5 seconds for the link. `/logins` and

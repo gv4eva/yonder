@@ -320,6 +320,7 @@ export type Worker = {
   mode?: string; // The permission mode, for example "bypassPermissions".
   recent?: string[];
   queue?: string[]; // Messages that wait until the worker finishes.
+  signIn?: string; // The sign-in that the queue waits for: "claude", or "claude:<profile id>" for a profile with its own account.
   agent?: string; // The type of a sub-agent, such as "general-purpose".
   // A sub-agent that the agent `parent` started with the Agent tool. It shows as the number of its agent and a letter: 21B.
   parent?: string;

@@ -433,15 +433,19 @@ try {
 
   // The default profile of a project (set_project_profile). A new agent there starts on it, list_projects shows it,
   // "default" removes it, and list_workers names the profile of each agent. The stand-in signs no profile in, so the
-  // start fails at the sign-in of the profile that it picked, and starts no agent.
-  const start = (args: Record<string, unknown>) => call("start_worker", { name: "Profile check", task: "Say hi", model: "haiku", effort: "low", ...args }).then(() => "", (e) => (e as Error).message);
+  // agent waits for the sign-in of the profile that it picked (hold), and the check removes it.
+  const start = (args: Record<string, unknown>) =>
+    call("start_worker", { name: "Profile check", task: "Say hi", model: "haiku", effort: "low", ...args }).then(
+      async (w) => (w.signIn && (await call("remove_worker", { worker: w.id })), String(w.activity ?? "")),
+      (e) => (e as Error).message,
+    );
   await call("add_project", { path: LONG });
   assert((await call("list_projects", {})).some((p: { path: string }) => p.path === LONG), "add_project and list_projects still work as old names, and list_projects gives a bare list");
   const set = await call("set_project_profile", { project: LONG, profile: "second" });
   const longProject = (await call("list_projects", { query: "long" })).find((p: { path: string }) => p.path === LONG);
   assert(set.profile === "Second" && longProject?.profile === "Second", `set_project_profile sets a profile by its name, and list_projects shows it: ${JSON.stringify(longProject)}`);
-  assert(/The profile Second is not signed in/.test(await start({ project: LONG })), "a new agent in the project starts on the profile of the project");
-  assert(/The profile Second is not signed in/.test(await start({ workspace: LONG })), "start_worker takes the workspace as `workspace` too");
+  assert(/sign-in of Second/.test(await start({ project: LONG })), "a new agent in the project starts on the profile of the project");
+  assert(/sign-in of Second/.test(await start({ workspace: LONG })), "start_worker takes the workspace as `workspace` too");
   const viaNew = (await call("list_workspaces", { query: "long" })) as { path: string; profile?: string; id?: string }[];
   assert(viaNew.find((p) => p.path === LONG)?.profile === "Second" && viaNew.every((p) => p.id), `list_workspaces gives the id and the profile: ${JSON.stringify(viaNew)}`);
   const unknownProject = await client.callTool({ name: "set_project_profile", arguments: { project: LONG, profile: "no such profile" } });

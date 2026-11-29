@@ -293,6 +293,9 @@ type Worker = {
   planned?: boolean; // A Claude Code agent in Plan mode showed its plan (ExitPlanMode), so the next message approves it.
   agent?: string; // A Claude Code agent (`--agent`), from .claude/agents of the project or of the user.
   queue?: string[]; // Messages that the worker gets as its next turn when its turn ends.
+  // The sign-in that the queue waits for, "claude" or "claude:<profile id>" (hold): the conversation shows its card, and the
+  // end of the sign-in sends the queue (freeHeld).
+  signIn?: string;
   // The earlier sessions of the worker. Each message starts a new background session, and
   // Claude Code keeps the old one in its agent view, so remove_worker deletes them all.
   past?: string[];
@@ -455,6 +458,9 @@ delete (state as { texts?: unknown }).texts;
 // An old bug left agents with their Starting ID ("new1"), so several agents had one ID, and a click on one opened
 // another. Each such agent gets its own ID.
 for (const w of state.workers) if (/^new\d+$/.test(w.id)) w.id = !w.cli && w.sessionId && !state.workers.some((x) => x.id === w.sessionId.slice(0, 6)) ? w.sessionId.slice(0, 6) : newId();
+// The card of Claude Code for an agent whose message waits for its sign-in (hold) comes back after a restart. The card of a
+// profile comes back by itself (/setup).
+if (state.workers.some((w) => w.signIn === "claude")) signedOut("claude", "Claude Code");
 // The value of `list` nearest to `value` inside the range [lo, hi] of the Settings.
 const clamp = <T extends string>(list: readonly T[], [lo, hi]: T[], value: string) =>
   list[Math.min(Math.max(list.indexOf(value as T), list.indexOf(lo)), list.indexOf(hi))];
@@ -1153,8 +1159,8 @@ function keepNum(w: Worker) {
   if (!w.num || state.workers.some((x) => x !== w && x.status !== "closed" && x.num === w.num)) w.num = freeNum();
 }
 // A new agent that the bridge lost before Claude Code started its session. An agent in another CLI keeps its log,
-// and a slow CLI can give the session ID after the start.
-state.workers = state.workers.filter((w) => w.sessionId || w.runs?.length);
+// and a slow CLI can give the session ID after the start. A new agent whose task waits for a sign-in (hold) stays.
+state.workers = state.workers.filter((w) => w.sessionId || w.runs?.length || w.signIn);
 // A restart of the computer ends each session. A running agent then waits for a message, as after stop_worker, and a
 // waiting agent keeps waiting. The mark holds the status, else the first poll finds no process and closes the agent.
 // A run of a schedule gets no mark: the poll finds it failed, and it continues (settle).
@@ -2072,6 +2078,15 @@ async function settle(w: Worker, status: Status, last: { text: string; activity:
   }
   const ownProfile = !w.cli && profileOf(w.profile)?.own ? profileOf(w.profile) : undefined;
   if (ownProfile && status !== "running" && w.status === "running" && SIGNED_OUT_CLAUDE.test(`${failure}\n${last.text}`.trim())) lostProfile(claudeDir(ownProfile));
+  // The message of a Claude Code turn that failed for its sign-in waits for the sign-in, and then goes again (hold).
+  // The transcript has the message already, so "Continue." goes, as in the retry below.
+  if (!w.cli && !w.schedule && status !== "running" && w.status === "running" && SIGNED_OUT_CLAUDE.test(`${failure}\n${last.text}`.trim())) {
+    w.queue = ["Continue.", ...(w.queue ?? [])];
+    w.signIn = claudeKey(ownProfile);
+    status = "waiting";
+  }
+  // A good turn shows that the login works again, also after a sign-in in a terminal.
+  else if (!w.cli && status === "done" && w.status === "running") freeHeld(claudeKey(ownProfile));
   // The login of Claude Code expired, and another `claude`, such as one of `ask`, refreshed it at the same moment. The turn
   // then stops at once with "Could not refresh your login because another Claude Code process is refreshing it". A
   // "Continue." a minute later works. So the queue
@@ -2223,7 +2238,7 @@ const queueTries = new Map<string, number>();
 const loginRetried = new Set<string>();
 function sendQueued(w: Worker) {
   // A run of a schedule waits for a full wake: in a dark wake the Mac sleeps again soon, and cuts the turn (awakeMac).
-  const due = () => w.queue?.length && w.status !== "running" && w.status !== "closed" && !w.marked && (!w.schedule || awakeMac());
+  const due = () => w.queue?.length && !w.signIn && w.status !== "running" && w.status !== "closed" && !w.marked && (!w.schedule || awakeMac());
   if (!due() || Date.now() - (queueTries.get(w.id) ?? 0) < 10_000) return;
   queueTries.set(w.id, Date.now());
   inTurn(w.id, async () => {
@@ -3177,7 +3192,7 @@ async function accountOf(p: Profile) {
 async function ready(p?: Profile) {
   if (p?.own && p.cli === "claude") {
     if (await accountOf(p)) return;
-    throw new Error(`The profile ${p.name} is not signed in on ${hostname()}. Sign in to it in the Settings, Profiles, ${p.name}.`);
+    throw Object.assign(new Error(`The profile ${p.name} is not signed in on ${hostname()}. Sign in to it in the Settings, Profiles, ${p.name}.`), { signIn: claudeKey(p) });
   }
   if (existsSync(CLAUDE) && (await loggedIn())) return;
   // A missing Claude Code installs only when the user asks for it (cli with install, or Install in the Agents tab). The
@@ -3188,7 +3203,7 @@ async function ready(p?: Profile) {
     throw new Error(`Claude Code is not installed on ${hostname()}. The Agents tab of the Settings can install it, or start the agent on another CLI.`);
   lostLogin("claude", "Claude Code");
   setUp();
-  throw new Error(`Claude Code is not signed in on ${hostname()}. The Agents tab of Yonder shows the card to sign in.`);
+  throw Object.assign(new Error(`Claude Code is not signed in on ${hostname()}. The Agents tab of Yonder shows the card to sign in.`), { signIn: "claude" });
 }
 // A new task with no profile of its own, and each summary, goes to the default profile. When that login of Claude Code
 // has used all of its session or its week, the work goes to the first other profile with its own account and room. An
@@ -3258,8 +3273,38 @@ function claudeSignIn(p?: Profile) {
     // The login of `claude auth login` does not set the onboarding as done, as `/login` in `claude` does. A
     // background session with no onboarding can stop at its first screens.
     editJson(claudeJson(p), (config) => (config.hasCompletedOnboarding = true));
+    freeHeld(claudeKey(p));
     return true;
   });
+}
+
+// A message to an agent whose Claude Code or profile is signed out waits in the queue of the agent, also the first task of
+// a new agent, and the conversation shows the card of that sign-in. The end of the sign-in sends the queue (freeHeld). So
+// the user signs in on the page of the agent, and the message is not lost. A run of a schedule still fails, so that its
+// check sends a push and the next start does not wait behind it.
+const holds = (w: Worker, e: unknown) => !!(e as { signIn?: string }).signIn && !w.schedule;
+function hold(w: Worker, text: string, e: unknown) {
+  if (!holds(w, e)) throw e;
+  // The text is the first turn of the queue (sendQueue, message_worker), so it goes back first.
+  w.queue = [text, ...(w.queue ?? [])];
+  const key = (e as { signIn: string }).signIn;
+  const name = key.startsWith("claude:") ? (profileOf(key.slice(7))?.name ?? "the profile") : "Claude Code";
+  Object.assign(w, { signIn: key, status: "waiting", activity: `Waits for the sign-in of ${name}`, updatedAt: Date.now() });
+  // A new agent gets its own ID now, so a later start that fails keeps the agent and its message (born in send).
+  if (starting.has(w)) starting.delete(w), (w.id = newId());
+  save();
+}
+// The queue goes on the profile of the sign-in: a message that changed the profile kept the old one when it waited (resume).
+function freeHeld(key: string) {
+  for (const w of state.workers) {
+    if (w.signIn !== key) continue;
+    delete w.signIn;
+    queueTries.delete(w.id);
+    const to = key.startsWith("claude:") ? key.slice(7) : undefined;
+    if (to && to !== w.profile && w.queue?.length) void inTurn(w.id, () => sendQueue(w, w.queue!, { profile: to })).catch((e) => console.error(`Cannot send the queue of worker ${w.id}:`, e));
+    else sendQueued(w);
+    save();
+  }
 }
 
 // A CLI that an agent found signed out gets its card in the Agents tab and one push, until its sign-in or a good turn.
@@ -3383,12 +3428,13 @@ async function send(w: Worker, args: string[]) {
     }
     if (!w.sessionId.startsWith(id)) throw new Error(`Claude Code started the session ${id}, but does not list it.`);
   } catch (e) {
-    if (born) state.workers = state.workers.filter((x) => x !== w);
+    if (born && !holds(w, e)) state.workers = state.workers.filter((x) => x !== w);
     Object.assign(w, prev);
     save();
     throw e;
   }
   if (born) (w.startId = w.id || undefined), (w.id = w.sessionId.slice(0, 6)), starting.delete(w);
+  delete w.signIn;
   keepNum(w);
   // New work goes to the top of the list.
   state.workers = [w, ...state.workers.filter((x) => x !== w)];
@@ -3581,7 +3627,7 @@ async function resume(w: Worker, text: string, change: Pick<Worker, "model" | "e
   } catch (e) {
     restore();
     save();
-    throw e;
+    return hold(w, text, e);
   }
   if (!w.cli) resumed.set(w.id, { text, at });
 }
@@ -3862,7 +3908,7 @@ async function startWorker({ project, task, name, cli, profile, effort, model, m
   // Grok does not know the topic of the PR.
   if (pr && !w.ownName) void prName(pr, about, w).then(retitle);
   if (w.cli) await runTurn(w, prompt);
-  else await send(w, [...options(w), prompt]);
+  else await send(w, [...options(w), prompt]).catch((e) => hold(w, prompt, e));
   return w;
 }
 
@@ -5517,7 +5563,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
           const i = w.queue?.findIndex((q) => q.startsWith(message)) ?? -1;
           if (i < 0) throw new Error(`Agent ${w.num} has no queued message that starts with "${message.slice(0, 60)}". It may have got it already.`);
           w.queue!.splice(i, 1);
-          if (!w.queue!.length) w.queue = undefined;
+          if (!w.queue!.length) (w.queue = undefined), delete w.signIn;
           save();
           return brief(w);
         });
@@ -8614,7 +8660,9 @@ Bun.serve({
         else if (p) claudeSignIn(p);
         else cliLogin("claude");
       } else if (p) {
-        if (!loginOf(key) && !(await accountOf(p))) claudeSignIn(p);
+        // An agent that waits for this sign-in (hold) gets the card also when the status says signed in: the token can be
+        // expired, and a restart of the bridge forgets lostDirs.
+        if (!loginOf(key) && (state.workers.some((w) => w.signIn === key) || !(await accountOf(p)))) claudeSignIn(p);
       } else if (plainNeeded() && !loginOf(key)?.error && existsSync(CLAUDE) && !claudeLoggedIn) setUp();
       const l = loginOf(key);
       res = Response.json(l && l.step !== "signed-out" ? { step: l.step, url: l.url, error: l.error } : {});
