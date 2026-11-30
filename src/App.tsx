@@ -1804,12 +1804,13 @@ export function App() {
     yonder.relay()
       .then((r: { phones?: unknown[] }) => (r.phones?.length ? localStorage.setItem("welcomed", "1") : setWelcome(true)), () => {});
   }, [online]);
-  // `paired`: a phone paired on the Welcome screen. That phone then runs the Agent and the Look steps, so the computer
-  // shows only the steps of its own, such as folder access. With no phone, the computer runs them.
-  const endWelcome = (paired: boolean) => {
+  // The computer starts its setup also after a phone paired on the Welcome screen. The phone runs the same steps, and
+  // the device that is second leaves out the Agent and the Look steps (src/Setup.tsx). A phone app from before the new
+  // setup does not open its setup after the pairing, so the computer must not wait for it.
+  const endWelcome = () => {
     localStorage.setItem("welcomed", "1");
     setWelcome(false);
-    paired ? setSetup({ ask: false }) : startSetup();
+    startSetup();
   };
   // The open settings: true for the list of the sections, or the ID of the section that opens first.
   const [settings, setSettings] = useState<boolean | string>(false);

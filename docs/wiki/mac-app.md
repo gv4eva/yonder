@@ -27,10 +27,13 @@
   the red, "Yonder", a Pair phone button and Continue without a phone.
   Pair phone asks for a code (`POST /relay`, with Touch ID on a Mac),
   and the QR code shows on the Welcome screen itself, with no dialog.
-  When a phone pairs, the screen shows its name and "Continue on your
-  phone" for 2 seconds. That phone then runs the Agent and the Look
-  steps, and the computer shows only its own steps, such as folder
-  access. With no phone, the computer runs them. The screen shows only
+  When a phone pairs, the screen shows its name for 2 seconds. Then the
+  computer starts its setup, with or without a phone. A phone that
+  paired runs the same Agent and Look steps, and the device that is
+  second leaves them out: the setup reads `onboarded` of
+  `GET /phone-config` each 2.5 seconds on those steps. The computer does
+  not wait for the phone, because a phone app from before this setup
+  opens no setup after its pairing. The screen shows only
   while the bridge has no paired phone (`GET /relay`) and `welcomed` is
   not in `localStorage`, so a Mac that already has a phone never shows
   it. An account is not necessary: the account is only for voice calls.
