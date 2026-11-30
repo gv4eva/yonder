@@ -30,7 +30,12 @@ async function scanCode() {
   try {
     return await new Promise<string>((resolve, reject) => {
       stopScan = () => void cancel().finally(() => reject(new Error("cancelled")));
-      scan(options).then((r) => resolve(r.content), reject);
+      // A device with no camera, such as an iPhone app on a Mac with no camera, gets the text of the plugin, which
+      // names the simulator (YONDER-A). The paste field shows after it.
+      scan(options).then(
+        (r) => resolve(r.content),
+        (e) => reject(/^No camera available/.test(String(e?.message ?? e)) ? new Error("This device has no camera to scan the code.") : e),
+      );
     });
   } finally {
     stopScan = () => {};

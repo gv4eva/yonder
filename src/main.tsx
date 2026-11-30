@@ -36,6 +36,7 @@ if (__SENTRY_DSN__) Sentry.init({
     /Yonder did not hear you/, // The user said nothing (YONDER-R).
     / is not (signed in|installed) on | is signed out/, // A CLI to sign in or install (YONDER-N).
     /^Yonder needs the camera/, // No camera permission (YONDER-G).
+    /^This device has no camera/, // No camera on the device (YONDER-A).
     /^The new screen needs a newer app/, // An old app (YONDER-J).
     /No web server runs there|Nothing runs on port \d+\./, // The agent did not start its dev server (YONDER-H).
     /^Put [A-Z_]+_API_KEY=/, // A computer with no key of its own and no sign-in (YONDER-X).
