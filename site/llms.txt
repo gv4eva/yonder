@@ -1,0 +1,51 @@
+# Yonder
+
+> Yonder is the gateway to your computers. Agents such as Claude Code and Codex work on your Mac, Windows PC, Linux machine or server, and you reach them from your iPhone or Android phone, a live voice call, the car or the Claude app. No account is required to start, and each message of the app is encrypted end to end.
+
+The agents run on your own computers, with your own accounts, folders, tools and logins. Each computer pairs with the phone through a QR code, and one phone stays connected to many computers. The phone and each computer encrypt each message end to end. The Claude connector is the one exception, because Claude's servers cannot encrypt end to end. The voice calls use the realtime voice API of xAI.
+
+## Open source
+
+- The code of Yonder is at https://github.com/heyyonder/yonder, under the MIT license. Anyone can read it, run it, change it, or run their own relay.
+
+## What Yonder does
+
+- Every computer you own: pair a Mac, a Windows PC, a Linux desktop and a Linux server or VPS with one phone. An agent on one computer can reach the others.
+- Chat from your phone: pair an iPhone or an Android phone and chat with the agents on your computers from anywhere.
+- Talk while the agents work: start an agent, ask what it found, answer an agent that waits on you, or close the agents that are done.
+- Talk from your phone or your desktop. On the Mac, tap the right Command key and talk.
+- Connect from Claude: add Yonder as a custom connector in the Claude app, or to any MCP client.
+- Any agent: Claude Code is the main one. Codex, Cursor and others work too. Each task is a real session of the agent on your computer, and each agent gets a name from its work.
+- Not only coding: start agents such as Claude Code or Hermes on any of your computers, for whatever work you give them.
+- Many agents at once: run several agents, and Yonder tells you when each one is done.
+- Agents can answer with images, videos and sounds.
+- Automatic model and effort selection with Cloudflare Clef.
+- Work together: connect more than one person to the same computer.
+- Preview local sites: open the development server of an agent on your phone at a private HTTPS address, securely tunneled through Cloudflare.
+- Make it yours: tell an agent how Yonder should look, and it builds a new screen for the phone and the desktop. Or start from a style: Yonder, Terminal, Playful, Dashboard or Big button.
+
+## Price
+
+- Yonder is free, with every feature: chat from your phone, voice calls, the Mac, Windows, Linux, iPhone and Android apps, unlimited agents, projects and computers, more than one phone, site previews, end-to-end encryption and replies with pictures. There are no paid plans.
+- The chat needs no account. The voice calls need a free Yonder account with a verified email.
+
+## What you need
+
+- A computer that runs Yonder: a Mac with macOS 26 or later, a PC with Windows 10 or 11, or a Linux desktop or server.
+- An agent CLI on that computer, such as Claude Code or Codex, signed in to your own account.
+- The Yonder app on an iPhone or an Android phone.
+- For the voice calls: a free Yonder account.
+
+## Pages
+
+- [Yonder](https://yonder.so/): the home page, with an interactive demo and the features.
+- [Download](https://yonder.so/download/): Yonder for Mac, Windows, Linux desktops and servers, Android, and the iPhone on the App Store (https://apps.apple.com/app/yonder-voice-coding-remote/id6818920603).
+- [Docs](https://yonder.so/docs/): what Yonder is, how the computers, the relay and the phone work together, how to install Yonder, pair a phone and add more computers, how the agents, the permissions, the voice calls and the Claude connector work, and what to do when something fails.
+- [Vision](https://yonder.so/vision/): why I built Yonder. One gateway to every computer you own: your agents live on your own computers and not on a computer in the cloud, and you reach them in many ways, from the phone, by voice or from the Claude app. Voice comes first, because the best interface is no interface. The screens that you still use fit you: an agent changes the whole app to your liking, and builds apps that run inside it on your phone.
+- [Feedback](https://yonder.so/feedback/): ask for a feature and vote for ideas.
+- [Privacy Policy](https://yonder.so/privacy/): what data Yonder collects and how to delete it.
+- [Terms of Service](https://yonder.so/terms/)
+
+## Contact
+
+hello@yonder.so

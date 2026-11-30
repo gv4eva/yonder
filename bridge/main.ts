@@ -48,6 +48,8 @@ import { type AgentName, callName, type Naming, prOf, stripNoun, swap, voiceRef 
 // The compiled bridge of a downloaded app carries a copy of the README for about_yonder. CLAUDE.md and the wiki stay out
 // of the public download, because they name the owner, the city and the servers. From source, the bridge reads them.
 import README from "../README.md" with { type: "file" };
+// The questions and answers of yonder.so (site/faq/en.md): the same answers on the site and in a call.
+import FAQ from "../site/faq/en.md" with { type: "file" };
 // The icon of Yonder, for the ~/Yonder project (homeProject), which is an empty folder with no icon of its own.
 import YONDER_ICON from "../public/favicon.svg" with { type: "file" };
 // The schema of the Settings (/settings): the phone draws each row from it.
@@ -6716,6 +6718,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
   const topics = SOURCE
     ? readFileSync(join(wiki, "index.md"), "utf8").replace(/\n {2}/g, " ").match(/^- \[[a-z-]+\]\([a-z-]+\.md\): .*$/gm)?.map((l) => l.replace(/^- \[([a-z-]+)\]\([^)]+\): /, "`$1`: ")) ?? []
     : [];
+  topics.push("`faq`: the questions and answers of yonder.so, such as the price, the license, the accounts and the devices.");
   mcp.registerTool(
     "about_yonder",
     {
@@ -6729,8 +6732,9 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
     // Read at each call, so that each change to the wiki is live at once, also before a rebuild.
     // The commits tell if the source is newer than the running app.
     ({ topic }) => {
-      if (!SOURCE) return { content: [{ type: "text", text: readFileSync(README, "utf8") }] };
+      if (!SOURCE) return { content: [{ type: "text", text: `${readFileSync(README, "utf8")}\n\n${readFileSync(FAQ, "utf8")}` }] };
       const index = readFileSync(join(wiki, "index.md"), "utf8");
+      if (topic === "faq") return { content: [{ type: "text", text: `${index}\n\n${readFileSync(FAQ, "utf8")}` }] };
       if (topic) {
         const file = join(wiki, `${topic}.md`);
         // Only a plain name, so that a topic cannot read a file outside the wiki.
