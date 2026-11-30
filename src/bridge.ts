@@ -163,7 +163,8 @@ export function setPush(on: boolean) {
   // still waits for its token, and the token must not reach the Mac after the empty one.
   // The push key: the Mac seals each push with it, and only the notification extension of this phone opens it
   // (bridge/push.ts). An app from before the key has no push_key command, so it sends none.
-  (on ? Promise.all([registerForPushNotifications(), invoke<string>("push_key").catch(() => "")]) : Promise.resolve(["", ""]))
+  // The promise ends after the alert of the system and the POST, so the setup can wait for the answer (src/Setup.tsx).
+  return (on ? Promise.all([registerForPushNotifications(), invoke<string>("push_key").catch(() => "")]) : Promise.resolve(["", ""]))
     .then(([token, key]) => bridgeFetch("/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: pushOn() ? token : "", key }) }))
     .catch((e) => console.log(`No push notifications: ${e}`));
 }

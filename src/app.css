@@ -7003,52 +7003,30 @@ html[data-font="mono"] :is(.attach-buttons button, .action-item, .menu-item, .di
   text-transform: lowercase;
 }
 
-/* How it works on the pairing screen (src/Pair.tsx): three steps, and the link to install Yonder on the computer, with
-   Copy, Text it and Email it. */
-.pair-screen .pair-steps {
+/* The link to install Yonder on the computer, on the pairing screen (src/Pair.tsx), with one Share button. */
+.pair-url {
   width: 100%;
   max-width: 320px;
-  margin: 28px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  list-style: none;
-  text-align: left;
-}
-.pair-steps li {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  font-size: 17px;
-  font-weight: 500;
-}
-.pair-steps li.pair-get {
-  display: block;
-}
-.pair-steps b {
-  width: 30px;
-  height: 30px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 15px;
-  background: rgb(255 255 255 / 0.2);
-  font-size: 15px;
-}
-.pair-url {
+  margin-top: 36px;
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 54px;
-  padding: 0 6px 0 20px;
+  height: 58px;
+  padding: 0 8px 0 20px;
   border: 1px solid rgb(255 255 255 / 0.55);
-  border-radius: 27px;
+  border-radius: 29px;
   background: rgb(255 255 255 / 0.16);
+  text-align: left;
 }
 .pair-url span {
   flex: 1;
   font-weight: 600;
+}
+.pair-url small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.85;
 }
 .pair-url button {
   height: 42px;
@@ -7061,33 +7039,65 @@ html[data-font="mono"] :is(.attach-buttons button, .action-item, .menu-item, .di
   font-size: 16px;
   font-weight: 600;
 }
-.pair-send {
-  display: flex;
-  justify-content: center;
-  gap: 28px;
-  margin-top: 12px;
+.pair-screen .pair-url + .scan {
+  margin-top: 14px;
 }
-.pair-send button {
-  display: inline-flex;
+/* The Welcome of the computer with its code (src/PairPhone.tsx): a small bird, so the code fits the window. */
+.pair-screen.coded .logo {
+  width: 84px;
+  height: 84px;
+}
+.pair-screen.coded h1 {
+  font-size: 30px;
+}
+.pair-screen .qr {
+  margin: 18px 0 8px;
+  border-radius: 16px;
+}
+/* The scanner of the iPhone (src/Pair.tsx): a frame for the code, one line, and the way to the field for the link. */
+.scan-view {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 22px;
+  color: #ffffff;
+}
+.scan-frame {
+  width: 230px;
+  height: 230px;
+  border: 3px solid #ffffff;
+  border-radius: 28px;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45);
+}
+/* Over the shade of the frame. */
+.scan-view p,
+.scan-view button {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-size: 16px;
+}
+.scan-link {
+  position: absolute !important;
+  bottom: calc(env(safe-area-inset-bottom) + 28px);
+  height: 44px;
+  padding: 0 18px;
   border: none;
   background: none;
   color: #ffffff;
-  font-size: 15px;
-  opacity: 0.92;
-}
-.pair-screen .pair-steps + .scan {
-  margin-top: 32px;
+  font-weight: 600;
 }
 
 /* The first run (src/Setup.tsx): one step on the look of the app, an icon, a title, one line, and the main button at
    the bottom, in reach of the thumb. Answers are rows with a line, no cards. */
-main.setup {
-  /* main starts its children at the left elsewhere; the steps fill the width. */
+main.setup,
+html[data-phone] main.setup {
+  /* main starts its children at the left elsewhere; the steps fill the width. The second selector keeps the side
+     margin on a phone, where the rule of `html[data-phone] main` is stronger than `main.setup` alone. */
   align-items: stretch;
   gap: 0;
-  padding: calc(var(--inset-top, env(safe-area-inset-top)) + 4px) 24px calc(env(safe-area-inset-bottom) + 16px);
+  padding: calc(var(--inset-top, env(safe-area-inset-top)) + 4px) 24px calc(var(--inset-bottom, env(safe-area-inset-bottom)) + 16px);
   background: var(--bg);
   color: var(--text);
 }
@@ -7346,6 +7356,82 @@ main.setup h1 {
   border-top-color: var(--accent);
   border-radius: 50%;
   animation: spin 0.9s linear infinite;
+}
+/* In the main button, while the step saves the pick. */
+.setup-spin.small {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 0 auto;
+  border-width: 2.5px;
+  border-color: rgb(255 255 255 / 0.4);
+  border-top-color: #ffffff;
+}
+/* The Look step: three sample tasks in the colors of the look, the built-in styles, and light, dark or system. */
+.setup-sample {
+  width: 100%;
+  margin-top: 22px;
+  padding: 2px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  text-align: left;
+}
+.setup-sample div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+.setup-sample div + div {
+  border-top: 1px solid var(--line);
+}
+.setup-sample i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.setup-sample span {
+  display: flex;
+  flex-direction: column;
+  font-size: 15px;
+  font-weight: 600;
+}
+.setup-sample small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.setup-looks {
+  width: 100%;
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.setup-looks button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 2px;
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.setup-looks button.on {
+  border-color: var(--accent);
+  color: var(--text);
+}
+main.setup .seg {
+  margin-top: 14px;
+  background: rgb(118 118 128 / 0.12);
+}
+main.setup .seg button {
+  padding: 6px 18px;
 }
 .setup-connect {
   width: 100%;

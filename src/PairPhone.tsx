@@ -222,20 +222,58 @@ export function PairPhone({ onClose }: { onClose: () => void }) {
   );
 }
 
-// The first screen of a new install on the Mac, as the first screen of the phone app: pair a phone, or skip it. It shows
-// until a click on one of the two, and only while no phone is paired.
-export function Welcome({ onDone }: { onDone: (pair: boolean) => void }) {
+// The first screen of a new install on the Mac, as the first screen of the phone app: the pairing code on the screen
+// itself, or go on with no phone. It shows only while no phone is paired. A code needs Touch ID on a Mac, so it comes
+// after a click on Pair phone, and a code that ran out gives the button back. `onDone(true)`: a phone paired here.
+export function Welcome({ onDone }: { onDone: (paired: boolean) => void }) {
+  const [code, setCode] = useState<Code>();
+  const [asking, setAsking] = useState(false);
+  const [paired, setPaired] = useState("");
+  const [error, setError] = useState("");
+  useReport(error);
+  const ask = () => {
+    const asked = Date.now();
+    setError("");
+    setAsking(true);
+    relay<Code>("POST").then((c) => setCode({ ...c, asked }), (e) => setError((e as Error).message)).finally(() => setAsking(false));
+  };
+  // The code runs out after 5 minutes. A phone that paired after the code was made used the code.
+  useEffect(() => {
+    if (!code) return;
+    const end = setTimeout(() => setCode(undefined), Math.max(0, code.expires - Date.now()));
+    const poll = setInterval(() => void relay<Relay>("GET").then((r) => {
+      const phone = r.phones.find((p) => p.added >= code.asked);
+      if (phone) (setPaired(phone.name), setCode(undefined));
+    }, () => {}), 1000);
+    return () => (clearTimeout(end), clearInterval(poll));
+  }, [code]);
+  // The name of the phone shows for a moment. Then the phone runs the setup, and the computer its own steps.
+  useEffect(() => {
+    if (!paired) return;
+    const t = setTimeout(() => onDone(true), 2200);
+    return () => clearTimeout(t);
+  }, [paired]);
   return (
-    <main className="pair-screen" data-tauri-drag-region>
+    <main className={`pair-screen${code ? " coded" : ""}`} data-tauri-drag-region>
       <img className="logo" src={bird} alt="" draggable={false} />
       <h1>Yonder</h1>
-      <p>Talk to your {word.many} from anywhere.</p>
-      <button className="scan" onClick={() => onDone(true)}>
-        Pair phone
-      </button>
-      <button className="pair-cancel" onClick={() => onDone(false)}>
-        Skip
-      </button>
+      {code && (
+        <div className="qr">
+          <img src={code.qr} alt="The pairing code" />
+        </div>
+      )}
+      <p>{paired ? `${paired} is paired. Continue on your phone.` : code ? "Scan with Yonder on your phone." : `Talk to your ${word.many} from anywhere.`}</p>
+      {!paired && !code && (
+        <button className="scan" onClick={ask} disabled={asking}>
+          Pair phone
+        </button>
+      )}
+      {!paired && (
+        <button className="pair-cancel" onClick={() => onDone(false)}>
+          Continue without a phone
+        </button>
+      )}
+      {error && <p className="pair-error">{error}</p>}
     </main>
   );
 }

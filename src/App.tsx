@@ -293,9 +293,9 @@ export function App() {
   // A phone with no pairing: the lists stay empty, the call button says "Pair your computer", and it opens the pairing
   // screen (`linking`). The pairing moves the app to the new computer with no new load (moveTo below).
   const [unpaired, setUnpaired] = useState(() => phone && !isPaired());
-  // A phone with no pairing and no first run yet opens on the pairing screen, with How it works (src/Pair.tsx).
+  // A phone with no pairing and no first run yet opens on the pairing screen (src/Pair.tsx).
   const [linking, setLinking] = useState(() => phone && !isPaired() && !localStorage.getItem("onboarded"));
-  // The first run after the pairing (src/Setup.tsx). `ask`: the computer has no answers yet (`onboarded` in phone.json).
+  // The first run after the pairing (src/Setup.tsx). `ask`: the Agent and the Look steps are not done for the computer yet (`onboarded` in phone.json).
   // A phone that closed during the setup opens on it again, because it still holds the push (`permsWait`).
   const [setup, setSetup] = useState<{ ask: boolean } | undefined>(() =>
     phone && isPaired() && localStorage.getItem("permsWait")
@@ -1774,11 +1774,12 @@ export function App() {
     yonder.relay()
       .then((r: { phones?: unknown[] }) => (r.phones?.length ? localStorage.setItem("welcomed", "1") : setWelcome(true)), () => {});
   }, [online]);
-  const endWelcome = (pair: boolean) => {
+  // `paired`: a phone paired on the Welcome screen. That phone then runs the Agent and the Look steps, so the computer
+  // shows only the steps of its own, such as folder access. With no phone, the computer runs them.
+  const endWelcome = (paired: boolean) => {
     localStorage.setItem("welcomed", "1");
     setWelcome(false);
-    setPairing(pair);
-    startSetup();
+    paired ? setSetup({ ask: false }) : startSetup();
   };
   // The open settings: true for the list of the sections, or the ID of the section that opens first.
   const [settings, setSettings] = useState<boolean | string>(false);
@@ -2066,7 +2067,6 @@ export function App() {
     void describeEnvironment();
     moveTo.mac = (p, old) => {
       setUnpaired(false);
-      if (!old) startSetup(); // The first pairing of this phone.
       const known = farRef.current;
       const rest = <T extends { mac: string }>(list: T[]) => list.filter((o) => o.mac !== p.mac && o.mac !== old?.mac);
       const was = old && !hidden().includes(old.mac) ? { mac: old.mac, name: macName(old) } : undefined;
@@ -2078,6 +2078,8 @@ export function App() {
       loadEnvs();
       callRef.current?.moved();
       movePhone(p);
+      // The first pairing of this phone. After movePhone, because the request of the setup needs the link of the phone.
+      if (!old) startSetup();
       settledAt = Date.now(); // A poll of the old Mac that is under way does not show its agents.
       pending.clear();
       listed = false; // The agents of the new Mac do not grow in.
@@ -2967,7 +2969,7 @@ export function App() {
   useEffect(() => apiChanged("call"), [phase, muted]);
   useEffect(() => apiChanged("project"), [selected, current?.name]);
   if (welcome) return <Welcome onDone={endWelcome} />;
-  if (setup) return <Setup ask={setup.ask} connect={<Logins others={others} />} onDone={endSetup} />;
+  if (setup) return <Setup ask={setup.ask} connect={<Logins others={others} />} theme={theme} setTheme={setTheme} onDone={endSetup} />;
   if (linking) return <Pair onCancel={() => setLinking(false)} />;
 
   return (

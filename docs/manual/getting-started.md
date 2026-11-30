@@ -6,8 +6,9 @@ Install Yonder on the computer that runs your agents. Follow the doc of
 your platform: [macOS](../setup/macos.md), [Windows](../setup/windows.md)
 or [Linux](../setup/linux.md).
 
-The first run asks which CLI you use, such as Claude Code. Its last step
-starts that agent, and the agent sets up the rest with you.
+The first screen shows a pairing code for your phone. The first run then
+finds your CLI, such as Claude Code, and lets you pick a look. Its last
+step starts that agent, and the agent sets up the rest with you.
 
 ## 2. Pair your phone
 

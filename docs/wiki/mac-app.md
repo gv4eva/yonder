@@ -24,46 +24,56 @@
   The landing page uses the same file.
 - A new install of the Mac app opens on the Welcome screen (`Welcome` in
   `src/PairPhone.tsx`), as the first screen of the phone app: the bird on
-  the red, "Yonder", a Pair phone button and Skip. Pair phone opens the
-  QR code of File > Pair Phone. The screen shows only while the bridge
-  has no paired phone (`GET /relay`) and `welcomed` is not in
-  `localStorage`, so a Mac that already has a phone never shows it. A
-  click on either button sets `welcomed`. An account is not necessary:
-  the account is only for voice calls.
+  the red, "Yonder", a Pair phone button and Continue without a phone.
+  Pair phone asks for a code (`POST /relay`, with Touch ID on a Mac),
+  and the QR code shows on the Welcome screen itself, with no dialog.
+  When a phone pairs, the screen shows its name and "Continue on your
+  phone" for 2 seconds. That phone then runs the Agent and the Look
+  steps, and the computer shows only its own steps, such as folder
+  access. With no phone, the computer runs them. The screen shows only
+  while the bridge has no paired phone (`GET /relay`) and `welcomed` is
+  not in `localStorage`, so a Mac that already has a phone never shows
+  it. An account is not necessary: the account is only for voice calls.
 - The first run (`src/Setup.tsx`).
-  The first screen of a phone with no pairing has How it works: install
-  Yonder on the computer (the plain link `yonder.so/download` with Copy,
-  Text it and Email it), scan the code, connect the agent. Before the
-  camera alert, one screen gives the reason.
-  - After the Welcome of the Mac, and after the first pairing of a phone,
-    the setup shows each step that is not done yet: Full Disk Access on
-    the Mac (`GET` and `POST /access`; the phone only guides, Later skips
-    it), the questions, "Your Yonder", the sign-in of the CLI (the
-    `Logins` cards), then on the phone the microphone with speech, the
-    notifications, and the photos with the location.
-  - The questions depend on the answers before. They pick only a built-in
-    screen: Big button for a beginner (with the Weekly pill off),
-    Terminal for "every day" and "many agents", else Yonder with no
-    change. They also set the CLI of new agents (`POST /clis`) and Auto
-    mode for a beginner with Claude Code (`POST /mode`). "Your Yonder"
-    shows the three, and its Screen row opens the list of Settings ›
-    Appearance › Screen.
-  - The Agent row of "Your Yonder" opens the list of all the CLIs of
-    `GET /clis`, also an agent that the user added. The CLIs that are
-    installed and signed in come first, with their plan. The agent is
-    the pick of the user, then the answer (`agentFor` in
-    `src/Setup.tsx`). With neither, such as after Skip or "None yet", it
-    is the default of the computer when that is ready, then the first
-    CLI that is ready. So a computer with only Hermes gets Hermes.
-    Claude Code is only the proposal for a user who answered and has no
-    CLI yet. After Skip with no CLI that is ready, the row says None,
-    and Yonder installs nothing. Continue waits for the list of the
-    CLIs, so a fast Skip does not leave Claude Code. The user can set
-    any CLI, and gets no Claude Code by default.
+  The first screen of a phone with no pairing has the plain link
+  `yonder.so/download` to install Yonder on the computer, with one Share
+  button (the share sheet of the system, or a copy where the web view
+  has none), and Scan the code. The camera alert of the system gives the
+  reason for the camera, so no screen comes before it. The scanner of
+  the iPhone has a frame, one line and "Enter the link". The field for
+  the link shows after each scan that gave no code.
+  - The setup asks no question that the computer can answer. After the
+    Welcome of the Mac, and after the first pairing of a phone, it shows
+    each step that is not done yet: Full Disk Access on the Mac (`GET`
+    and `POST /access`, on the computer only, Later skips it), the
+    Agent, the Look, the sign-in of the CLI (the `Logins` cards), then
+    on the phone the notifications. The phone asks for the microphone,
+    the photos and the location at their first use, not in the setup.
+  - `moveTo.mac` of `src/App.tsx` starts the setup after `movePhone`,
+    because the request of the setup needs the link of the phone. Before
+    the link, the request fails, and the setup opened only at the next
+    start of the app.
+  - The Agent step reads the CLIs of `GET /clis`. One CLI that is
+    installed and signed in shows as "Found Codex" with its plan, and
+    Continue. More than one shows as a list. With none, the step offers
+    Claude Code, Codex and Hermes, and More opens the list of all the
+    CLIs, also an agent that the user added. The agent with no pick is
+    the default of the computer when that is ready, then the first CLI
+    that is ready. So a computer with only Hermes gets Hermes. Continue
+    sets the CLI of new agents (`POST /clis`). A user who picks Claude
+    Code while it is not ready also gets Auto mode (`POST /mode`). Later
+    sets no CLI, and Yonder installs nothing.
+  - The Look step shows the built-in styles Yonder, Terminal, Playful
+    and Big button, three sample tasks in the colors of the look, and
+    light, dark or system. A tap applies a style at once (`pickScreen`).
+    Big button turns the Weekly pill off. The other screens are in
+    Settings › Appearance › Screen.
   - The bridge starts the sign-in of Claude Code on a computer with no
     default yet. When the user picks another CLI, Continue stops that
     sign-in (`POST /logins` with `cancel`), and a Connect step with no
     card goes.
+  - A request of the setup never holds a step for more than 15 seconds
+    (`soon`), and each wait shows a spinner.
   - The last step, "Let Hermes set up the rest" with the name of the
     CLI, starts an agent on that CLI in `~/Yonder` (`POST
     /setup-agent`). It shows only when the CLI is installed and signed
@@ -81,23 +91,27 @@
     From the answers it sets keys such as `agentName`, `agentNaming`,
     `steer` and `sumUp`. `bun run check-clis` checks the start and the
     guide with a stand-in Codex.
-  - Continue on "Your Yonder" installs the CLI of the answers and starts
-    its sign-in, when it is missing or not signed in, and the Connect step
-    shows its card. A user who picks Hermes gets Hermes, not Claude Code.
-    Skip installs nothing. The bridge does not start the setup of Claude
-    Code by itself. Else a new Linux computer shows a Claude sign-in that
-    asks for a code before the user can pick a CLI.
+  - Continue on the Agent step installs the CLI of the pick and starts
+    its sign-in, when it is missing or not signed in. The Connect step
+    shows its card after the Look step, so the install runs while the
+    user picks a look. A user who picks Hermes gets Hermes, not Claude
+    Code. Later installs nothing. The bridge does not start the setup of
+    Claude Code by itself. Else a new Linux computer shows a Claude
+    sign-in that asks for a code before the user can pick a CLI.
   - A scan that pairs shows "Paired" on the button for 1.2 seconds before
     the app moves on. Else a user scans the same code again.
-  - `onboarded: "on"` in phone.json (synced, in `KEYS`) marks the
-    questions as done for the computer, also after Skip. At each start,
-    the bridge sets it when phone.json or agents exist, so existing users
-    never see the setup.
+  - `onboarded: "on"` in phone.json (synced, in `KEYS`) marks the Agent
+    and the Look steps as done for the computer, also after Later. At
+    each start, the bridge sets it when phone.json or agents exist, so
+    existing users never see the setup.
   - Apple's rule: a screen before a system alert has one button,
-    Continue, and no Skip. Each step goes on after Allow or Don't Allow.
-    `permsWait` (localStorage of the phone) holds the push of
-    `connectPhone` until the notifications step, and a phone that closed
-    during the setup opens on it again.
+    Continue, and no Skip. The notifications step goes on after Allow or
+    Don't Allow (`setPush` gives its promise). `permsWait` (localStorage
+    of the phone) holds the push of `connectPhone` until that step, and
+    a phone that closed during the setup opens on it again.
+  - A call from CarPlay or the Apple Watch cannot show the microphone
+    alert. The user allows the microphone at the first call or dictation
+    on the phone.
   - A paired phone with no account has no call, so its main button is New
     task (`guestTask` in `src/App.tsx`), which opens the New chat view, and
     the two + buttons hide.
