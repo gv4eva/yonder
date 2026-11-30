@@ -570,7 +570,7 @@ const SETTINGS: Record<string, { fallback: unknown; ok: (v: any) => boolean }> =
 // ~/.config/yonder/settings.json. The phone draws each section from it, and /settings writes a value to config.json, so a
 // new setting is one entry, with no new build of the app. A `custom` control is a named part of the app, such as the
 // sign-in of 1Password.
-type Setting = { key: string; label: string; section: string; control: string; type?: string; default?: unknown; store?: "config" | "phone" | "claude"; on?: unknown; sync?: boolean; help?: string; options?: { value: string }[]; min?: number; max?: number };
+type Setting = { key: string; label: string; section: string; control: string; type?: string; default?: unknown; store?: "config" | "phone" | "claude" | "keys"; on?: unknown; sync?: boolean; help?: string; options?: { value: string }[]; min?: number; max?: number };
 const settingsSchema = (): Setting[] => {
   let own: Setting[] = [];
   try {
@@ -579,6 +579,20 @@ const settingsSchema = (): Setting[] => {
   const ours = SETTINGS_SCHEMA as Setting[];
   const taken = new Set(ours.map((s) => s.key));
   return [...ours, ...(Array.isArray(own) ? own.filter((s) => s && typeof s.key === "string" && !taken.has(s.key) && s.label && s.section && s.control) : [])];
+};
+// The key bindings of the user: ~/.config/yonder/keybindings.json, { "settingsKey": "cmd+,", ... }. The defaults are in
+// bridge/settings/keys.json (the settings with `store: "keys"`). A key that an older version kept in config.json still
+// counts until it changes, and the change moves it here. A file that is not valid JSON gives the defaults, and the
+// Settings do not write over it (editJson stops on it).
+const KEYS_FILE = join(CONFIG, "keybindings.json");
+const keybindings = (): Record<string, unknown> => {
+  try {
+    const keys = existsSync(KEYS_FILE) ? JSON.parse(readFileSync(KEYS_FILE, "utf8")) : {};
+    return keys && typeof keys === "object" && !Array.isArray(keys) ? keys : {};
+  } catch (e) {
+    console.error(`Cannot read ${KEYS_FILE}, so the default keys apply: ${(e as Error).message}`);
+    return {};
+  }
 };
 // True when a value fits the type of its setting, and the check of SETTINGS for a key that the bridge uses.
 const fitsSetting = (s: Setting, v: any) => {
@@ -8533,11 +8547,11 @@ Bun.serve({
         res = new Response((e as Error).message, { status: 400 });
       }
     } else if (url.pathname === "/settings") {
-      // The Settings from the schema: GET gives the schema and the values of config.json, POST { key, value } writes one
-      // value of config.json after the check of its type. The values of phone.json stay on each phone (src/api.ts).
+      // The Settings from the schema: GET gives the schema and the values of config.json and keybindings.json, POST
+      // { key, value } writes one value of config.json (or keybindings.json for a key) after the check of its type. The values of phone.json stay on each phone (src/api.ts).
       const all = settingsSchema();
       const body = req.method === "POST" ? await req.json() : undefined;
-      const one = body && all.find((s) => s.key === body.key && (s.store === "config" || s.store === "claude"));
+      const one = body && all.find((s) => s.key === body.key && (s.store === "config" || s.store === "claude" || s.store === "keys"));
       if (body && (!one || !fitsSetting(one, body.value))) res = Response.json({ error: `${String(body.key)} cannot be ${JSON.stringify(body.value)}.` }, { status: 400 });
       else {
         if (one?.store === "claude") {
@@ -8545,6 +8559,9 @@ Bun.serve({
           // off deletes the key.
           const v = one.on === undefined ? body.value : body.value ? one.on : undefined;
           for (const dir of claudeDirs().filter((d) => existsSync(d))) editJson(join(dir, "settings.json"), (c) => (v === undefined ? delete c[one.key] : (c[one.key] = v)));
+        } else if (one?.store === "keys") {
+          editJson(KEYS_FILE, (k) => void (k[one.key] = body.value));
+          if (one.key in config()) (delete config()[one.key], save());
         } else if (one) {
           if (one.key in SETTINGS) (state as Record<string, unknown>)[one.key] = body.value;
           else editJson(CONFIG_FILE, (c) => void (c[one.key] = body.value));
@@ -8566,7 +8583,9 @@ Bun.serve({
         try {
           claude = JSON.parse(readFileSync(join(claudeDir(profileOf(state.cli)), "settings.json"), "utf8"));
         } catch {}
-        const values = all.filter((s) => s.store === "config" || s.store === "claude").map((s) => [s.key, s.store === "claude" ? (s.on === undefined ? (claude[s.key] ?? s.default) : !!claude[s.key])
+        const keys = keybindings();
+        const values = all.filter((s) => s.store === "config" || s.store === "claude" || s.store === "keys").map((s) => [s.key, s.store === "claude" ? (s.on === undefined ? (claude[s.key] ?? s.default) : !!claude[s.key])
+          : s.store === "keys" ? (keys[s.key] ?? c[s.key] ?? s.default)
           : s.key === "computerName" ? computerName(CONFIG) : s.key in SETTINGS ? (state as Record<string, unknown>)[s.key] : (c[s.key] ?? s.default)]);
         res = Response.json({ sections, schema: all.map((s) => (s.key === "sync" ? { ...s, help: sync.note() } : s)), values: Object.fromEntries(values) });
       }

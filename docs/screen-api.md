@@ -67,7 +67,8 @@ The Settings come from one schema, as the settings of VS Code.
   `slider`, `list`, or `custom` with a `component` name. A setting with
   a value also has `type` (`boolean`, `string`, `number`, `enum` or
   `list`), `default` and `store`: `config` for config.json of the
-  computer, `phone` for phone.json, `claude` for a key of `settings.json` of
+  computer, `keys` for keybindings.json of the computer (the key
+  bindings), `phone` for phone.json, `claude` for a key of `settings.json` of
   Claude Code in each of its config folders, such as `advisorModel`,
   or `device` for one device only, such
   as Isolate computers: its value stays in the localStorage of that

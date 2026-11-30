@@ -1363,6 +1363,22 @@ html[data-keys] .worker.row:focus {
   background: var(--hover);
   outline: none;
 }
+/* A control of a page, a sheet or the setup, and Review of an approval, that the arrows focus (the keys of the layer on
+   top in src/App.tsx) shows the ring on a key, also where WebKit skips :focus-visible. A row of a box has the ring
+   inside, because the box clips a ring outside. */
+html[data-keys] :is(.page, .attach-sheet, .setup, .ask-row) :is(button, a, [tabindex]):focus,
+html[data-keys] .app-tile:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+html[data-keys] .app-tile:focus,
+.app-tile:focus-visible {
+  border-radius: 12px;
+}
+html[data-keys] .page .group .row:is(button, [tabindex]):focus,
+.page .group .row:focus-visible {
+  outline-offset: -2px;
+}
 /* A new agent: its row grows in (WorkerRow), with a blue glow that fades out. */
 .worker.row[data-born] {
   animation: born-glow 1.6s ease-out;

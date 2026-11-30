@@ -138,6 +138,8 @@ function Limits({ models, efforts, value, onChange }: { models: Steps; efforts: 
 // Elsewhere, and on an older iOS, it is the switch of the page. A click or a key does not reach the row.
 const nativeSwitch = phone && !android && "switch" in HTMLInputElement.prototype;
 const keep = (e: { stopPropagation(): void }) => e.stopPropagation();
+// Enter and Space press the switch and stop there. The arrows go on to the window, which moves the focus (src/App.tsx).
+const keepKey = (e: { key: string; stopPropagation(): void }) => (e.key === "Enter" || e.key === " ") && e.stopPropagation();
 // The Mac app. Omarchy is a page with no Tauri.
 const macApp = !phone && "__TAURI_INTERNALS__" in window;
 // The round picture of the account: the profile picture, else the first letter of the email.
@@ -164,12 +166,12 @@ export function OnOff({ value, onChange, label, title }: { value: boolean; onCha
         checked={value}
         onChange={(e) => onChange(e.target.checked)}
         onClick={keep}
-        onKeyDown={keep}
+        onKeyDown={keepKey}
         aria-label={label}
         title={title}
       />
     );
-  return <button className="switch" role="switch" aria-checked={value} aria-label={label} title={title} onKeyDown={keep} onClick={(e) => (keep(e), onChange(!value))} />;
+  return <button className="switch" role="switch" aria-checked={value} aria-label={label} title={title} onKeyDown={keepKey} onClick={(e) => (keep(e), onChange(!value))} />;
 }
 
 // The rows of one section of the Settings from the schema (bridge/settings/, docs/screen-api.md): a switch, a menu,
@@ -309,8 +311,9 @@ const keyName = (e: KeyboardEvent) => {
   const key = KEY_WORDS[e.code] ?? (/^(Key[A-Z]|Digit\d|F([1-9]|1\d|20))$/.test(e.code) ? e.code.replace(/^(Key|Digit)/, "").toLowerCase() : "");
   return key && (mods.length || /^f\d/.test(key)) ? [...mods, key].join("+") : "";
 };
-// "Right ⌘", "⌃⌥K", "F13" or "Off".
-const keyLabel = (name: string) => {
+// "Right ⌘", "⌃⌥K", "F13" or "Off". A list such as "cmd+left,cmd+[" is "⌘← or ⌘[".
+const keyLabel = (name: string): string => {
+  if (name.includes(",")) return name.split(",").map(keyLabel).join(" or ");
   if (name === "off") return "Off";
   const side = name.match(/^(left|right)-(\w+)$/);
   if (side) return `${side[1] === "left" ? "Left" : "Right"} ${MOD_SIGNS[side[2]] ?? side[2]}`;
@@ -335,15 +338,16 @@ const canon = (name: string) => {
 };
 // True when a key down is the shortcut of a setting, by the place of the key or by its letter, so that ⌘W stays the key
 // with W on it on another layout, as before the settings.
+// A setting can hold several shortcuts with commas, such as "cmd+left,cmd+[".
 export const hit = (e: KeyboardEvent, key: string) => {
-  const want = canon(shortcutOf(key));
+  const want = shortcutOf(key).split(",").map(canon).filter((w) => w !== "off");
   const mods = modsOf(e);
-  return want !== "off" && [keyName(e), mods.length && e.key.length === 1 ? [...mods, e.key.toLowerCase()].join("+") : ""].some((n) => n && canon(n) === want);
+  return [keyName(e), mods.length && e.key.length === 1 ? [...mods, e.key.toLowerCase()].join("+") : ""].some((n) => n && want.includes(canon(n)));
 };
 // A shortcut as the menu of macOS writes it (muda): "shift+cmd+r" stays, and "return" is "Enter".
 const ACCEL_WORDS: Record<string, string> = { return: "Enter", delete: "Backspace", forwarddelete: "Delete", opt: "Option" };
 const accel = (name: string) => name.split("+").map((p) => ACCEL_WORDS[p] ?? p).join("+");
-// The shortcuts of config.json, for hit and for the menu of the Mac app. An older Mac app has no set_menu_keys, so its
+// The shortcuts of keybindings.json, for hit and for the menu of the Mac app. An older Mac app has no set_menu_keys, so its
 // menu keeps ⌘T, ⌘N and ⌘O.
 export const applyShortcuts = (values: Record<string, unknown>) => {
   for (const s of SHORTCUTS) shortcuts[s.key] = typeof values[s.key] === "string" ? (values[s.key] as string) : s.default;
@@ -767,14 +771,14 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   // Omarchy and the phones have no keys of their own. The name of Agents is the word of the user, such as Tasks.
   const sections = sectionList.filter((s) => !(s.only === "phone" && !phone) && !(s.only === "mac" && !macApp) && !(s.superuser && !superuser)).map((s) => ({ ...s, name: swap(s.name) }));
   const nameOf = (id: string) => sections.find((s) => s.id === id)?.name ?? "";
-  // A key does one thing: the key of one action goes off for the others. Each change goes to config.json.
+  // A key does one thing: the key of one action goes off for the others. Each change goes to keybindings.json.
   const chooseKey = (action: keyof Keys, key: string) => {
     const next = { ...keys, [action]: key };
     for (const [other] of KEY_ACTIONS) if (other !== action && key !== "off" && next[other] === key) next[other] = "off";
     setKeys(next);
     for (const [a] of KEY_ACTIONS) if (next[a] !== keys[a]) setOne(KEY_SETTINGS[a], next[a]);
   };
-  // A shortcut of the window does one thing too. Each change goes to config.json and to the menu.
+  // A shortcut of the window does one thing too. Each change goes to keybindings.json and to the menu.
   const shortcutValue = (key: string) => String(schema.find((s) => s.key === key)?.value ?? shortcutOf(key));
   const chooseShortcut = (key: string, name: string) => {
     const next = Object.fromEntries(SHORTCUTS.map((s) => [s.key, shortcutValue(s.key)]));
@@ -1685,6 +1689,15 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
             ))}
           </div>
           <p className="page-note">Click to record a key or a shortcut. Delete turns it off.</p>
+          <h2 className="page-section">Navigation</h2>
+          <div className="group">
+            {schema.filter((s) => s.section === "keys" && s.component === "fixed").map((s) => (
+              <div key={s.key} className="row">
+                <span>{s.label}</span>
+                <span className="value">{String(s.default)}</span>
+              </div>
+            ))}
+          </div>
         </div>}
 
         {section === "appearance" && <div className="settings-panel">

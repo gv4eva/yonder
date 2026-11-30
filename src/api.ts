@@ -19,7 +19,7 @@ import { PATHS } from "./icons";
 export type CallState = { phase: string; since?: number; muted: boolean; available?: boolean };
 // One setting of the schema of the Settings (bridge/settings/), with its value, and one section, a page of the Settings.
 export type Setting = {
-  key: string; label: string; section: string; control: string; type?: string; default?: unknown; store?: "config" | "phone" | "claude"; help?: string; words?: string;
+  key: string; label: string; section: string; control: string; type?: string; default?: unknown; store?: "config" | "phone" | "claude" | "keys"; help?: string; words?: string;
   group?: string; options?: { value: string; label: string }[]; min?: number; max?: number; step?: number; component?: string; only?: "phone" | "mac"; value?: unknown;
 };
 export type Section = { id: string; name: string; icon: string; only?: "phone" | "mac"; superuser?: boolean; home?: boolean };
@@ -372,7 +372,7 @@ export const yonder = {
       };
       return {
         sections: sections ?? SECTIONS.map(({ settings: _, ...s }) => s),
-        settings: schema.map((s) => ({ ...s, value: s.store === "phone" ? own(s) : s.store === "config" || s.store === "claude" ? values[s.key] : undefined })),
+        settings: schema.map((s) => ({ ...s, value: s.store === "phone" ? own(s) : s.store === "config" || s.store === "claude" || s.store === "keys" ? values[s.key] : undefined })),
       };
     },
     // The settings of all the sections, with their values.

@@ -11,8 +11,9 @@
   window, with a button each too: New chat (⌘T), New project (⌘N), Open
   folder (⌘O), Talk (⇧⌘D), Effort (⌘E), Switch project (⌘D), All
   projects (⌘A; in a field with text it selects all), Rename
-  agent (⌘R), Find (⌘F), Close agent (⌘↩), Settings (⌘S), Back (⌘←) and
-  Forward (⌘→).
+  agent (⌘R), Find (⌘F), Close agent (⌘↩), Settings (⌘S), Back (⌘← or
+  ⌘[) and Forward (⌘→ or ⌘]). Under Navigation are the fixed keys, with
+  no button: ↑ ↓, ← →, Enter, Escape, Tab, ⌘1 to ⌘5, M and the zoom.
   - Switch project (⌘D, `projectKey`) works as ⌘Tab of the Mac in the
     lists: a hold of ⌘ shows the icons of All projects, Yonder and the
     starred projects in a row in the middle of the window, the last used
@@ -29,10 +30,20 @@
     Enter goes to the next match, ⇧Enter to the match before, and Escape
     closes the field. Only the loaded turns match, not the older turns
     that load on a scroll up. ⌘F works in a text field too.
-  - `config.json` holds them as `newChatKey`, `newProjectKey`,
+  - One place has all the key bindings: `bridge/settings/keys.json` gives
+    each one with its default (the settings with `store: "keys"`), and the
+    fixed keys of Navigation (`component: "fixed"`). The changes of the
+    user go to `~/.config/yonder/keybindings.json`, such as
+    `{ "settingsKey": "cmd+k" }`, as `newChatKey`, `newProjectKey`,
     `openFolderKey`, `talkKey`, `effortKey`, `renameKey`, `findKey`,
-    `closeKey`, `settingsKey`, `backKey` and `forwardKey`, with the names of a shortcut below, but
-    no modifier key alone. `hit` in `src/Settings.tsx` matches a key
+    `closeKey`, `settingsKey`, `backKey`, `forwardKey`, `newAgentKey` and
+    `voiceNoteKey`, with the names of a shortcut below, but no modifier key
+    alone. A value can hold several shortcuts with commas, such as
+    `cmd+left,cmd+[`. A key that an older version kept in `config.json`
+    still counts until it changes, and the change moves it to
+    `keybindings.json`. A `keybindings.json` that is not valid JSON gives
+    the defaults, and the Settings do not write over it. The backup of the
+    setup holds the file. `hit` in `src/Settings.tsx` matches a key
     down by the place of the key or by its letter, so ⌘W stays the key
     with W on it on another layout. One shortcut does one thing.
   - New chat, New project and Open folder are items of the menu, so
@@ -43,8 +54,8 @@
   - A click on the button records the next key: a modifier key that goes
     up alone, such as Left ⌃, or a shortcut, such as ⌃⌥K or F13. Delete
     alone turns the thing off, and Escape or a click stops the recording.
-    Any key can be set, in the settings and in `config.json`.
-  - `config.json` holds the keys: `newAgentKey` and `voiceNoteKey`. A
+    Any key can be set, in the settings and in `keybindings.json`.
+  - `keybindings.json` holds the keys of any app too: `newAgentKey` and `voiceNoteKey`. A
     name is `right-command`, `right-option`, `right-shift`,
     `right-control`, `left-command` and the other left keys for a tap
     alone, a shortcut such as `ctrl+option+k`, `cmd+shift+space` or
@@ -53,10 +64,10 @@
     modifier, and only F1 to F20 go alone. A name that Yonder does not
     know is off, and `app.log` says so. A change by hand applies when the
     settings or an agent opens. Keys that an older version kept in
-    `localStorage` go to `config.json` at the first load.
+    `localStorage` go to `keybindings.json` at the first load.
   - The tap only listens, so the front app gets a shortcut too. A ⌘
     shortcut of the menu of Yonder, such as ⌘N, does its menu item when
-    the button records it, so write it in `config.json`.
+    the button records it, so write it in `keybindings.json`.
   - A name is read by `parse_key` of `src-tauri/src/main.rs`, so a new
     name needs a new build of the Mac app. An older Mac app reads only
     the three right keys, and any other name is off.

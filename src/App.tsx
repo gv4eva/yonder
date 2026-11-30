@@ -115,6 +115,16 @@ function textControl(target: EventTarget | null): HTMLInputElement | HTMLTextAre
   if (!(target instanceof HTMLInputElement) || target.readOnly || target.disabled) return null;
   return /^(text|search|url|email|password|tel)?$/.test(target.type) ? target : null;
 }
+// The screen on top that the keys move in: an open sheet (an approval, a picker, the attach sheet), else the page on top (the Settings, a
+// section, a profile, the sign-in), else the setup. The lists and an open agent have keys of their own. Base UI keeps a
+// closed popup in the page with data-closed.
+const topLayer = () => [...document.querySelectorAll<HTMLElement>(".attach-sheet:not([data-closed])")].pop() ?? [...document.querySelectorAll<HTMLElement>(".page")].pop() ?? document.querySelector<HTMLElement>("main.setup");
+// The back button of the page on top (the last one), as the back gesture of Android presses it.
+const pageBack = () => [...document.querySelectorAll<HTMLElement>(".page .page-back, .setup-back:not(:disabled)")].pop();
+const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
+// The rows that ↑ and ↓ move through on the lists: the agents, the apps (the rows or the tiles of the grid) and Review of
+// an approval.
+const ROWS = ["> .row", "> .app-grid > .app-tile", "> .ask-row > button"];
 // Puts text at the cursor. The field is a controlled input, so the value goes through the prototype setter.
 function insertPaste(el: HTMLInputElement | HTMLTextAreaElement, text: string) {
   const start = el.selectionStart ?? el.value.length;
@@ -548,6 +558,8 @@ export function App() {
     const key = (e: KeyboardEvent) => {
       const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
       if (step && !e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.defaultPrevented) {
+        // A page or a sheet on top takes the arrows (see the keys of the layer on top below).
+        if (topLayer()) return;
         const el = e.target as HTMLElement;
         const back = openedRef.current;
         // The empty prompt box of an open conversation lets the left arrow go back, because the Mac keeps the focus there.
@@ -608,7 +620,8 @@ export function App() {
       const step = hit(e, "backKey") ? -1 : hit(e, "forwardKey") ? 1 : 0;
       // An arrow key (⌘← and ⌘→ by default) moves the cursor in a field with text, and moves the project switcher, as in Chrome.
       const field = e.target as HTMLElement;
-      if (!step || (e.key.startsWith("Arrow") && (field.isContentEditable || textControl(field)?.value || document.querySelector(".switcher")))) return;
+      // A page on top goes back with its back button instead (the keys of the layer on top below).
+      if (!step || topLayer() || (e.key.startsWith("Arrow") && (field.isContentEditable || textControl(field)?.value || document.querySelector(".switcher")))) return;
       e.preventDefault();
       go(step);
     };
@@ -658,7 +671,7 @@ export function App() {
   // Option and an arrow move a starred project up or down.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (viewRef.current.tab !== "projects" || e.metaKey || e.shiftKey || e.ctrlKey || e.defaultPrevented) return;
+      if (viewRef.current.tab !== "projects" || e.metaKey || e.shiftKey || e.ctrlKey || e.defaultPrevented || topLayer()) return;
       const el = e.target as HTMLElement;
       const filter = el.matches(".tools input");
       if (!filter && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
@@ -689,25 +702,85 @@ export function App() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
-  // On the Agents, Completed, Closed and Calls tabs, the up and down arrows focus the previous
+  // On the Agents, Done, Saved, Closed, Canvas and Search tabs, the up and down arrows focus the previous
   // or next row. Enter or Space on the focused row opens it. An open conversation keeps the arrows.
+  // ↓ in the search of the Canvas or the Search tab goes to the first row.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
-      if (!step || viewRef.current.tab === "projects" || openedRef.current) return;
+      if (!step || viewRef.current.tab === "projects" || openedRef.current || topLayer()) return;
       if (e.metaKey || e.shiftKey || e.altKey || e.ctrlKey || e.defaultPrevented) return;
       const el = e.target as HTMLElement;
-      if (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) return;
+      const search = step === 1 && el.matches(".tools input, .add-site input");
+      if (!search && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
       // The old panel stays inert during the tab animation, and a row that closes stays until its slide ends: both are skipped.
-      const rows = [...document.querySelectorAll<HTMLElement>(".panel:not([hidden], [inert]) .list:not([inert]) > .row:not([data-leaving])")];
+      const rows = [...document.querySelectorAll<HTMLElement>(ROWS.map((r) => `.panel:not([hidden], [inert]) .list:not([inert]) ${r}:not([data-leaving])`).join(", "))];
       if (!rows.length) return;
       e.preventDefault();
       // With Keyboard navigation on in macOS, the focus can be on the close button in a row. The arrow then starts at that row.
-      const i = rows.indexOf(el.closest<HTMLElement>(".list > .row")!);
+      const i = rows.indexOf(el.closest<HTMLElement>(ROWS.map((r) => `.list ${r}`).join(", "))!);
       rows[i === -1 ? 0 : Math.min(Math.max(i + step, 0), rows.length - 1)].focus();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
+  }, []);
+  // The keys of the layer on top: a page (the Settings and its sections, a profile, the sign-in), a sheet (an approval, a
+  // picker) or the setup. ↑ and ↓ move the focus through its controls in their order, and Enter or Space presses the
+  // control. Escape, ← and the Back key (backKey of Settings › Keys, ⌘← or ⌘[) press the back button of the page. A sheet
+  // closes on Escape by itself (Base UI). A field with text keeps Escape and ← for itself.
+  useEffect(() => {
+    if (phone) return;
+    // The last control with the focus in each page, so that the back key puts the focus again on the row that opened
+    // the page above it.
+    const last = new WeakMap<Element, HTMLElement>();
+    const focus = (e: FocusEvent) => {
+      const layer = (e.target as HTMLElement).closest?.(".page, .attach-sheet, main.setup");
+      if (layer) last.set(layer, e.target as HTMLElement);
+    };
+    const key = (e: KeyboardEvent) => {
+      const layer = topLayer();
+      if (!layer || e.defaultPrevented || e.altKey || e.ctrlKey || document.querySelector("[role=menu]:not([data-closed]), [role=listbox]:not([data-closed])")) return;
+      const el = e.target as HTMLElement;
+      const field = textControl(el);
+      const plain = !e.metaKey && !e.shiftKey;
+      const step = plain ? { ArrowUp: -1, ArrowDown: 1 }[e.key] : undefined;
+      if (step) {
+        // A one-line field gives up the arrows. A text area, a menu, a slider and a number keep them.
+        if (el.isContentEditable || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && !field && !["checkbox", "radio"].includes(el.type))) return;
+        const items = [...layer.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => !x.matches(".page-back") && !x.closest("[inert]") && x.getClientRects().length && x.closest(".page, .attach-sheet, main.setup") === layer);
+        if (!items.length) return;
+        e.preventDefault();
+        const i = items.indexOf(el);
+        const next = items[i === -1 ? (step > 0 ? 0 : items.length - 1) : Math.min(Math.max(i + step, 0), items.length - 1)];
+        next.focus();
+        next.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      const arrow = e.key === "ArrowLeft";
+      if (!((plain && (arrow || e.key === "Escape")) || hit(e, "backKey")) || layer.matches(".attach-sheet")) return;
+      if (arrow && !e.metaKey && (el.isContentEditable || el.matches("input, textarea, select, [role=slider], [role=radio]"))) return;
+      if ((arrow || e.key === "Escape") && field?.value) return;
+      const back = pageBack();
+      if (!back) return;
+      e.preventDefault();
+      back.click();
+      requestAnimationFrame(() => {
+        const under = topLayer();
+        if (under && !under.contains(document.activeElement)) last.get(under)?.focus();
+      });
+    };
+    // A menu button (Dropdown in src/Settings.tsx) opens its menu on ↑ and ↓, and Base UI stops the keys of a sheet
+    // before the window, so these two get the arrows first. Enter and Space still open the menu.
+    const menuButton = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (!["ArrowUp", "ArrowDown"].includes(e.key) || !(el.matches?.("[aria-haspopup=listbox]") || el.closest?.(".attach-sheet"))) return;
+      key(e);
+      if (e.defaultPrevented) e.stopPropagation();
+    };
+    window.addEventListener("keydown", key);
+    window.addEventListener("keydown", menuButton, true);
+    window.addEventListener("focusin", focus);
+    return () => (window.removeEventListener("keydown", key), window.removeEventListener("keydown", menuButton, true), window.removeEventListener("focusin", focus));
   }, []);
   // ⌘V anywhere or a drop anywhere attaches an image. WebKit pastes only into
   // an editable element, so ⌘V outside a text field goes to a hidden text area.
