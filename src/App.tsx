@@ -32,7 +32,7 @@ import { byName, callName, nameOf, setWord, shown, stripNoun, swap, voiceRef, wo
 import { chromeVersion, menus, useNativeChrome, type ChromeMenuItem } from "./chrome";
 import { AttachSheet, type Recent } from "./Attach";
 import { Pair } from "./Pair";
-import { Setup, type Picked } from "./Setup";
+import { ready as cliReady, Setup, type Picked } from "./Setup";
 import { approveSecret } from "./Vault";
 import { Approval, AppIcon, ArtifactCard, IconPicker, Picker, ArtifactViewer, AskRow, changeCanvas, forgetGone, goneApp, isGone, screenOf, showArtifact, useCanvas, type Artifact } from "./Canvas";
 import { PairPhone, Welcome } from "./PairPhone";
@@ -319,10 +319,26 @@ export function App() {
   const endSetup = (p: Picked) => {
     setSetup(undefined);
     if (p.screen === "big") setUsageBar(false);
-    // The agent that sets up the rest starts with a question, so its chat opens (the last step of src/Setup.tsx).
-    if (!p.agent) return;
-    if (viewRef.current.tab === "agents" && selectedRef.current === ALL.path) setOpened(p.agent);
-    else ((openNext.current = p.agent), setSelected(ALL.path), setTab("agents"));
+    setOffer(localStorage.getItem("customize") ?? "");
+    // The setup can change the CLI of new tasks, and the first card needs to know if that CLI is ready.
+    void loadClis();
+  };
+  // The cards for a new user at the top of the list, one at a time, each one time (`Offer`): the task "Customize
+  // Yonder", then a call, then the Claude app. `customize` in localStorage is "offer" after the setup of this device
+  // (src/Setup.tsx), then "call", "claude" and "done". A user from before the cards has no value, and sees none.
+  const [offer, setOffer] = useState(() => localStorage.getItem("customize") ?? "");
+  const nextOffer = (to: string) => (localStorage.setItem("customize", to), setOffer(to));
+  // The agent of the task starts with a question, so its chat opens (POST /setup-agent, bridge/setup-guide.md).
+  const customize = () => {
+    nextOffer("call");
+    const failed = (why: string) => (nextOffer("offer"), setError(why));
+    void bridgeFetch("/setup-agent", { method: "POST" })
+      .then((r) => r.json())
+      .then((r: { id?: string; error?: string }) => {
+        if (!r.id) return failed(r.error ?? "The task did not start.");
+        if (viewRef.current.tab === "agents" && selectedRef.current === ALL.path) setOpened(r.id);
+        else ((openNext.current = r.id), setSelected(ALL.path), setTab("agents"));
+      }, (e: Error) => failed(e.message));
   };
   const [workers, setWorkers] = useState<Worker[]>([]);
   openAgents = workers;
@@ -2968,6 +2984,19 @@ export function App() {
   useEffect(() => apiChanged("mice"), [workers]);
   useEffect(() => apiChanged("call"), [phase, muted]);
   useEffect(() => apiChanged("project"), [selected, current?.name]);
+  // The card of `offer` that fits now. The task needs a CLI that is installed and signed in. The call needs the phone
+  // and a voice key: with none, the card of the Claude app comes in its place.
+  const offerCard = () => {
+    if (offer === "offer")
+      return cliReady(clis.clis.find((c) => c.id === clis.cli)) && <Offer title="Customize Yonder" text="It asks what you want, and sets up the look with you." act="Start" onAct={customize} onClose={() => nextOffer("call")} />;
+    const call = offer === "call" && phone;
+    if (call && !voiceKeys) return null;
+    if (call && hasVoiceKey(voiceProvider()))
+      return <Offer title="Talk to Yonder" text="Start a call, and say what you want done." act="Start call" onAct={() => (nextOffer("claude"), void toggleCall())} onClose={() => nextOffer("claude")} />;
+    if (offer === "call" || offer === "claude")
+      return <Offer title="Use Yonder from Claude" text="The Claude app can start and check your tasks." act="Connect" onAct={() => (nextOffer("done"), setSettings("mcp"))} onClose={() => nextOffer("done")} />;
+    return null;
+  };
   if (welcome) return <Welcome onDone={endWelcome} />;
   if (setup) return <Setup ask={setup.ask} connect={<Logins others={others} />} theme={theme} setTheme={setTheme} onDone={endSetup} />;
   if (linking) return <Pair onCancel={() => setLinking(false)} />;
@@ -3410,6 +3439,7 @@ export function App() {
         {LISTS.map((t) => (
           <Tabs.Panel key={t} className="panel" value={t}>
             {t === "agents" && <Logins others={others} />}
+            {t === "agents" && !unpaired && offerCard()}
             {!current ? (
               <Empty title="No workspace">Tap the name at the top to select a workspace.</Empty>
             ) : (
@@ -6097,6 +6127,20 @@ export function Logins({ others = [], only }: { others?: Elsewhere[]; only?: str
 // shows it, and opens the page of the link. Claude Code has no device sign-in: its page shows a code, and the field of
 // the card takes it. A pasted code with its "#" goes at once. The tap on a card that waits for a link starts the sign-in,
 // and the page opens when the link comes.
+// One card for a new user at the top of the list (`offer` in App): a title, one line, one action, and an X.
+function Offer({ title, text, act, onAct, onClose }: { title: string; text: string; act: string; onAct: () => void; onClose: () => void }) {
+  return (
+    <div className="setup offer">
+      <b>{title}</b>
+      <span>{text}</span>
+      <button onClick={onAct}>{act}</button>
+      <button className="offer-x" aria-label="Not now" title="Not now" onClick={onClose}>
+        <Icon name="x" size={18} />
+      </button>
+    </div>
+  );
+}
+
 export function LoginCard({ login: l, where, act }: { login: Login; where?: string; act: (body: { action?: string; code?: string }) => Promise<unknown> }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");

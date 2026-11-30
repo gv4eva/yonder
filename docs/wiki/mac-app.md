@@ -74,23 +74,38 @@
     card goes.
   - A request of the setup never holds a step for more than 15 seconds
     (`soon`), and each wait shows a spinner.
-  - The last step, "Let Hermes set up the rest" with the name of the
-    CLI, starts an agent on that CLI in `~/Yonder` (`POST
-    /setup-agent`). It shows only when the CLI is installed and signed
-    in. After Start, the setup ends and the chat of that agent opens,
-    because its first answer is a question. The task tells the agent to read the guide at `GET
-    /setup-guide` (`bridge/setup-guide.md`, with the address of the
-    bridge) with curl. The guide is for each CLI, so it is no skill of
+  - After the setup, the list of the device that ran it shows cards for
+    a new user, one at a time, each one time (`Offer` and `offerCard`
+    in `src/App.tsx`). `customize` in `localStorage` holds the state:
+    "offer" after the Agent or the Look step, then "call", "claude" and
+    "done". A user from before the cards has no value, and sees none.
+    The X of a card goes to the next card.
+    - "Customize Yonder" shows when the CLI of new agents is installed
+      and signed in, so also after a sign-in that came later. Start
+      starts an agent on that CLI in `~/Yonder` (`POST /setup-agent`),
+      and its chat opens, because its first answer is a question.
+    - "Talk to Yonder" shows on a phone when the computer has a voice
+      key, and starts a call.
+    - "Use Yonder from Claude" opens Settings › MCP.
+  - The chat of that task shows "Customize Yonder with me." as its first
+    message. The prompt also has a `<guide>` block, which tells the
+    agent to read the guide at `GET /setup-guide`
+    (`bridge/setup-guide.md`, with the address of the bridge) with curl.
+    `typed` in `bridge/main.ts` takes that block out of the bubble of
+    the user. The guide is for each CLI, so it is no skill of
     Claude Code. The agent asks one question at a time, and changes
     Yonder with its tools and with `POST /clis`, `/mode` and
-    `/settings`: the CLI of new agents with its model and effort, the
-    permissions, the projects, the screen, the word for an agent, the
-    other settings and the schedules. A user can give the same task to
-    an agent in a terminal (README, "Let your agent set it up"). So the
-    agent of the user, in any CLI, has the instructions for each step.
-    From the answers it sets keys such as `agentName`, `agentNaming`,
-    `steer` and `sumUp`. `bun run check-clis` checks the start and the
-    guide with a stand-in Codex.
+    `/settings`. The look comes first, because the user sees its result
+    at once: the first message is the question "Which look do you
+    want?", as a choice of `ask_user` when the agent has that tool. Then
+    the word for an agent, the workspaces, the CLI with its model and
+    effort, the permissions, the other settings and the schedules. A
+    user can give the task to an agent in a terminal (README, "Let your
+    agent set it up"). So the agent of the user, in any CLI, has the
+    instructions for each step. From the answers it sets keys such as
+    `agentName`, `agentNaming`, `steer` and `sumUp`. `bun run
+    check-clis` checks the start, the prompt and the guide with a
+    stand-in Codex.
   - Continue on the Agent step installs the CLI of the pick and starts
     its sign-in, when it is missing or not signed in. The Connect step
     shows its card after the Look step, so the install runs while the

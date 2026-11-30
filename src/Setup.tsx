@@ -14,8 +14,7 @@ import { DEFAULT, lookId, pickScreen, SAMPLES, useLook } from "./look";
 import { colorsOf, Swatch } from "./Looks";
 import { syncPhoneConfig } from "./phone-config";
 
-// `agent`: the ID of the agent that sets up the rest, so the app opens its chat when the setup ends.
-export type Picked = { screen?: string; cli?: string; mode?: string; agent?: string };
+export type Picked = { screen?: string; cli?: string; mode?: string };
 
 // The CLIs that the Agent step offers when none is ready. More opens the list of all of them.
 const FIRST = ["claude", "codex", "hermes"];
@@ -23,7 +22,7 @@ const NAMES: Record<string, string> = { claude: "Claude Code", codex: "Codex", h
 // The built-in styles of the Look step. The other screens are in Settings › Appearance.
 const LOOKS = ["yonder", "terminal", "playful", "big"];
 // A CLI that is installed and signed in on the computer.
-const ready = (c?: Cli) => !!c?.path && !c.error && !!c.account;
+export const ready = (c?: Cli) => !!c?.path && !c.error && !!c.account;
 // A request of the setup never holds a step for more than 15 s: the step then goes on with what it has.
 const soon = <T,>(p: Promise<T>, ms = 15_000) => Promise.race([p, new Promise<undefined>((r) => setTimeout(r, ms))]);
 
@@ -97,7 +96,7 @@ export function Setup({ ask, connect, theme, setTheme, onDone }: { ask: boolean;
       if (ask) void soon(yonder.settings.clis(undefined, true).catch(() => undefined)).then((d) => setInfo(d ?? {}));
       // ?setup=all in the dev server shows the step of the phone in the browser too, for a check.
       const perms = (phone && !!localStorage.getItem("permsWait")) || (import.meta.env.DEV && new URLSearchParams(location.search).get("setup") === "all");
-      const list = [disk && "folder", ask && "agent", ask && "look", signIn && "connect", perms && "notify", ask && "helper"].filter(Boolean) as string[];
+      const list = [disk && "folder", ask && "agent", ask && "look", signIn && "connect", perms && "notify"].filter(Boolean) as string[];
       list.length ? setSteps(list) : onDone({});
     })();
   }, []);
@@ -114,9 +113,11 @@ export function Setup({ ask, connect, theme, setTheme, onDone }: { ask: boolean;
   const finish = () => (localStorage.getItem("permsWait") && (localStorage.removeItem("permsWait"), pushOn() && setPush(true)), onDone(result.current));
   const done = steps ? (at + 0.5) / steps.length : 0;
   // The Agent and the Look steps count as done for the computer, also after Later. The Mac never syncs phone.json by
-  // itself (syncPhoneConfig is for the phone), so it sends its values.
+  // itself (syncPhoneConfig is for the phone), so it sends its values. The device that ran them then proposes the task
+  // "Customize Yonder" on its list (`customize` in src/App.tsx).
   const save = (values: object = {}) => {
     localStorage.setItem("onboarded", "on");
+    if (!localStorage.getItem("customize")) localStorage.setItem("customize", "offer");
     if (phone) syncPhoneConfig();
     else void post("/phone-config", { onboarded: "on", ...values }).catch(() => {});
   };
@@ -132,17 +133,6 @@ export function Setup({ ask, connect, theme, setTheme, onDone }: { ask: boolean;
     if (step !== "connect") return;
     const t = setInterval(() => void yonder.logins.list().then((l: unknown[]) => l.length === 0 && (clearInterval(t), go()), () => {}), 2500);
     return () => clearInterval(t);
-  }, [step]);
-
-  // The last step: the agent of the user sets up the rest (POST /setup-agent, bridge/setup-guide.md). It shows only
-  // when the CLI of the first run, or the default of the computer after Later, is installed and signed in.
-  const [helper, setHelper] = useState<string>();
-  useEffect(() => {
-    if (step !== "helper") return;
-    void soon(yonder.settings.clis(undefined, true).catch(() => undefined)).then((d: { cli?: string; clis?: Cli[] } | undefined) => {
-      const c = d?.clis?.find((x) => x.id === (result.current.cli ?? d.cli));
-      ready(c) ? setHelper(c!.name) : go();
-    });
   }, [step]);
 
   // The CLI of new tasks. A CLI that is not ready installs and signs in only now, after the user picked it: Yonder
@@ -369,36 +359,6 @@ export function Setup({ ask, connect, theme, setTheme, onDone }: { ask: boolean;
       >
         <div className="setup-connect">{connect}</div>
       </Step>
-    );
-  if (step === "helper")
-    return helper ? (
-      <Step
-        icon="terminal"
-        title={`Let ${helper} set up the rest`}
-        text="It asks what you want. Then it changes the settings for you."
-        top={<Bar done={done} />}
-        foot={
-          <>
-            <button
-              className="setup-main"
-              disabled={!!busy}
-              onClick={() => {
-                setBusy("start");
-                // The chat of the new agent opens when the setup ends, because its first answer is a question.
-                const started = (r: { id?: string }) => void (result.current = { ...result.current, agent: r.id });
-                void post("/setup-agent", {}).then((r) => r.json()).then(started, () => {}).then(go);
-              }}
-            >
-              Start
-            </button>
-            <button className="setup-text" onClick={go}>
-              Later
-            </button>
-          </>
-        }
-      />
-    ) : (
-      <Wait />
     );
   // The system alert comes over this step, and the step goes on after its answer.
   return (

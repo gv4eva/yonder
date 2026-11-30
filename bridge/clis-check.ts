@@ -263,13 +263,15 @@ try {
   const broken = await call("start_worker", { project: join(home, "broken"), task: "Fix it", name: "Fix it", cli: "hermes" }).then(() => "", (e) => (e as Error).message);
   assert(/Internal error: No model is set\. Run hermes model\./.test(broken), `an agent of Hermes that fails at its start gives the reason: ${broken}`);
 
-  // The last step of the first run: an agent on the default CLI sets up the rest, with the guide of the bridge.
+  // The task "Customize Yonder": an agent on the default CLI, with the guide of the bridge in its prompt, not in its chat.
   await fetch(`${BASE}/clis`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cli: "codex" }) });
   const helper = await fetch(`${BASE}/setup-agent`, { method: "POST" }).then((r) => r.json());
   const setup = await until(helper.id, "done", 15);
   const guide = await fetch(`${BASE}/setup-guide`).then((r) => r.text());
-  assert(setup.cli === "codex" && setup.name === "Set up Yonder" && setup.task.includes(`curl -s ${BASE}/setup-guide`), "the setup agent starts on the default CLI, and its task names the guide of this bridge");
-  assert(guide.includes(`${BASE}/settings`) && !guide.includes("{bridge}") && /\/clis[^]*add_workspace[^]*customize/.test(guide), "the guide has the address of this bridge, and the steps for the CLI, the projects and the look");
+  assert(setup.cli === "codex" && setup.name === "Customize Yonder" && setup.task === "Customize Yonder with me.", "the task Customize Yonder starts on the default CLI, with a short task");
+  const prompts = calls("prompt").map((c) => JSON.stringify(c.params));
+  assert(prompts.some((p) => p.includes(`curl -s ${BASE}/setup-guide`) && p.includes("<guide>")), "its prompt names the guide of this bridge, in a block that the chat hides");
+  assert(guide.includes(`${BASE}/settings`) && !guide.includes("{bridge}") && /customize[^]*add_workspace[^]*\/clis/.test(guide), "the guide has the address of this bridge, and the steps for the look, the projects and the CLI");
   await call("remove_worker", { worker: helper.id });
 } finally {
   bridge.kill();

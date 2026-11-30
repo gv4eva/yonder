@@ -5464,6 +5464,32 @@ html[data-phone] .empty-closed {
 .setup button .spin {
   margin-right: 6px;
 }
+/* A card for a new user (Offer in src/App.tsx): a title, one line, one action, and an X at the top right. */
+.setup.offer {
+  position: relative;
+  gap: 2px;
+  padding-right: calc(var(--gutter) + 36px);
+}
+.setup.offer span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.setup.offer button:not(.offer-x) {
+  margin-top: 8px;
+}
+.setup.offer .offer-x {
+  position: absolute;
+  top: 6px;
+  right: calc(var(--gutter) - 8px);
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+}
 /* The switch of the tunnel of a site. On (red, the primary color): the phone reaches the site. */
 .switch {
   position: relative;
@@ -7071,21 +7097,25 @@ html[data-font="mono"] :is(.attach-buttons button, .action-item, .menu-item, .di
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45);
 }
 /* Over the shade of the frame. */
-.scan-view p,
-.scan-view button {
+.scan-view p {
   position: relative;
   z-index: 1;
   margin: 0;
   font-size: 16px;
 }
+.scan-close {
+  z-index: 1;
+}
 .scan-link {
-  position: absolute !important;
+  position: absolute;
+  z-index: 1;
   bottom: calc(env(safe-area-inset-bottom) + 28px);
   height: 44px;
   padding: 0 18px;
   border: none;
   background: none;
   color: #ffffff;
+  font-size: 16px;
   font-weight: 600;
 }
 

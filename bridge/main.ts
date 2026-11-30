@@ -527,12 +527,15 @@ const buildTask = (name: string, words: string) =>
 const changeTask = (name: string, words: string) =>
   `Change the screen "${name}" of the Yonder app on the phone of the user, in this folder. The user said: "${words}". ` +
   `Use the skill yonder-screens first. Change only what the user asked, and keep the rest. Check and test the new version as the skill says, and call the customize tool of Yonder with use and "${name}".`;
-// The guide for the agent that sets up Yonder (bridge/setup-guide.md), at /setup-guide with the address of this bridge.
-// It is for each CLI, so it is no skill of Claude Code: the agent reads it with curl. The last step of the first run
-// starts an agent with setupTask (POST /setup-agent), on the CLI that the user picked there. A user can give the same
-// sentence to an agent in a terminal. The agent sets up the config, the look and the rest, in any CLI.
+// The guide for the agent that customizes Yonder (bridge/setup-guide.md), at /setup-guide with the address of this
+// bridge. It is for each CLI, so it is no skill of Claude Code: the agent reads it with curl. The task "Customize
+// Yonder" of the app starts an agent with it (POST /setup-agent), on the default CLI. A user can give setupTask to an
+// agent in a terminal. The agent sets up the look, the config and the rest, in any CLI.
 const setupGuide = () => SETUP_GUIDE.replaceAll("{bridge}", `http://127.0.0.1:${PORT}`);
 const setupTask = () => `Set up Yonder for me. First read the guide with \`curl -s http://127.0.0.1:${PORT}/setup-guide\`. Then follow it step by step.`;
+// The first message of that task in its chat. The guide is in a block that the chat does not show (`typed`).
+const CUSTOMIZE = "Customize Yonder with me.";
+const customizePrompt = () => `${CUSTOMIZE}\n\n<guide>First read the guide with \`curl -s http://127.0.0.1:${PORT}/setup-guide\`. Then follow it step by step.</guide>`;
 // Builds a new screen from the words of the user: Build your own on the phone, and customize with new by voice.
 async function newScreen(words: string, from = "dashboard") {
   const { name, dir } = starter(SCREENS, words, from);
@@ -1741,7 +1744,7 @@ const typed = (text: string) => {
   text = text.replace(/<pasted-text>([\s\S]*?)<\/pasted-text>/g, (block, inner) => located(inner) || block);
   // Each block that the bridge adds goes (see message_worker): the pictures, videos and recordings show as media, not
   // as their paths, not as text in the bubble of the user.
-  text = text.replace(/<(voice-call|device|images|pasted-text|files|screen-recording|videos|from)>[\s\S]*?<\/\1>/g, "").replace(/\n{3,}/g, "\n\n").replace(RELAYED, "$1").replace(PEER, "$1").replace(FROM_USER, "");
+  text = text.replace(/<(voice-call|device|images|pasted-text|files|screen-recording|videos|from|guide)>[\s\S]*?<\/\1>/g, "").replace(/\n{3,}/g, "\n\n").replace(RELAYED, "$1").replace(PEER, "$1").replace(FROM_USER, "");
   const name = text.match(/<command-name>(.*?)<\/command-name>/)?.[1];
   return name ? `${name} ${text.match(/<command-args>([\s\S]*?)<\/command-args>/)?.[1] ?? ""}` : text;
 };
@@ -8692,8 +8695,8 @@ Bun.serve({
     } else if (url.pathname === "/setup-guide") {
       res = new Response(setupGuide(), { headers: { "content-type": "text/markdown; charset=utf-8" } });
     } else if (url.pathname === "/setup-agent" && req.method === "POST") {
-      // The last step of the first run: an agent on the default CLI sets up the rest with the user (setupTask).
-      const w = await startWorker({ project: homeProject().path, task: setupTask(), name: "Set up Yonder" });
+      // The task "Customize Yonder" of the app: an agent on the default CLI sets up the look and the rest with the user.
+      const w = await startWorker({ project: homeProject().path, task: CUSTOMIZE, name: "Customize Yonder" }, customizePrompt());
       res = Response.json({ id: w.id, num: w.num });
     } else if ((url.pathname === "/setup-export" || url.pathname === "/setup-import") && req.method === "POST") {
       // Export and Import of the General settings (exportConfig): { keys } saves the file in Downloads of this computer,

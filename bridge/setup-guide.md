@@ -1,6 +1,6 @@
-# Set up Yonder
+# Customize Yonder
 
-You are a coding agent. The user asked you to set up Yonder on this
+You are a coding agent. The user asked you to customize Yonder on this
 computer. Yonder is the app on the phone and on the computer that starts
 agents such as you, and tells the user the results. Its bridge runs at
 `{bridge}`. This guide is for each CLI: Claude Code, Codex, Hermes and
@@ -33,16 +33,33 @@ the others.
 
 ## The topics, in this order
 
-First ask if the user has a file that Export of Yonder made on another
-computer. If yes, apply it with the tool `import_config` and its path,
-and skip each topic below that the file set. Apply its keys only when
-the user asks for them in words.
+Start with the look, because the user sees its result at once.
 
-1. **What the user wants.** Ask what the user wants to do with Yonder,
-   and which coding agents the user has. Use the answer for the topics
-   below.
-2. **The agent.** Ask which CLI must run each new agent. Set it with
-   `POST {bridge}/clis` and `{"cli":"<id>"}`. When it is not installed or
+1. **The look.** Your first message is one question: "Which look do you
+   want?". When you have the tool `ask_user`, ask it with the kind
+   `choice` and these choices: "Keep this one", "Terminal", "Playful",
+   "Big button" and "Build my own". When the answer is `expired`, or you
+   do not have the tool, ask the same in words. `customize` with `list`
+   gives the screens, and `use` shows one. For an own look, ask for it
+   in the words of the user, then call `customize` with `change` and
+   those words. Then ask for light, dark or system (`set_theme`), and
+   for a color: the setting `accent`, such as `"#0090ff"`.
+2. **The words.** Ask what the user calls an agent. The setting
+   `agentName` is that word, such as `{"one":"task","many":"tasks"}`.
+   The setting `agentNaming` shows each agent with a number, a name or
+   its project.
+3. **The workspaces.** A workspace is a named group of agents, with one
+   home folder or none. Ask what the user works on, and where its files
+   are. Find the folders with `list_folders`, and add each one
+   with `add_workspace` and its `folder`. A workspace with no folder, such
+   as "Music", needs a `description`. Give each workspace one sentence
+   with `edit_workspace` and `description`. `star_workspace` puts the most
+   used ones first. You can also edit `workspaces` in config.json: the
+   wiki of Yonder (`about_yonder` with the topic `workspaces`) gives the format.
+4. **The agent.** The first run set the CLI of each new agent. Tell the
+   user which one it is, and ask only if the user wants another CLI,
+   model or effort. Set the CLI with `POST {bridge}/clis` and
+   `{"cli":"<id>"}`. When it is not installed or
    not signed in, ask first, then call the tool `cli` with `login`: a
    card to sign in shows in Yonder. For its model and its effort, send
    `{"id":"<id>","model":"<model>","effort":"<effort>"}`. The row of the
@@ -57,32 +74,20 @@ the user asks for them in words.
    folder; tell the user that another CLI may not.
    `{"cli":"<id>","on":false}` removes it, and `curl -s {bridge}/skills`
    lists the skills and the pointers.
-3. **The permissions.** Ask how much an agent can do with no question.
+5. **The permissions.** Ask how much an agent can do with no question.
    For Claude Code: `POST {bridge}/mode` with `{"mode":"<mode>"}`, where
    the mode is `bypassPermissions`, `auto` or `acceptEdits`. For another
    CLI: `POST {bridge}/clis` with `{"id":"<id>","mode":"<mode>"}` and a
    mode of its row.
-4. **The workspaces.** A workspace is a named group of agents, with one
-   home folder or none. Ask where the code of the user is, and what the
-   user works on. Find the folders with `list_folders`, and add each one
-   with `add_workspace` and its `folder`. A workspace with no folder, such
-   as "Music", needs a `description`. Give each workspace one sentence
-   with `edit_workspace` and `description`. `star_workspace` puts the most
-   used ones first. You can also edit `workspaces` in config.json: the
-   wiki of Yonder (`about_yonder` with the topic `workspaces`) gives the format.
-5. **The look.** Ask if the user wants another look. `customize` with
-   `list` gives the screens, and `use` shows one. For an own look,
-   `customize` with `change` and the words of the user. `set_theme`
-   sets light, dark or system. The setting `accent` is the color, such
-   as `"#0090ff"`.
-6. **The words.** The setting `agentName` is the word for an agent, such
-   as `{"one":"task","many":"tasks"}`. The setting `agentNaming` shows
-   each agent with a number, a name or its project.
-7. **The other settings.** Read `schema` of `/settings`. Ask only about
-   the settings that fit the answers of topic 1, such as `sumUp` (the
+6. **The other settings.** Read `schema` of `/settings`. Ask only about
+   the settings that fit what the user works on, such as `sumUp` (the
    summaries), `steer` and `walkieTalkie`. Do not ask about each one.
-8. **The repeated work.** Ask if a task must run each day or each week.
+7. **The repeated work.** Ask if a task must run each day or each week.
    If yes, make it with `schedule`. `remind` makes a reminder.
+
+Do not ask about a file of another computer. When the user names a file
+that Export of Yonder made, apply it with the tool `import_config` and
+its path. Apply its keys only when the user asks for them in words.
 
 When a step fails, tell the user the error in one sentence, and go on
 with the next topic.
