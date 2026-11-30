@@ -105,7 +105,10 @@ try {
   const started = JSON.parse(readFileSync(join(CONFIG, "state.json"), "utf8")).workers.find((w: { task: string }) => w.task === "fix the build");
   assert(started?.owner === "marco" && started.profile === "pm", "a start of Marco has his owner and his default profile");
 
-  // A message of Pierre to the task of Marco tells the agent that Pierre speaks. The owner stays Marco.
+  // A message of Pierre to the task of Marco tells the agent that Pierre speaks. The owner stays Marco. The message waits
+  // until the start ends: a message during the start waits in the queue, and the check then gave up after 10 seconds.
+  const statusOf = () => JSON.parse(readFileSync(join(CONFIG, "state.json"), "utf8")).workers.find((w: { id: string }) => w.id === started.id)?.status;
+  for (let i = 0; i < 150 && statusOf() === "running"; i++) await Bun.sleep(100);
   await call(P, "message_worker", { worker: started.id, message: "also update the docs" }).catch(() => {});
   let resumed = "";
   for (let i = 0; i < 100 && !resumed.includes("also update the docs"); i++) await Bun.sleep(100), (resumed = readFileSync(join(home, "claude-args.txt"), "utf8"));

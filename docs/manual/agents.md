@@ -93,6 +93,18 @@ The agent view of Claude Code (`claude agents`) also lists the agents of
 Yonder. Your other Claude Code sessions show in Yonder too, marked
 "terminal" or "background".
 
+## Agents in herdr
+
+When [herdr-core](https://herdr.dev) runs on the computer, each program
+in its terminals that reports its state shows in Yonder, marked "herdr".
+Claude Code reports it. Yonder needs no setup for this.
+
+- When the program waits for you, the phone gets a push.
+- A message from Yonder goes into the real terminal. While the program
+  waits for an answer, Yonder refuses the message. Answer in herdr, or
+  use **Open in Ghostty** in the menu of the agent on the Mac.
+- Stop or close the program in herdr.
+
 ## Secrets from 1Password
 
 An agent can use a login or a key from 1Password, and never gets its

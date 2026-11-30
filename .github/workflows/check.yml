@@ -64,6 +64,8 @@ jobs:
         run: bun run check-bridge
       - name: Workspaces
         run: bun bridge/workspaces-check.ts
+      - name: herdr-core connection
+        run: bun bridge/herdr-check.ts
       - name: People (docs/wiki/workers.md)
         run: bun run check-people
       # The port and the token of the bridge, and the check of the OS user (bridge/peer.ts): /proc/net/tcp on Linux.

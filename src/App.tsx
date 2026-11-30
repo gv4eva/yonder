@@ -79,9 +79,10 @@ const needsYou = (w: Worker) => w.status === "waiting" || (!!w.attention && w.st
 let openAgents: Worker[] = [];
 const TAB_NAME: Record<string, string> = { get agents() { return word.Many; }, completed: "Done", saved: "Saved", closed: "Closed" };
 // The row label of a Claude Code session that Yonder did not start, so that it does not look like a Yonder agent.
-const KIND: Record<"terminal" | "background", { label: string; tip: string }> = {
+const KIND: Record<NonNullable<Worker["kind"]>, { label: string; tip: string }> = {
   terminal: { label: "Own terminal", tip: "A Claude Code session in a terminal of this Mac. Yonder did not start it." },
   background: { label: "Background · not Yonder", tip: "A Claude Code background session that Yonder did not start. A message makes it a Yonder agent." },
+  herdr: { label: "herdr", tip: "A program in a terminal of herdr-core. A message goes into that terminal. Answer its questions in herdr." },
 };
 // What the user sees in the window, so that Grok knows what "this project" and "these agents" mean.
 // The tabs in the order of the screen. The calls of the past open from the history button in the title bar
@@ -5322,7 +5323,8 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
     const slashed = message.startsWith("/");
     const msg = { text: message, seen: said(turns, message), urls: slashed ? [] : images.urls?.(), places: slashed ? [] : images.places?.(), busy: w.status === "running" && !steer };
     // A dictation of an offline Mac has no words yet, so it shows no message.
-    if (w.kind !== "terminal" && !w.parent && !recorded) setSent((s) => [...s, msg]);
+    // A terminal session gets no message (it goes to a copy), and herdr shows it in its terminal.
+    if (w.kind !== "terminal" && w.kind !== "herdr" && !w.parent && !recorded) setSent((s) => [...s, msg]);
     // A slash command goes alone. The images wait for the next message.
     const slash = message.startsWith("/");
     const attached = slash ? [] : await images.paths();
@@ -5494,7 +5496,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
   // other actions.
   const canListen = sumUp && !calling && !w.parent && w.status !== "running";
   const canSave = !w.kind && !w.parent && w.status !== "running";
-  const canTerm = !w.kind && !w.parent && !phone;
+  const canTerm = (!w.kind || w.kind === "herdr") && !w.parent && !phone;
   const canLink = linkable(w);
   const copyLink = () => copyAgentLink(w);
   // The same menu as a native menu of iOS, on the native three dots of the iPhone (src/chrome.ts): the page sends the
@@ -5512,7 +5514,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
     ...(siteUrl ? [{ id: "tunnel", title: "Tunnel" }] : []),
     ...(canListen ? [{ id: "listen", title: listening ? "Stop" : "Listen" }] : []),
     ...(canSave ? [{ id: "save", title: w.saved ? "Unsave" : "Save for later" }] : []),
-    ...(canTerm ? [{ id: "terminal", title: `Open this session in ${cliName(w.cli)}, in ${ghostty ? "Ghostty" : "the terminal"}` }] : []),
+    ...(canTerm ? [{ id: "terminal", title: `Open ${w.kind === "herdr" ? "its terminal of herdr-core" : `this session in ${cliName(w.cli)}`}, in ${ghostty ? "Ghostty" : "the terminal"}` }] : []),
     ...(canRename ? [{ id: "rename", title: "Rename" }] : []),
     ...(canLink ? [{ id: "link", title: "Copy Link" }] : []),
     ...(canDone ? [{ id: "complete", title: "Complete" }] : []),
@@ -7675,7 +7677,7 @@ ${projects.some((p) => p.name === "mind") ? `- The workspace "mind" is the user'
 - NEVER give news or an update on a closed agent. The user closed it on purpose, so its result does not matter now. Leave the closed agents out of "any news?", out of a walkthrough and out of the start of a call. Tell about a closed agent only when the user names it or asks about the closed ones.
 - Clef, a small model, reads the result of each agent that finishes. A result needs the user's attention when the user asked a question, or when the agent could not do all the work. The other done agents only did their task, and the user does not need to hear them. When the user asks "any news?" or "anything for me?", go through only the agents that wait on the user and the results that need the user's attention. After the last one, say in one sentence how many other agents finished their task, such as "Three more finished their tasks."
 - The user then tells you what to do with that agent, such as "close it", "continue" or a reply for it. Do it, and in the same answer tell about the next agent, for example "Next, agent 4 added the Closed tab." Do NOT say "Done." or "Closed." first: the user sees the close on the screen. This is the same when the user goes through a tab by numbers ("close it", "number seven"). Once, the user closed seven agents one at a time, you said only "Done." each time, and the user had to name each next agent and asked you to drop "Done." The next agent is on the same tab as the agent that the user closed, which is the tab on the screen, also when the user opened that agent with a click. NEVER call show_agent for an agent of another tab after a close: the screen stays on its tab. When that tab has no more agents, say that there are no more. When the user says "next", "the next one", "tell me the next one" or "skip", tell about the next agent. Each time you go to the next agent, say its number AND what it did, in the same answer, in one or two short sentences: what it changed or found, and what it needs from the user, if anything. For example: "Next, agent 4 added the Closed tab, and it wants you to test it." NEVER say only the number or the name, such as "Next is agent 4.": the user does not look at the screen. Take what it did from list_workers. When you do not know it, call get_worker for that agent first. Once, you said only "Next is agent 4.", and the user asked to hear what each agent did, so the walkthrough keeps moving. Do NOT ask if the user wants the next one. After the last agent, say that there are no more. Give a list of all the agents only when the user asks for it.
-- The list also shows the user's other Claude Code sessions, with kind "terminal" or "background". You can read them. A message to a background session continues that same session, and it becomes a Yonder agent with the same number. A message to a terminal session starts a copy of that session as a new agent, with the same context; say so. A later message to that terminal session goes to the same copy.
+- The list also shows the user's other Claude Code sessions, with kind "terminal" or "background". You can read them. A message to a background session continues that same session, and it becomes a Yonder agent with the same number. A message to a terminal session starts a copy of that session as a new agent, with the same context; say so. A later message to that terminal session goes to the same copy. Kind "herdr" is a program in a terminal of herdr-core: a message goes into that terminal, but not while it waits for the user, who then answers in herdr.
 - Context use: an agent's "context" gives the tokens in use and, when known, the window size. The user sees it on the screen, so do NOT say it unless the user asks. When the user asks, say it as tokens, for example "about 290 thousand of one million". For your own call, call call_status.
 - When the user asks if the Mac or the laptop is connected, call call_status. Its "mac" says "connected" or since when the Mac is offline. When the Mac is offline, the agents cannot start or answer.
 - When the user asks about the usage, the limits, the session limit or the weekly limit, call get_usage. Its usage gives the percent used for the active profile (usage_of names it), and when each meter resets. For Claude Code that is the current session (5 hours) and the week. For Grok that is the week. Its running gives the running agents with the most context in use. The user can also see it in the settings, and the weekly percent in the title bar.

@@ -15,7 +15,7 @@ Each file has the same form: where the code is, then one bullet for each decisio
   models, the Claude and Pipecat calls, and how Grok uses the tools.
 - [bridge](bridge.md): Bridge. The MCP server that starts the workers: its tools, its port, the grants of macOS and
   two OS users on one computer.
-- [workers](workers.md): Workers. The Claude Code sessions, the agents in other CLIs, profiles, people, schedules,
+- [workers](workers.md): Workers. The Claude Code sessions, the agents in other CLIs, herdr-core, profiles, people, schedules,
   reminders, notify, triggers, secrets from 1Password and new task links.
 - [mac-app](mac-app.md): Mac app. The window, the tabs, the menu bar icon and the native parts of the Mac.
 - [talking](talking.md): Talking to Yonder. The keys, the menu bar, the notch, the wake word, voice notes,

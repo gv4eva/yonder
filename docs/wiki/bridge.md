@@ -23,7 +23,8 @@ screen and each agent are its MCP clients. The code: `bridge/main.ts` (each `reg
 ## The agents
 
 - **Claude Code gives the status of each agent (`claude agents --json --all`), and Yonder does not decide it.** A
-  terminal session has no `state`, only `busy` or `idle`, so it never shows as waiting.
+  terminal session has no `state`, only `busy` or `idle`, so it never shows as waiting, unless it runs in herdr-core
+  (see [workers](workers.md#herdr-core)).
 - **A background shell or a sub-agent keeps a session `working` after its turn, and the agent shows "Monitoring".**
   A Monitor does not: Claude Code lists that session as `done`, so the agent shows as done.
 - **Only an agent can reach its sub-agent, with the SendMessage tool.** So a message to a sub-agent asks its agent to

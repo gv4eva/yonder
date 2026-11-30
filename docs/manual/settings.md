@@ -30,7 +30,7 @@ another computer, read [Back up and move](backup.md).
 - **General › Steer** (off by default): a message to a running agent
   stops its turn, and the agent continues at once with the message.
 - **General › Outside sessions** (on by default): off hides the Claude
-  Code sessions that you started outside Yonder.
+  Code sessions that you started outside Yonder, and the agents in herdr.
 - **General › Updates**: Stable, or Beta for the newest builds first.
 - **General › Face ID** (**Fingerprint** on Android) locks the phone app.
   **Ask again** on the iPhone: Immediately, or After 1, 5 or 10 minutes.

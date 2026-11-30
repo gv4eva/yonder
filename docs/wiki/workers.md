@@ -50,6 +50,39 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
 - **Gaps.** Nobody tested the ACP host on Windows (a unix socket) or the `/name` commands of `codex-acp`. `codex login
   status` can say "Logged in using ChatGPT" for a token that does not refresh.
 
+## herdr-core
+
+`bridge/runtimes/herdr.ts` connects to herdr-core (`hc`), the runtime of the Herdr desktop and phone apps. Each
+terminal whose program reports its state with OSC 7501 shows as an agent of the kind `herdr`.
+
+- **The connection ships for all users and turns on only when the socket of herdr-core is there.** The bridge never
+  starts `hc`, because the CLI of herdr-core starts a core when it needs one. With no socket, the only cost is one
+  check for the file when the bridge reads the sessions (every 2 seconds).
+- **The state comes from the reports of the program (OSC 7501), never from the screen.** herdr-core does not read the
+  screen either. A program that does not report, such as Codex 0.161, does not show.
+- **`hello` gives the methods, and only the action of a missing method turns off.** `rpc.discover` gives the whole
+  schema, which the bridge does not need. Another protocol generation than 1 turns the connection off.
+- **Two connections: one for the events, one for the calls,** because a connection in plain mode carries only
+  notifications after `events.subscribe`.
+- **A push goes only when a program changes to blocked,** never for a snapshot. Else each restart of the bridge or of
+  herdr-core sends a push again for each agent that waits.
+- **The bridge refuses a message to a blocked program, and never sends `force` or keys.** The text could answer the
+  question of the program by accident. The user answers in herdr, or opens the terminal from the Mac (`hc attach`).
+  No approval card shows, because the phone cannot send the answer.
+- **A Claude Code session in a terminal of herdr-core shows once, as its session.** It keeps its transcript, and it
+  gets the state and the send of herdr-core in place of a copy. Its pid is the pid of the terminal, or of the
+  foreground process when a shell started it.
+- **Another program shows the end of its screen as its conversation (80 lines), and gets no summary,** because its
+  screen changes all the time.
+- **Yonder does not stop or close a program that herdr-core owns.** A Claude Code session closes as a terminal session
+  does.
+- **Limit: a terminal on another machine (`machine/t7`) does not show,** because a "/" in the ID of an agent means a
+  sub-agent in the bridge.
+- **Limit: the `socket` setting of the config of herdr-core and the named pipe of Windows are not read.**
+- **Limit: a menu that the program does not report as blocked takes the Enter of a message.** Claude Code reports
+  `done` while its "Teach auto mode" menu shows, so a message picks an item there.
+- **Limit: Herdr TUI is a different server with a different API, and Yonder does not read it.**
+
 ## Sign-in and profiles
 
 - **The bridge itself installs and signs in the CLIs:** with an expired login, no agent can run to fix it.
