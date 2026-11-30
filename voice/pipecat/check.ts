@@ -1,0 +1,102 @@
+// Check of the Pipecat call: `bun voice/pipecat/check.ts`. As bridge/claude-call-check.ts, it starts a second bridge from
+// this source on a free port, with its own folder ~/.config/yonder-<port>, the .env of the live bridge and the voice
+// folder of the live bridge (so the Python packages install one time). It runs the part of the app (pipecatCall) in this
+// process, with a microphone of 100 ms frames at 48 kHz: silence, one question from `say`, then silence. It costs a few
+// short turns of Sonnet on the Claude subscription. The question only reads, so the brain starts and messages no agent.
+import { mkdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { pipecatCall, type PipecatEvent } from "./client";
+
+const RATE = 48000;
+const FRAME = RATE / 10;
+const t0 = performance.now();
+const at = () => `${String(Math.round(performance.now() - t0)).padStart(6)} ms`;
+
+const free = Bun.serve({ port: 0, fetch: () => new Response() });
+const PORT = free.port;
+free.stop();
+const BRIDGE = `http://127.0.0.1:${PORT}`;
+const live = join(homedir(), ".config/yonder");
+const config = join(homedir(), `.config/yonder-${PORT}`);
+mkdirSync(join(live, "voice"), { recursive: true });
+mkdirSync(config, { recursive: true });
+symlinkSync(join(live, ".env"), join(config, ".env"));
+symlinkSync(join(live, "voice"), join(config, "voice"));
+const bridge = Bun.spawn(["bun", join(import.meta.dir, "../../bridge/main.ts")], { env: { ...process.env, YONDER_PORT: String(PORT) }, stdout: "ignore", stderr: "inherit" });
+const stop = () => {
+  bridge.kill();
+  rmSync(config, { recursive: true, force: true });
+};
+process.on("exit", stop);
+for (let i = 0; i < 150 && !(await fetch(`${BRIDGE}/mcp`).then(() => true, () => false)); i++) await Bun.sleep(100);
+
+const QUESTION = "How many agents are running right now?";
+const file = join(tmpdir(), "pipecat-check.wav");
+Bun.spawnSync(["say", "-o", file, `--data-format=LEI16@${RATE}`, QUESTION]);
+const wav = readFileSync(file);
+const speech = new Int16Array(wav.buffer.slice(wav.byteOffset + wav.indexOf("data") + 8, wav.byteOffset + wav.length));
+
+const call = String(Date.now());
+const ok = async (r: Response) => (r.ok ? r : Promise.reject(new Error((await r.text()) || `status ${r.status}`)));
+await fetch(`${BRIDGE}/brain`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call }) }).then(ok);
+// The first call installs Pipecat (about 200 MB), and the bridge answers 503 until it is done.
+for (let i = 0; ; i++) {
+  const r = await fetch(`${BRIDGE}/pipecat?call=${call}`, { method: "POST" });
+  if (r.ok) break;
+  if (r.status !== 503 || i > 120) throw new Error(`The bot did not start: ${await r.text()}`);
+  if (i === 0) console.log(`${at()}  ${await r.text()}`);
+  await Bun.sleep(5000);
+}
+console.log(`${at()}  the bot runs`);
+
+const heard: string[] = [];
+const spoken: string[] = [];
+let audio = 0;
+let firstAudio = 0;
+let playUntil = 0;
+let failed = "";
+const c = pipecatCall({
+  rate: RATE,
+  send: (pcm) => fetch(`${BRIDGE}/pipecat?call=${call}`, { method: "POST", body: pcm }).then(ok),
+  poll: (after) => fetch(`${BRIDGE}/pipecat?call=${call}&after=${after}`).then(ok).then((r) => r.json() as Promise<PipecatEvent[]>),
+  tell: () => {},
+  end: () => void fetch(`${BRIDGE}/pipecat?call=${call}&end`, { method: "POST" }),
+  play: (pcm) => {
+    if (!firstAudio) firstAudio = performance.now();
+    audio += pcm.byteLength;
+    playUntil = Math.max(playUntil, performance.now()) + (pcm.byteLength / 48000) * 1000;
+  },
+  hush: () => (playUntil = 0),
+  playing: () => performance.now() < playUntil,
+  heard: (text) => (heard.push(text), console.log(`${at()}  HEARD: ${text}`)),
+  spoke: (text) => (spoken.push(text), console.log(`${at()}  SPOKE: ${text}`)),
+  note: (e) => e.type === "tool" && console.log(`${at()}  tool: ${e.text}`),
+  log: (text) => console.log(`${at()}  ${text}`),
+  app: (name) => console.log(`${at()}  app: ${name}`),
+  hangUp: () => console.log(`${at()}  hang up`),
+  fail: (message) => ((failed = message), console.log(`${at()}  FAIL: ${message}`)),
+});
+
+// The microphone, in real time: 1 s of silence, the question, then silence until the answer played.
+const frames: Int16Array[] = Array.from({ length: 10 }, () => new Int16Array(FRAME));
+for (let i = 0; i < speech.length; i += FRAME) frames.push(new Int16Array(speech.subarray(i, i + FRAME)));
+let saidAt = 0;
+for (let i = 0; i < 200 && !failed; i++) {
+  const f = frames[i] ?? new Int16Array(FRAME);
+  c.frame(f);
+  if (i === frames.length - 1) {
+    saidAt = performance.now();
+    console.log(`${at()}  USER SAID: ${QUESTION}`);
+  }
+  // The answer played, and 1 s of quiet came after it.
+  if (audio && spoken.length && performance.now() > playUntil + 1000) break;
+  await Bun.sleep(100);
+}
+c.end();
+
+const wait = firstAudio && saidAt ? ((firstAudio - saidAt) / 1000).toFixed(2) : "none";
+console.log(`\nfirst sound ${wait} s after the end of the question, ${(audio / 48000).toFixed(1)} s of sound`);
+const pass = !failed && heard.some((t) => /agents/i.test(t)) && spoken.length > 0 && audio > 0;
+console.log(pass ? "PASS" : "FAIL");
+process.exit(pass ? 0 : 1);

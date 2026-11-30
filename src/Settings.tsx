@@ -1865,8 +1865,8 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           </>
         )}
         {/* The realtime voice model of the calls: only the providers whose key is in the .env of the computer (`keys` of
-            /token?check). The next call uses it. Four choices do not fit beside a name, so the control has the full
-            width of its group. */}
+            /token?check). The next call uses it. The choices do not fit beside a name, so the control has the full
+            width of its group. Pipecat is on offer when the computer has uv. */}
         <h2 className="page-section">Model</h2>
         <div className="group">
           {(Object.keys(VOICE_PROVIDERS) as VoiceProvider[]).some(hasVoiceKey) ? (

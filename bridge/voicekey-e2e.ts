@@ -49,7 +49,7 @@ try {
     await Bun.sleep(200);
   }
   const check = async () => (await (await fetch(`http://127.0.0.1:${PORT}/token?check`)).json()) as { key: boolean; keys: string[] };
-  assert((await check()).keys.length === 0, "with an empty .env, /token?check gives no keys");
+  assert(!(await check()).keys.some((k: string) => k !== "pipecat"), "with an empty .env, /token?check gives no keys, only pipecat with uv");
 
   // The token requests of the phone reach the bridge through the relay, so the relay counts them.
   let tokens = 0;
@@ -119,7 +119,10 @@ try {
   await page("document.querySelector('.toast')?.click()");
 
   writeFileSync(join(CONFIG, ".env"), "XAI_API_KEY=xai-test\nOPENAI_API_KEY=sk-test\n");
-  assert(JSON.stringify((await check()).keys) === '["grok","openai"]', "with two keys, /token?check gives grok and openai");
+  // `pipecat` comes with uv on the computer, not with a key (voice/pipecat/).
+  const keys = (await check()).keys as string[];
+  const pipecat = keys.includes("pipecat");
+  assert(JSON.stringify(keys.filter((k) => k !== "pipecat")) === '["grok","openai"]', "with two keys, /token?check gives grok and openai");
   await until("!document.querySelector('.toast')", "the toast closes");
   await page(`document.querySelector('${call}').click()`);
   await until(() => tokens > 0, "with a key that is new since the last check, the tap asks the bridge for a token");
@@ -131,7 +134,7 @@ try {
   await click(".row.nav", "Voice");
   await until("!!document.querySelector('.seg.wide')", "Settings › Voice shows the Model row to a user with no account");
   const offered = (await page("[...document.querySelectorAll('.seg.wide button')].map((b) => b.textContent).join(',')")) as string;
-  assert(offered === "Grok,OpenAI", `the Model row offers only the providers with a key (${offered})`);
+  assert(offered === (pipecat ? "Grok,OpenAI,Pipecat" : "Grok,OpenAI"), `the Model row offers only the providers with a key, and Pipecat with uv (${offered})`);
   await page("document.querySelector('.seg.wide').scrollIntoView({ block: 'start' })");
   await shot("voice-settings.png");
   console.log(`shots: ${SHOTS}`);
