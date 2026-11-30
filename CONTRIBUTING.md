@@ -24,20 +24,10 @@ the parts fit together is in [How Yonder works](docs/guide.md).
 
 ## Run the checks
 
-Run these before each pull request:
-
-| Command | What it checks |
-|---|---|
-| `bun run check` | The types. |
-| `bun run build` | The build of the screen. |
-| `bun run check-bridge` | A bridge on a free port serves its tools. It starts no agents. |
-| `bun run check-relay` | The relay, the pairing and a fake phone, from end to end. |
-
-GitHub runs the same checks (`.github/workflows/check.yml`) on each pull request.
-
-> [!CAUTION]
-> `bun run test` starts six real agents, so it uses the credits of your
-> CLI plan. Run it only when your change needs it.
+Before each pull request, run `bun run check`, `bun run build`,
+`bun run check-bridge` and `bun run check-relay`. GitHub runs the same
+checks (`.github/workflows/check.yml`) on each pull request. What each
+command does is in [Develop](docs/guide.md#develop).
 
 ## Send a pull request
 
@@ -45,18 +35,12 @@ GitHub runs the same checks (`.github/workflows/check.yml`) on each pull request
   `dev` goes to the testers, and `main` is the public release.
 - Keep a pull request to one change.
 - Write what the change does, and why, in the description.
-- When a change adds or changes what Yonder does, update the wiki in
-  `docs/wiki/` in the same pull request. The voice agent reads the wiki
-  through the `about_yonder` tool.
 - When a change makes the app look different, add a screenshot.
 
-## Write comments and docs
+## Follow the code rules
 
-- A comment tells what the code does, and why. It never tells who asked
-  for a change or when. The commit message keeps that.
-- Keep the `shortcut:` comments. Each one marks a known limit.
-- Write the docs in plain, short sentences: one instruction in one
-  sentence, in the active voice.
+The rules for the code, the comments, the docs and the wiki are in
+[CLAUDE.md](CLAUDE.md). They apply to people and to agents.
 
 ## Add a theme or a plugin
 

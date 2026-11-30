@@ -1,6 +1,6 @@
 # Architecture
 
-The diagram is in `CLAUDE.md`.
+The diagram is in [The big picture](../guide.md#the-big-picture) of the guide.
 
 ## Decision: two layers, no orchestrator session
 

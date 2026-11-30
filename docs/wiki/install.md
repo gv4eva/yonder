@@ -1,7 +1,5 @@
 # Install the app
 
-The rules for a rebuild and for `install-app` are in `CLAUDE.md`.
-
 - Updates over the air: a change to the screen (`src/`) needs no rebuild.
   The bridge serves the newest build of `dist/` on its own port
   (`http://127.0.0.1:7787/`), and the Mac app loads its page from there
