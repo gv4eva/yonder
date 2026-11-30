@@ -29,5 +29,9 @@ ok(tabs.hints.map((h) => h.label).join() === "←,→,Rename,Close" && tabs.hint
 ok(tabs.input, "a panel that says Type takes text");
 const tasks = read([rule("▔"), "  Background", "  No tasks currently running"]);
 ok(tasks.lines.length === 2 && tasks.hints.map((h) => h.label).join() === "Close", "a panel that names no key closes with Esc");
-ok(read([rule("▔"), "  Directory path", "  ╭──────────╮", "  │ ../other │", "  ╰──────────╯", "  Enter to add · Esc to cancel"]).input, "a box takes text");
+const box2 = read([rule("▔"), "  Directory path", "  ╭──────────╮", "  │ ../other │", "  ╰──────────╯", "  Enter to add · Esc to cancel"]);
+ok(box2.input, "a box takes text");
+ok(box2.lines.map((l) => l.text).join("|") === "Directory path|../other", "the frame of a box goes, and its text stays as a line");
+const config = read([rule("▔"), "  Settings  Status   Config", "  ❯ Auto-compact      on", "  ↓ to navigate · ↑ to switch tabs · Esc to go back"]);
+ok(config.hints.map((h) => h.label).join() === "↓,↑,Go back" && config.hints[0].keys === "\x1b[B", "one arrow is its own label");
 console.log("panel-check passed");

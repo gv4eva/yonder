@@ -30,7 +30,8 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
   writes no `turn_duration`, and `claude agents` keeps it as working, so else the agent runs for good.
 - **The bridge answers `ExitPlanMode` with a deny.** Else the session waits for its own dialog, which no one sees.
 - **A question that no hook gets (`waitingFor`) needs a terminal.** Auto mode needs Haiku 5.5 or a larger model.
-- **A panel of Claude Code shows in the app as a card (`bridge/panel.ts`, `src/Panel.tsx`): `/mcp`.** Claude Code
+- **A panel of Claude Code shows in the app as a card (`bridge/panel.ts`, `src/Panel.tsx`): `/mcp`, `/config` and each
+  other command with `panel` in `BUILTINS`.** Claude Code
   draws a panel on the screen of its session, and no command gives the MCP servers of a live session as data:
   `claude mcp list` makes new connections, and it does not show the servers of `--mcp-config`, such as `yonder`. So the
   bridge opens the session with `claude attach` in a terminal that nobody sees, types the command, reads the screen
@@ -42,7 +43,13 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
   request for a minute closes.
 - **A tap on a line moves the choice one line at a time, then Enter,** because Claude Code has no key for "go to this
   line". Each key that the last line of a panel names is a button.
-- **Limits of a panel.** The reader follows how Claude Code 2.1.333 draws a panel. `/mcp` with arguments goes as text.
+- **`/model` and `/effort` have no card, and the app does not send them.** Their panel sets the default of each new
+  session, and Yonder gives each agent its model and effort at each turn. A bare command of a panel that goes as a
+  message leaves its panel open on the hidden screen of the session.
+- **`/memory`, `/login` and `/logout` still open the terminal.** `/memory` opens a file in the editor of the computer,
+  and nobody tried the sign-in and the sign-out in a card.
+- **Limits of a panel.** The reader follows how Claude Code 2.1.333 draws a panel. A line with a mark of its own, such
+  as the tab in use, shows as text only. A command that is not in `BUILTINS` goes as a message. `/mcp` with arguments goes as text.
   Another computer has no `/panel`, and the card then says so. A sign-in to a server opens the browser of the
   computer, not of the phone. The bridge closes each open panel when it stops. A bridge that dies leaves the panel open
   in the session, and the next `/mcp` shows it.

@@ -45,7 +45,8 @@ function hintsOf(line: string): PanelHint[] | undefined {
     const pair = key.split("/");
     if (pair.length === 2 && pair.every((k) => KEYS[k])) return pair.map((k) => ({ label: k, keys: KEYS[k] }));
     const keys = keyOf(key);
-    return keys ? [{ label: what[0].toUpperCase() + what.slice(1), keys }] : [];
+    // One arrow is its own label, as in a pair: "↓ to navigate" is the button ↓.
+    return keys ? [{ label: /^[↑↓←→]$/.test(key) ? key : what[0].toUpperCase() + what.slice(1), keys }] : [];
   });
 }
 
@@ -53,9 +54,11 @@ function hintsOf(line: string): PanelHint[] | undefined {
 export function read(rows: string[]): PanelView {
   rows = rows.map((l) => l.trimEnd());
   if (stateOf(rows) !== "panel") return CLOSED;
-  const body = rows.slice(last(rows, (l) => RULE.test(l)) + 1).filter((l) => l.trim());
+  const under = rows.slice(last(rows, (l) => RULE.test(l)) + 1);
   // A box for text, or a request to type or paste, also in the line of the keys: the app then shows a field.
-  const input = body.some((l) => /^\s*[╭│]|\bpaste\b|Type to /i.test(l));
+  const input = under.some((l) => /^\s*[╭│]|\bpaste\b|Type to /i.test(l));
+  // The frame of a box goes, because the app has its own field. The text in the box stays, as a line.
+  const body = under.filter((l) => !/^\s*[╭╰][─╮╯]*$/.test(l)).map((l) => l.replace(/^(\s*)│\s?(.*?)\s*│?$/, "$1$2")).filter((l) => l.trim());
   const hints = hintsOf(body.at(-1)!);
   if (hints) body.pop();
   return {
@@ -197,7 +200,8 @@ export function panelStep(id: string, action: { keys?: string; text?: string; pi
         if (on === to) return await press(live, "\r"), done(id, live);
         const moved = await nudge(live, to > on ? DOWN : UP);
         const now = last(moved.view.lines, (l) => l.on);
-        if (!moved.changed || !moved.view.open || (to > on ? now > at(moved.view) : now < at(moved.view))) return done(id, live);
+        // The choice did not move, such as onto a line that keeps its own mark: the line is no choice of this list.
+        if (!moved.changed || !moved.view.open || now === on || (to > on ? now > at(moved.view) : now < at(moved.view))) return done(id, live);
         view = moved.view;
       }
       return view;
