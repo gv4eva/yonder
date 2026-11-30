@@ -10,7 +10,6 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import CHANNEL from "../channel.json";
 import { PLATFORMS, type Platform, type State } from "./pick";
 
 const KEY = "updates/state.json";
@@ -30,7 +29,8 @@ const write = (state: State) => s3.write(KEY, JSON.stringify(state, null, 2), { 
 // A new release of one platform. A second run of the same version keeps the rollout as it is.
 // shortcut: the version before is the version out at that moment, also a halted bad one; a rollback then goes to it.
 // Keep a "last good" version in the feed if releases often follow a halt.
-export async function register(platform: Platform, version: string, channel = CHANNEL.channel, percent = 100) {
+// The release scripts register each new build on staging. promote.ts moves the same version to production.
+export async function register(platform: Platform, version: string, channel = "staging", percent = 100) {
   const state = await read();
   const feed = state[channel]?.[platform];
   if (feed?.version === version) return;

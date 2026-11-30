@@ -5,7 +5,6 @@
 // The same worker answers download.yonder.so (downloads): it sends each file to its GitHub release, and makes
 // latest.json and latest-<platform>.txt from the state. A file of a version before FIRST comes from the bucket.
 // Deploy it with `bun run deploy-updates`. See "Update server" in docs/wiki/install.md.
-import CHANNEL from "../channel.json";
 import { newer, pick, text, type Platform, type State } from "./pick";
 
 type Bucket = { get(key: string): Promise<{ json<T>(): Promise<T> } | null> };
@@ -31,9 +30,10 @@ async function macFeed(env: Env, version: string, notes?: string) {
 }
 
 // download.yonder.so: the names that the site, the installers and the old copies use. A name without a version means the
-// newest version of the staging channel of its platform, as when each release wrote these files to the bucket.
+// newest production version of its platform, else the newest staging one: Android has its production in Google Play, so
+// Yonder.apk stays the APK of the testers.
 export function resolve(name: string, state: State): { version: string; asset: string } | { text: string } | { mac: string } | undefined {
-  const newest = (p: Platform) => state[CHANNEL.channel]?.[p]?.version;
+  const newest = (p: Platform) => state.production?.[p]?.version ?? state.staging?.[p]?.version;
   const txt = name.match(/^latest-(linux|windows|android|mac)\.txt$/);
   if (txt) {
     const v = newest(txt[1] as Platform);

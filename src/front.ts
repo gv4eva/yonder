@@ -365,13 +365,13 @@ async function storeUpdate(): Promise<{ url: string; version: string } | undefin
   const own = await getVersion().catch(() => "0");
   if (native(own) < 10_000_000) return;
   if (android) {
-    // The update server (channel.json, "Update server" in docs/wiki/install.md) answers for this install, so a slow rollout and a
-    // stop reach the phone; 204 is no update. With no answer, the static file. The link names the version that the
+    // The update server ("Update server" in docs/wiki/install.md) answers for this install, so a stop reaches the phone; 204 is
+    // no update. The APK is the app of the testers, so it asks staging: production on Android is Google Play. With no answer, the static file. The link names the version that the
     // server gave, which is not always the newest APK.
     const id = localStorage.getItem("installId") || crypto.randomUUID();
     localStorage.setItem("installId", id);
     const answer =
-      (await fetch(`${UPDATES.server}/${UPDATES.channel}/android?id=${id}&v=${own}`, { cache: "no-store" }).then((r) => (r.status === 204 ? "" : r.ok ? r.text() : undefined), () => undefined)) ??
+      (await fetch(`${UPDATES.server}/staging/android?id=${id}&v=${own}`, { cache: "no-store" }).then((r) => (r.status === 204 ? "" : r.ok ? r.text() : undefined), () => undefined)) ??
       (await fetch("https://download.yonder.so/latest-android.txt", { cache: "no-store" }).then((r) => (r.ok ? r.text() : ""), () => ""));
     const latest = answer.trim().split(/\s+/)[0] ?? "";
     return native(latest) > native(own) ? { url: storeUrl(latest), version: latest } : undefined;
