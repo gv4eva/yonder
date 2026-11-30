@@ -1,18 +1,33 @@
 # Voice with Pipecat
 
 > [!NOTE]
-> Planned. This is not in the app yet.
+> A first version runs in the browser of your Mac. The phone app does not
+> use it yet.
 
 [Pipecat](https://github.com/pipecat-ai/pipecat) is an open-source Python
-framework for voice agents. It lets you mix the three steps of a call
-freely:
+framework for voice agents. The plugin
+[pipecat-yonder](https://github.com/heyyonder/pipecat-yonder) uses it for a
+voice call with local speech:
 
-- **Speech to text**, such as Deepgram, Soniox or a local Whisper.
-- **The LLM**, such as Claude, GPT or any model on OpenRouter.
-- **Text to speech**, such as Cartesia, Deepgram Aura or a local Kokoro.
+- **Hear:** the speech to text of the bridge (`/dictate`), such as Parakeet
+  or the speech model of Apple. The sound stays on your Mac.
+- **Think:** the brain of the Claude call (`/brain`), with the tools of
+  Yonder.
+- **Speak:** Kokoro, on the CPU of your Mac.
+- **Turns:** Silero VAD and Smart Turn v3 find the end of each turn from
+  the sound.
 
-A Pipecat voice module would give the tools of the bridge to its LLM and
-talk to you through the phone. Pipecat adds Python to the install, so it
-comes when people need a mix that the realtime models cannot give.
+## Set it up
 
-To help build it, open an issue or a discussion first.
+1. Install [uv](https://docs.astral.sh/uv/).
+2. Clone the plugin into the plugins folder of Yonder:
+   `git clone https://github.com/heyyonder/pipecat-yonder ~/.config/yonder/plugins/pipecat`.
+3. In that folder, run `uv run bot.py`.
+4. Open <http://localhost:7860/client>, click Connect, and allow the
+   microphone.
+
+The plugin also gives the agents a skill, so you can ask an agent to start
+the bot or to change its voice or its speech to text model. The
+[README of the plugin](https://github.com/heyyonder/pipecat-yonder#change-it)
+tells how to change each part. The plan for local calls in the app is
+[#32](https://github.com/heyyonder/yonder/issues/32).
