@@ -23,7 +23,7 @@
     "release-omarchy": "bun omarchy/release.ts",
     "release-windows": "bun windows/release.ts",
     "rollout": "bun updates/state.ts rollout",
-    "ship-staging": "git push origin main main:staging",
+    "release": "git fetch -q origin dev main --tags && v=$(git describe --tags --abbrev=0 --match 'v*' origin/dev) && c=$(git rev-list -n 1 $v) && if git merge-base --is-ancestor $c origin/main; then echo \"$v is in production already\"; else git push origin $c:refs/heads/main && echo \"Releasing $v to production\"; fi",
     "halt": "bun updates/state.ts halt",
     "resume": "bun updates/state.ts resume",
     "rollback": "bun updates/state.ts rollback",

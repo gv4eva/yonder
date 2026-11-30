@@ -33,7 +33,7 @@ Run these before each pull request:
 | `bun run check-bridge` | A bridge on a free port serves its tools. It starts no agents. |
 | `bun run check-relay` | The relay, the pairing and a fake phone, from end to end. |
 
-GitHub runs the same checks (`.github/workflows/check.yml`) on each push to `main`.
+GitHub runs the same checks (`.github/workflows/check.yml`) on each pull request.
 
 > [!CAUTION]
 > `bun run test` starts six real agents, so it uses the credits of your
@@ -41,6 +41,8 @@ GitHub runs the same checks (`.github/workflows/check.yml`) on each push to `mai
 
 ## Send a pull request
 
+- Open the pull request against `dev`, the default branch. Each merge into
+  `dev` goes to the testers, and `main` is the public release.
 - Keep a pull request to one change.
 - Write what the change does, and why, in the description.
 - When a change adds or changes what Yonder does, update the wiki in

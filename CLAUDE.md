@@ -92,7 +92,7 @@ acts the same.
   it. It starts six real Claude Code sessions in a `yonder-check-` folder,
   and each session uses credits. A failed run leaves its sessions in the
   list of agents. The release gate of
-  `release.yml` runs it before each staging release, with the upgrade
+  `release.yml` runs it before each staging release (each merge into `dev`), with the upgrade
   test (`bun run check-upgrade`). See "Release gates" in
   `docs/wiki/install.md`.
 - A check or a script for pictures starts Chrome for Testing (`CHROME` in
@@ -109,11 +109,12 @@ acts the same.
 - To check a change to the bridge, use `bun run check`,
   `bun run check-bridge`, and a `curl` call to one tool of the bridge.
   `check-bridge` starts its own bridge and no workers, so it uses no
-  credits. GitHub runs it on each pull request and on each push to `main`
-  (`.github/workflows/check.yml`, also called by `release.yml`).
-- A push to the `staging` branch of `heyyonder/yonder` starts a release
-  for the testers. Only the maintainers push there. See "Release gates"
-  and "Production" in `docs/wiki/install.md`.
+  credits. GitHub runs it on each pull request and on each push to `dev`
+  and `main` (`.github/workflows/check.yml`, also called by `release.yml`).
+- A pull request goes to `dev`. Each merge into `dev` starts a release for
+  the testers, and `main` is production: it only moves forward to a
+  version that `dev` runs. See "Release gates" and "Production" in
+  `docs/wiki/install.md`.
 
 ## Tools for Apple and Tauri work
 

@@ -1,4 +1,4 @@
-# Runs the free checks of Yonder on each pull request and on each push to main. release.yml of the release repository
+# Runs the free checks of Yonder on each pull request and on each push to dev and main. release.yml of the release repository
 # calls it before each release, on the commit of the dispatch. "Run workflow" on GitHub, or `gh workflow run check.yml`,
 # runs the checks by hand.
 # It does not run `bun run test` (bridge/check.ts): that check starts real Claude Code workers, which use credits. The
@@ -9,7 +9,7 @@ on:
   # The code of a pull request runs here with a read-only token and no secrets. Never use pull_request_target.
   pull_request:
   push:
-    branches: [main]
+    branches: [dev, main]
   workflow_dispatch:
   workflow_call: # release.yml runs the checks first
     inputs:
