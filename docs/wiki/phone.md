@@ -1772,25 +1772,48 @@
   `push` in `phone.json` is the same switch, so an agent on the Mac can
   turn the pushes off: the phone then gives the empty token at its
   next pull. It turns off the pushes of all the phones of the Mac.
-  1. At start, if Notifications is on, the phone asks for notifications
-     and gives its APNs device token to the bridge (`POST /push`, in
-     `src/bridge.ts`).
-  2. The bridge keeps the token with the phone in `relay.json`, so
-     Revoke in the Paired phones dialog also stops the pushes.
-  3. `bridge/push.ts` sends the push to APNs over HTTP/2 with
-     `node:http2`, because the fetch of Bun has no HTTP/2.
-  4. It signs with the APNs key `~/.config/yonder/AuthKey_<key id>.p8`.
-     Make the key on the Apple Developer site, under Keys, with Apple
-     Push Notifications service, for the sandbox and production. Put the ID of
-     the team of the app in `APNS_TEAM_ID` in `.env`. Without the key and the
-     team, the bridge sends nothing.
-     On the Apple site, select the team of the app.
-  5. A debug build has a token of the sandbox, and a TestFlight build has
-     a token of production. The bridge tries production first, and the
+  Agents can also send a push: `notify` sends one now, and `remind`
+  sends one at a time, each with a title and a text.
+  The pushes are end to end encrypted. Only the phone can read the title
+  and the text. Apple and the relay see only the device token, a fixed
+  text ("Open Yonder to read it.") and a sealed blob.
+  1. At start, if Notifications is on, the phone asks for notifications.
+     It gives its APNs device token and its push key to the bridge
+     (`POST /push`, in `src/bridge.ts`). The push key is 32 random
+     bytes, which the app makes once and keeps in the Keychain
+     (`CarStore.pushKey()`, the `push_key` command).
+  2. The bridge keeps the token and the key with the phone in
+     `relay.json`, so Revoke in the Paired phones dialog also stops the
+     pushes.
+  3. `bridge/push.ts` seals the title and the text with the push key
+     (AES-GCM). It sends the device token and the sealed blob to the
+     relay (`POST /push`, with the token of the bridge).
+  4. The relay (`relay/main.ts`) adds the fixed text and
+     `mutable-content`, and sends the push to APNs with the APNs key of
+     Yonder. It keeps no token list and logs nothing. Each pairing (a
+     computer and a phone) can send 60 pushes in 10 minutes, and the
+     61st gets 429. The relay on relay.yonder.so has the key in
+     `APNS_KEY`, `APNS_KEY_ID` and `APNS_TEAM_ID` of its `.env`. An own
+     relay with no key answers 501, and the phones get no push.
+  5. On the phone, the notification service extension
+     (`ios/gen/apple/YonderNotify`) reads the push key from the Keychain,
+     opens the blob, and shows the real title and text. If it cannot open
+     the blob, iOS shows the fixed text.
+  6. A debug build has a token of the sandbox, and a TestFlight build has
+     a token of production. The sender tries production first, and the
      sandbox after "BadDeviceToken".
+  An app from before the push key gives no key, so the relay path sends
+  it no push. Update the app.
+  A computer with its own APNs key, for an own build of the phone app,
+  sends straight to Apple: `APNS_TEAM_ID`, `APNS_KEY_ID` and
+  `APNS_TOPIC` (the bundle ID) in `.env`, and
+  `~/.config/yonder/AuthKey_<APNS_KEY_ID>.p8`. It uses the same sealed
+  push, and it sends the text as it is to an app with no push key.
   The entitlements file of the app has `aps-environment`. With the
   account of the team in Xcode, `install-ios` makes the profile of
-  `com.vladartym.yonder` with push.
+  `com.vladartym.yonder` with push. The App Store build signs
+  `YonderNotify` with the profile "Yonder App Store yonder.notify"
+  (`ios/store/AppStoreExport.plist`).
 - The iPhone app has the background audio mode, so that a call can go on
   with the screen locked. The call also sets `navigator.audioSession.type` to
   `play-and-record`, which tells WebKit that the page makes a call.

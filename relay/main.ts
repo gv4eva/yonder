@@ -5,6 +5,8 @@
 //                  an older bridge). Its room is a hash of the token.
 //   /phone?room=R  a phone. The relay gives each phone a number, so that more phones can use one computer.
 //   /privacy       the privacy policy of the phone app, for Google Play.
+//   /push          a push from a bridge to one of its phones, with the token of the bridge in x-yonder-token. The bridge
+//                  encrypts the push to the phone, so the relay forwards a sealed blob to Apple (APNs). See pushOf.
 //   /<id>/...      the Claude connector of a computer, such as https://tunnel.yonder.so/<id>/mcp, and the OAuth
 //                  discovery paths with the id inside, such as /.well-known/oauth-protected-resource/<id>/mcp. The relay
 //                  ends HTTPS for these requests, so it can read them. They are not end to end encrypted.
@@ -14,6 +16,7 @@
 // answers with one text frame {"http":n,"status","headers","body"}. The bodies are text: the connector sends JSON,
 // forms and HTML only.
 import type { ServerWebSocket } from "bun";
+import { connect, type SecureClientSessionOptions } from "node:http2";
 
 // seen: the time of the last ping of a bridge. device: the end of the public key of a phone, for the statistics.
 // place: where the socket came from, from the headers of Cloudflare. The relay never sends the IP address.
@@ -68,8 +71,98 @@ function stat(mac: string, e: Event) {
   });
 }
 
-// `rooms` keeps strangers off the relay: only these Macs can connect. `tap` sees each frame, for the check.
-export function serveRelay(port: number, { rooms, tap, silent = SILENT }: { rooms?: string[]; tap?: (frame: Uint8Array) => void; silent?: number } = {}) {
+// The push that Apple carries: a fixed text, and `e`, the title and the text that the bridge sealed with the push key of
+// the phone (bridge/push.ts). The notification service extension of the phone (ios/gen/apple/YonderNotify) opens `e`
+// and shows the real text. An app with no such extension shows the fixed text.
+export const sealedPush = (e: string) => JSON.stringify({ aps: { alert: { title: "Yonder", body: "Open Yonder to read it." }, "mutable-content": 1, sound: "default" }, e });
+
+// Sends pushes to Apple with a key of the Apple Developer site: `key` is the base64 of the .p8 file, with or without
+// its PEM lines. The relay and the bridge with an own key (bridge/push.ts) use it. The fetch of Bun has no HTTP/2, and
+// APNs needs it, so this uses node:http2. It logs nothing: the caller gets the status and the reason of Apple.
+export type Apns = (device: string, payload: string) => Promise<{ status: number; reason: string }>;
+export function apns(key: string, keyId: string, team: string, topic = "com.vladartym.yonder"): Apns {
+  const hosts = ["https://api.push.apple.com", "https://api.sandbox.push.apple.com"];
+  const b64url = (b: ArrayBuffer | string) => Buffer.from(typeof b === "string" ? b : new Uint8Array(b)).toString("base64url");
+  let jwt = { token: "", at: 0 };
+  // Apple takes a new token at most every 20 minutes and refuses one older than 1 hour.
+  async function token() {
+    if (Date.now() - jwt.at < 30 * 60_000) return jwt.token;
+    const der = Buffer.from(key.replace(/-----[^-]+-----|\s/g, ""), "base64");
+    const signer = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+    const body = `${b64url(JSON.stringify({ alg: "ES256", kid: keyId }))}.${b64url(JSON.stringify({ iss: team, iat: Math.floor(Date.now() / 1000) }))}`;
+    // WebCrypto gives the raw r||s signature, which is the form that ES256 needs.
+    const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, signer, new TextEncoder().encode(body));
+    jwt = { token: `${body}.${b64url(sig)}`, at: Date.now() };
+    return jwt.token;
+  }
+  function post(host: string, device: string, auth: string, payload: string) {
+    return new Promise<{ status: number; reason: string }>((resolve, reject) => {
+      // Bun 1.3 loses the h2 of ALPN on a connect to both IPv4 and IPv6, about 1 time in 3, with the error "h2 is not
+      // supported". One family has no such error. The types miss family, which goes to net.connect.
+      const client = connect(host, { family: 4 } as SecureClientSessionOptions);
+      client.on("error", reject);
+      const req = client.request({ ":method": "POST", ":path": `/3/device/${device}`, authorization: `bearer ${auth}`, "apns-topic": topic, "apns-push-type": "alert" });
+      let status = 0;
+      let data = "";
+      req.setTimeout(10_000, () => (client.destroy(), reject(new Error("APNs did not answer"))));
+      req.on("response", (h) => (status = Number(h[":status"])));
+      req.on("data", (d) => (data += d));
+      req.on("end", () => {
+        client.close();
+        let reason = "";
+        try { reason = status === 200 ? "" : (JSON.parse(data || "{}").reason ?? data); } catch { reason = data; }
+        resolve({ status, reason });
+      });
+      req.on("error", reject);
+      req.end(payload);
+    });
+  }
+  // A debug build of the app has a token of the sandbox, and a TestFlight build has a token of production, so a
+  // "BadDeviceToken" from production tries the sandbox.
+  return async (device, payload) => {
+    const auth = await token();
+    let last = { status: 0, reason: "" };
+    for (const host of hosts) {
+      last = await post(host, device, auth, payload);
+      if (last.status === 200 || last.reason !== "BadDeviceToken") break;
+    }
+    return last;
+  };
+}
+
+// The pushes of each pairing (a room and a phone) in the current window. A bridge sends a push when an agent finishes,
+// waits or reminds, so 60 in 10 minutes is far more than a real computer sends, and it stops a bridge that loops. Anyone
+// can make a token, so each phone also has a limit of its own, for all its computers together.
+const PUSH_LIMIT = 60;
+const PUSH_PHONE_LIMIT = 180;
+const PUSH_WINDOW = 10 * 60_000;
+// The push key seals a title of 100 characters and a text of 240 at most, and APNs takes 4 KB of payload.
+const PUSH_SEALED = /^[A-Za-z0-9+/=]{40,3000}$/;
+
+// `rooms` keeps strangers off the relay: only these Macs can connect. `tap` sees each frame, for the check. `push` sends
+// to Apple: from APNS_KEY, APNS_KEY_ID and APNS_TEAM_ID in the environment (relay.yonder.so has them), else none.
+export function serveRelay(port: number, { rooms, tap, silent = SILENT, push = pushFromEnv() }: { rooms?: string[]; tap?: (frame: Uint8Array) => void; silent?: number; push?: Apns } = {}) {
+  const pushes = new Map<string, { start: number; n: number }>();
+  // POST /push {device, sealed}: the room of the token is the pairing, so a bridge can push only with its own token. The
+  // relay keeps no device token and writes nothing: the count of the window is all that stays, in memory.
+  async function pushOf(req: Request) {
+    const token = req.headers.get("x-yonder-token") ?? "";
+    const room = token.length >= 32 ? await roomOf(token) : "";
+    if (!room || (rooms?.length && !rooms.includes(room))) return text(403, "Forbidden");
+    if (!push) return text(501, "This relay sends no pushes.");
+    const { device, sealed } = await req.json().catch(() => ({}));
+    if (typeof device !== "string" || !/^[0-9a-f]{64,200}$/i.test(device) || typeof sealed !== "string" || !PUSH_SEALED.test(sealed)) return text(400, "A push needs a device token and a sealed text.");
+    const now = Date.now();
+    if (pushes.size > 10_000) for (const [k, w] of pushes) if (now - w.start > PUSH_WINDOW) pushes.delete(k);
+    const over = ([[`${room} ${device}`, PUSH_LIMIT], [device, PUSH_PHONE_LIMIT]] as const).filter(([key, limit]) => {
+      let w = pushes.get(key);
+      if (!w || now - w.start > PUSH_WINDOW) pushes.set(key, (w = { start: now, n: 0 }));
+      return ++w.n > limit;
+    });
+    if (over.length) return text(429, "Too many pushes. Try again in a few minutes.");
+    const sent = await push(device, sealedPush(sealed)).catch((e: Error) => ({ status: 502, reason: e.message }));
+    return Response.json(sent, { status: sent.status === 200 ? 200 : 502 });
+  }
   const hosts = new Map<string, ServerWebSocket<Peer>>();
   const phones = new Map<number, ServerWebSocket<Peer>>();
   const phonesOf = (room: string) => [...phones.values()].filter((p) => p.data.room === room);
@@ -104,6 +197,7 @@ export function serveRelay(port: number, { rooms, tap, silent = SILENT }: { room
     async fetch(req, server) {
       const url = new URL(req.url);
       if (url.pathname === "/privacy") return new Response(Bun.file(new URL("privacy.html", import.meta.url)));
+      if (url.pathname === "/push" && req.method === "POST") return pushOf(req);
       const c = url.pathname.match(CONNECTOR);
       if (c) return forward(c[1] ?? c[2], req, url);
       const host = url.pathname === "/host";
@@ -196,6 +290,11 @@ export function serveRelay(port: number, { rooms, tap, silent = SILENT }: { room
       },
     },
   });
+}
+
+function pushFromEnv() {
+  const { APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC } = process.env;
+  return APNS_KEY && APNS_KEY_ID && APNS_TEAM_ID ? apns(APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC || undefined) : undefined;
 }
 
 if (import.meta.main) {

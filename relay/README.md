@@ -30,6 +30,12 @@ messages do not go through our server.
   relay can read these requests and their answers. It does not log or keep
   them. Your computer checks the token of each request.
 
+- **The pushes to your phone.** Your computer encrypts the title and the
+  text of each push for your phone, and sends it with the device token of
+  the phone to `/push`. The relay sends it to Apple. It cannot read the
+  text, and it does not keep or log the token. It counts the pushes of each
+  computer and phone for 10 minutes, to stop more than 60 in that time.
+
 The relay keeps all of this in memory, and forgets it when the connection
 closes.
 

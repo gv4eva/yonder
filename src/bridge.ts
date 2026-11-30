@@ -161,8 +161,10 @@ export function setPush(on: boolean) {
   localStorage.setItem("push", on ? "on" : "off");
   // pushOn() again after the registration: an Off of phone.json (src/phone-config.ts) can come while the On of the start
   // still waits for its token, and the token must not reach the Mac after the empty one.
-  (on ? registerForPushNotifications() : Promise.resolve(""))
-    .then((token) => bridgeFetch("/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: pushOn() ? token : "" }) }))
+  // The push key: the Mac seals each push with it, and only the notification extension of this phone opens it
+  // (bridge/push.ts). An app from before the key has no push_key command, so it sends none.
+  (on ? Promise.all([registerForPushNotifications(), invoke<string>("push_key").catch(() => "")]) : Promise.resolve(["", ""]))
+    .then(([token, key]) => bridgeFetch("/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: pushOn() ? token : "", key }) }))
     .catch((e) => console.log(`No push notifications: ${e}`));
 }
 // The call of the CarPlay screen is Swift, with its own key, because Swift cannot read the key of the web view

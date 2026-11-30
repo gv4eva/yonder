@@ -25,7 +25,9 @@ async function until(ok: () => boolean, what: string) {
 }
 
 const frames: Uint8Array[] = [];
-const local = process.env.RELAY_URL ? undefined : serveRelay(0, { tap: (f: Uint8Array) => frames.push(f.slice()) });
+// The pushes that the relay would send to Apple.
+const apple: { device: string; payload: string }[] = [];
+const local = process.env.RELAY_URL ? undefined : serveRelay(0, { tap: (f: Uint8Array) => frames.push(f.slice()), push: async (device, payload) => (apple.push({ device, payload }), { status: 200, reason: "" }) });
 const url = process.env.RELAY_URL ?? `ws://127.0.0.1:${local!.port}`;
 const word = `pelican-${crypto.randomUUID()}`; // The fake bridge says it only inside the encrypted frames.
 const dir = mkdtempSync(join(tmpdir(), "yonder-relay-"));
@@ -61,6 +63,26 @@ assert(Buffer.compare(new Uint8Array(await echo.arrayBuffer()), big) === 0, "a b
 assert((await call(`${bridge}/log`, { method: "POST", body: "x" })).status === 204, "an empty answer (204) comes back");
 const many = await Promise.all(Array.from({ length: 20 }, () => call(`${bridge}/version`).then((r) => r.json())));
 assert(many.every((w) => w === word), "20 requests at the same time all come back");
+// A push (bridge/push.ts): the bridge seals the text with the push key of the phone, and the relay forwards only the
+// sealed blob to Apple, 60 in 10 minutes for each pairing.
+if (local) {
+  const device = "ab".repeat(32);
+  const pushKey = crypto.getRandomValues(new Uint8Array(32));
+  await call(`${bridge}/push`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: device }) });
+  assert((await mac.push("Title", word)) === 0 && !apple.length, "a phone with no push key gets no push through the relay");
+  await call(`${bridge}/push`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: device, key: b64(pushKey) }) });
+  assert((await mac.push("Title", word)) === 1 && apple[0]?.device === device, "a push goes through the relay to Apple");
+  const sent = JSON.parse(apple[0].payload);
+  assert(!apple[0].payload.includes(word) && sent.aps["mutable-content"] === 1, "Apple gets the fixed text and the sealed blob, not the text");
+  const box = unb64(sent.e);
+  const key = await crypto.subtle.importKey("raw", pushKey, "AES-GCM", false, ["decrypt"]);
+  const open = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: box.subarray(0, 12) }, key, box.subarray(12))));
+  assert(open.title === "Title" && open.body === word, "the push key of the phone opens the title and the text");
+  const post = (token: string) => fetch(`${url.replace(/^ws/, "http")}/push`, { method: "POST", headers: { "x-yonder-token": token }, body: JSON.stringify({ device, sealed: sent.e }) });
+  assert((await post("x".repeat(40))).status === 200 && (await post("short")).status === 403, "the relay takes a push only with the token of a bridge");
+  for (let i = 0; i < 59; i++) await post("x".repeat(40));
+  assert((await post("x".repeat(40))).status === 429 && (await mac.push("Title", word)) === 1, "the 61st push of a pairing in 10 minutes gets 429, and another pairing still pushes");
+}
 // The Claude connector: an HTTPS request to the relay at /<id>/... goes to the connector of the Mac over its socket.
 const id = mac.status().connector;
 const web = url.replace(/^ws/, "http");

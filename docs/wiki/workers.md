@@ -1427,15 +1427,17 @@ What changes with two people or more:
   hours": a push from Yonder then comes to the phone. A schedule starts
   a whole agent, which is too much for a plain reminder.
 - A reminder (`Reminder` in `bridge/main.ts`, `reminders` in
-  `state.json`) is a text and a time. It starts no agent, and it has no
+  `state.json`) is a text, an optional title and a time. It starts no agent, and it has no
   screen and no setting.
 - The tool `remind` has the actions `save`, `list` and `remove`. Grok,
-  the Claude call and the agents use it. `save` takes `text` and
+  the Claude call and the agents use it. `save` takes `text`, an
+  optional `title` (100 characters at most), and
   `minutes` from now, or `at`: "HH:MM" (the next such time) or
   "YYYY-MM-DD HH:MM", in the local time of the computer. A time in the
   past fails (`remindAt` in `bridge/schedule.ts`).
 - The check of the schedules (every 30 seconds) sends each due reminder
-  with the push of the relay: the title "Reminder" and the text. A tap
+  with the encrypted push (see "Push" in `docs/wiki/phone.md`): its
+  title, else "Reminder", and the text. A tap
   opens Yonder. It goes also when Yonder is closed on the phone, and
   also while the user works on the Mac (it does not use `hereUntil`).
 - A reminder needs no full wake, so a dark wake sends it too. A reminder
@@ -1448,15 +1450,15 @@ What changes with two people or more:
 
 - `notify` lets Claude ping the phone at once, with its own title. A
   reminder waits for the next check (up to
-  30 seconds) and always has the title "Reminder".
+  30 seconds), and has its own title or "Reminder".
 - The tool `notify` takes `text` (240 characters at most) and an
   optional `title`. With no title, the push has the name of the agent
-  that calls, or "Yonder". It sends the push of the relay at once, to
+  that calls, or "Yonder". It sends the encrypted push at once, to
   the phones of the person of the call (docs/multi-user.md).
 - It goes also while the user works on the Mac (it does not use
   `hereUntil`), because the agent asked for it. It gives `sent`, the
   number of phones that got it. `sent: 0` comes with a note: no phone
-  with push, or no key of Apple.
+  with push, or a phone app from before the encrypted pushes.
 - An agent that ends its turn sends its own push, so an agent uses
   `notify` only when the user asks for a ping in the middle of the
   work, such as "ping me when the deploy is live".

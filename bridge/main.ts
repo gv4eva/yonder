@@ -369,7 +369,7 @@ type Schedule = Timing & {
 };
 
 // A reminder (the remind tool): a text that comes to the phones as a push at `at` (ms). It starts no agent.
-type Reminder = { id: string; text: string; at: number; tries?: number; owner?: string }; // owner: as Worker.owner
+type Reminder = { id: string; text: string; title?: string; at: number; tries?: number; owner?: string }; // owner: as Worker.owner
 
 // Only this OS user reads the folder: it holds the prompts, the summaries, the calls and the pastes. mkdir sets the mode
 // only for a new folder, so chmod also fixes a folder from before.
@@ -4035,7 +4035,7 @@ async function sendReminders(now: number) {
   state.reminders = state.reminders.filter((r) => r.at > now);
   save();
   for (const r of due) {
-    const sent = (await relay?.push("Reminder", r.text.slice(0, 240), phonesOf(r.owner)).catch(() => 0)) ?? 0;
+    const sent = (await relay?.push(r.title ?? "Reminder", r.text.slice(0, 240), phonesOf(r.owner)).catch(() => 0)) ?? 0;
     console.log(`Reminder ${r.id}: ${sent ? `sent to ${sent} phone${sent > 1 ? "s" : ""}` : "no phone got it"}: ${r.text}`);
     if (sent || (r.tries ?? 0) >= 19) continue;
     state.reminders.push({ ...r, tries: (r.tries ?? 0) + 1 });
@@ -5267,15 +5267,16 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         "A reminder that the computer missed while it slept comes once when it wakes.",
       inputSchema: {
         action: z.enum(["save", "list", "remove"]).describe("save: add a reminder. list: the reminders that did not come yet. remove: delete one."),
-        text: z.string().optional().describe('save: what to remind the user of, in short, such as "Set the HDR profile picture on X".'),
+        text: z.string().optional().describe('save: what to remind the user of, in short, such as "Set the HDR profile picture on X". It is the text of the push.'),
+        title: z.string().optional().describe('save: the title of the push. With no title: "Reminder".'),
         minutes: z.number().positive().optional().describe("save: in this many minutes from now. 24 hours is 1440."),
         at: z.string().optional().describe('save: at this local time of the computer, in place of minutes: "HH:MM" in 24 hours (the next such time), or "YYYY-MM-DD HH:MM".'),
         id: z.string().optional().describe("remove: the id of the reminder, from save or list."),
       },
     },
-    ({ action, text, minutes, at, id }) =>
+    ({ action, text, title, minutes, at, id }) =>
       reply(async () => {
-        const info = (r: Reminder) => ({ id: r.id, text: r.text, at: new Date(r.at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) });
+        const info = (r: Reminder) => ({ id: r.id, ...(r.title && { title: r.title }), text: r.text, at: new Date(r.at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) });
         if (action === "list") return { reminders: [...state.reminders].sort((a, b) => a.at - b.at).map(info) };
         if (action === "remove") {
           const r = state.reminders.find((x) => x.id === id?.trim());
@@ -5287,7 +5288,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         if (!text?.trim()) throw new Error("A reminder needs a text.");
         const when = remindAt(Date.now(), minutes, at);
         if (!when) throw new Error('A reminder needs minutes from now, or at: a local time "HH:MM" or "YYYY-MM-DD HH:MM" that is not in the past.');
-        const r: Reminder = { id: Math.random().toString(36).slice(2, 8), text: text.trim(), at: when, ...(me && { owner: me.id }) };
+        const r: Reminder = { id: Math.random().toString(36).slice(2, 8), text: text.trim(), ...(title?.trim() && { title: title.trim().slice(0, 100) }), at: when, ...(me && { owner: me.id }) };
         state.reminders.push(r);
         save();
         return info(r);
@@ -5312,7 +5313,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         const from = byCaller(caller);
         const head = (title?.trim() || (from ? pushTitle(from) : "Yonder")).slice(0, 100);
         const sent = (await relay?.push(head, text.trim().slice(0, 240), phonesOf(me?.id ?? from?.owner)).catch(() => 0)) ?? 0;
-        return sent ? { sent } : { sent, note: "No phone got it: no phone is paired with push on, or the push key of Apple is missing." };
+        return sent ? { sent } : { sent, note: "No phone got it: no phone is paired with push on, or the phone app is too old for the encrypted pushes." };
       }),
   );
   mcp.registerTool(

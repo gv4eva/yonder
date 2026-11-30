@@ -29,7 +29,7 @@ this document in the same commit.
 | Connection metadata | relay.yonder.so, then yonder.so | each connection | on |
 | Messages between phone and computer | relay.yonder.so, encrypted | always | on |
 | Claude connector calls, webhooks | relay.yonder.so, not encrypted | after the user connects them | off |
-| Push texts | Apple (APNs) | when an agent finishes | only with an APNs key |
+| Push texts | relay.yonder.so, then Apple (APNs), encrypted | when an agent finishes or waits, a reminder, `notify` | on |
 | Install ID and version | updates.yonder.so | every minute to every hour | on |
 | Account: email, name, photo | yonder.so | sign-in, account page | needs an account |
 | Settings backup | yonder.so, readable by the server | after sign-in | on after sign-in |
@@ -89,11 +89,21 @@ this document in the same commit.
 
 ## Push notifications (Apple)
 
-- The computer sends the title and the text to Apple: the last paragraph of
-  an agent result, reminders, questions for permission, the one-time code
-  of the Claude connector, and the titles of 1Password items.
-- Apple can read these texts. The computer sends a push only when an
-  APNs key file is in `~/.config/yonder`, so most installs send none.
+- A push carries the last paragraph of an agent result, a reminder, a
+  question for permission, the one-time code of the Claude connector, or
+  the title of a 1Password item.
+- The computer encrypts the title and the text with the push key of the
+  phone (AES-GCM). The phone made that key and gave it to the computer
+  over the end to end encrypted link.
+- The computer sends the device token and the encrypted text to
+  relay.yonder.so. The relay sends them to Apple with the APNs key of
+  Yonder. It keeps no device tokens and logs nothing. It counts the
+  pushes of each pairing in memory for 10 minutes, for the rate limit.
+- Apple and the relay see the device token, the time, and the fixed text
+  "Open Yonder to read it.". They cannot read the real text. The phone
+  opens it in its notification service extension.
+- A computer with its own APNs key (`APNS_KEY_ID` in `.env`) sends
+  straight to Apple, and the relay sees nothing.
 - Android has no push.
 
 ## Updates (updates.yonder.so)
