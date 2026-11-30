@@ -22,6 +22,8 @@
 		<string>Yonder App Store yonder.island</string>
 		<key>com.vladartym.yonder.share</key>
 		<string>Yonder App Store yonder.share</string>
+		<key>com.vladartym.yonder.notify</key>
+		<string>Yonder App Store yonder.notify</string>
 		<key>com.vladartym.yonder.watchkitapp</key>
 		<string>Yonder App Store yonder.watchkitapp</string>
 	</dict>

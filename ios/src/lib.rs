@@ -28,7 +28,7 @@ pub fn run() {
         // The quick action "Default screen" of the icon (Abilities.swift).
         yonder_shell_start();
     }
-    let app = tauri::Builder::default().invoke_handler(tauri::generate_handler![island, native_chrome, attach_sheet, quick_look, play_video, paint_window, echo_input, car_link, watch_link, guard_key, guard_sign, read_picked, recent_photos, photo, dictation, auth_sheet, apple_sign_in, phone_lock, ability, abilities, native_cover, launch_action, opened]);
+    let app = tauri::Builder::default().invoke_handler(tauri::generate_handler![island, native_chrome, attach_sheet, quick_look, play_video, paint_window, echo_input, car_link, watch_link, guard_key, push_key, guard_sign, read_picked, recent_photos, photo, dictation, auth_sheet, apple_sign_in, phone_lock, ability, abilities, native_cover, launch_action, opened]);
     #[cfg(mobile)]
     let app = app
         .plugin(tauri_plugin_barcode_scanner::init())
@@ -144,6 +144,7 @@ extern "C" {
     );
     fn yonder_watch_link(out: *mut std::ffi::c_char, size: usize);
     fn yonder_guard_key(out: *mut std::ffi::c_char, size: usize);
+    fn yonder_push_key(out: *mut std::ffi::c_char, size: usize);
     fn yonder_guard_sign(challenge: *const std::ffi::c_char, out: *mut std::ffi::c_char, size: usize);
     fn yonder_shrink_video(input: *const std::ffi::c_char, output: *const std::ffi::c_char) -> bool;
     fn yonder_recent_photos(count: i32, out: *mut std::ffi::c_char, size: usize);
@@ -304,6 +305,20 @@ async fn guard_key() -> String {
     {
         let mut out = [0 as std::ffi::c_char; 128];
         unsafe { yonder_guard_key(out.as_mut_ptr(), out.len()) };
+        return unsafe { std::ffi::CStr::from_ptr(out.as_ptr()) }.to_string_lossy().into_owned();
+    }
+    #[allow(unreachable_code)]
+    String::new()
+}
+
+// The push key of this phone in base64, made the first time: the Mac seals each push with it, and the notification
+// extension (YonderNotify) opens it. See bridge/push.ts. The Swift side is CarStore.pushKey().
+#[tauri::command]
+fn push_key() -> String {
+    #[cfg(target_os = "ios")]
+    {
+        let mut out = [0 as std::ffi::c_char; 64];
+        unsafe { yonder_push_key(out.as_mut_ptr(), out.len()) };
         return unsafe { std::ffi::CStr::from_ptr(out.as_ptr()) }.to_string_lossy().into_owned();
     }
     #[allow(unreachable_code)]

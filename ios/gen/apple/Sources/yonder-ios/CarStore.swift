@@ -25,6 +25,15 @@ enum CarStore {
     return key
   }
 
+  // The AES key that seals each push to this phone (bridge/push.ts). It is made the first time. The notification
+  // extension (YonderNotify/NotificationService.swift) reads the same item to open a push.
+  static func pushKey() -> Data {
+    if let raw = read("push"), raw.count == 32 { return raw }
+    let raw = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
+    write("push", raw)
+    return raw
+  }
+
   private static func query(_ name: String) -> [CFString: Any] {
     [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: name]
   }

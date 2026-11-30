@@ -91,6 +91,12 @@ public func yonderGuardKey(_ out: UnsafeMutablePointer<CChar>, _ size: Int) {
   put((try? Guard.publicKey()) ?? "", out, size)
 }
 
+// The `push_key` command of ios/src/lib.rs calls this. `out` gets the push key in base64.
+@_cdecl("yonder_push_key")
+public func yonderPushKey(_ out: UnsafeMutablePointer<CChar>, _ size: Int) {
+  put(CarStore.pushKey().base64EncodedString(), out, size)
+}
+
 // The `guard_sign` command of ios/src/lib.rs calls this off the main thread. `out` gets the signature, or "" when the
 // user cancels.
 @_cdecl("yonder_guard_sign")
