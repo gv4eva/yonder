@@ -35,6 +35,7 @@ import { type Section, type Setting, yonder } from "./api";
 import { SCHEMA, SECTIONS } from "../bridge/settings/index";
 import { elsewhere, hidden as hiddenNow, reach, setHidden } from "./elsewhere";
 import { channel, installed, SCREEN_FROM } from "./front";
+import { count } from "./screen";
 import logo from "./logo.svg?inline";
 
 declare const __BUILD_ID__: string;
@@ -473,6 +474,26 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   const [details, setDetails] = useState("");
   const [screenFrom, setScreenFrom] = useState(() => localStorage.getItem(SCREEN_FROM));
   const loadMacs = () => Promise.all([loadPairing().then(setPairing), loadPairings().then(setMacs)]);
+  // Each computer on its own: one that is older than the screen of this phone app shows "Update Yonder on this
+  // computer". The phone keeps working with it, through its fallbacks for an older bridge. A computer with no answer
+  // shows nothing. Its Update runs rebuild_app on that computer, as by voice.
+  const [old, setOld] = useState<Record<string, boolean>>({});
+  const [updatingMac, setUpdatingMac] = useState("");
+  useEffect(() => {
+    if (!phone) return;
+    void installed().then((app) => {
+      if (!app) return;
+      for (const m of macs)
+        void (m.mac === pairing?.mac ? bridgeFetch : reach(m.mac).fetch)("/version?full")
+          .then((r) => r.json())
+          .then((v) => setOld((o) => ({ ...o, [m.mac]: typeof v === "string" && count(v) < count(app) })), () => {});
+    });
+  }, [macs, pairing?.mac]);
+  const updateComputer = (mac: string) => {
+    setUpdatingMac(mac);
+    const run = mac === pairing?.mac ? yonder.tool("rebuild_app", {}) : reach(mac).call("rebuild_app", {});
+    void Promise.resolve(run).catch(() => setUpdatingMac(""));
+  };
   const [checking, setChecking] = useState(false);
   const ready = update.shell || !!update.release;
   const check = () => (setChecking(true), update.onCheck().finally(() => setChecking(false)));
@@ -1133,6 +1154,14 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                         <Icon name="info" size={20} />
                       </button>
                     </div>
+                    {old[m.mac] && (
+                      <div className="row">
+                        <span>Update Yonder on this computer</span>
+                        <button className="primary" disabled={updatingMac === m.mac} onClick={() => updateComputer(m.mac)}>
+                          {updatingMac === m.mac ? "Updating…" : "Update"}
+                        </button>
+                      </div>
+                    )}
                     {details === m.mac && (
                       <>
                         <div className="row">

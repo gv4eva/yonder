@@ -393,6 +393,8 @@ export function useFront(online: boolean, live: boolean) {
   const [shell, setShell] = useState(false);
   // A rebuild or an update that runs now on the bridge, also when an agent or the voice started it.
   const [building, setBuilding] = useState(false);
+  // A native update of a Linux or Windows copy that waits for a tap on Update (`ready` of /front).
+  const [ready, setReady] = useState("");
   // The newer phone app (storeUpdate), checked at the start, each hour, and on Check in the settings (lookStore). Check
   // asks the store too, because the bridge alone can say "Up to date" when a newer app is out.
   const [store, setStore] = useState<{ url: string; version: string }>();
@@ -452,7 +454,7 @@ export function useFront(online: boolean, live: boolean) {
       location.reload();
     };
     const check = async () => {
-      const front: { build: string; needs?: Needs; code?: string; css?: string; testflight?: string; config?: number; shell: boolean; platform?: string; channel?: string; ghostty?: boolean; building?: boolean } | undefined =
+      const front: { build: string; needs?: Needs; code?: string; css?: string; testflight?: string; config?: number; shell: boolean; platform?: string; channel?: string; ghostty?: boolean; building?: boolean; ready?: string } | undefined =
         await bridgeFetch("/front").then((r) => r.json(), () => undefined);
       if (front?.platform) {
         platform = front.platform;
@@ -468,6 +470,7 @@ export function useFront(online: boolean, live: boolean) {
       if (!front?.build || stopped) return;
       setShell(front.shell);
       setBuilding(!!front.building);
+      setReady(front.ready ?? "");
       // The code of the page, when the bridge serves the build of the page.
       if (!running.code && front.build === running.build) running.code = front.code ?? "";
       next = "";
@@ -540,5 +543,5 @@ export function useFront(online: boolean, live: boolean) {
   // A newer TestFlight build shows in Settings also with no store version: its button opens the TestFlight app. A screen
   // that needs a newer app (`tooNew`) shows in Settings with no button when no newer app is out. Else a tap on the
   // button opens TestFlight with no newer build.
-  return { shell, building, store: store ?? (testflight ? { url: storeUrl(), version: testflight } : undefined), tooNew, notice, lookStore };
+  return { shell, building, ready, store: store ?? (testflight ? { url: storeUrl(), version: testflight } : undefined), tooNew, notice, lookStore };
 }
