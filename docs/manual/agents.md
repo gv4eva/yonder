@@ -51,6 +51,9 @@ before it goes.
 - Type `/` to list the skills and the commands of the agent.
 - `/btw <question>` asks a Claude Code agent a side question, also while
   it runs. The agent does not stop, and the chat does not keep it.
+- `/mcp` shows the MCP servers of a Claude Code agent in a card, also
+  while the agent runs. Tap a server to see its tools, to reconnect it,
+  to sign in, or to turn it off. No terminal opens.
 - The word "ultrathink" asks Claude Code for deeper reasoning on a turn.
 
 A new model, effort or profile for an agent starts a copy of its session

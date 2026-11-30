@@ -106,6 +106,9 @@ const icons = new Map<string, Promise<string>>();
 // The fetch of the computer of an agent: the bridge of this computer, or the link of another computer (`link.fetch` of
 // LinkOf in App.tsx), so the chat of an agent on another Mac comes from that Mac.
 type Via = typeof bridgeFetch;
+// The panel of a session as the bridge reads it (bridge/panel.ts): its lines, the chosen one (`on`), the keys that it
+// names, and `input` when it takes text.
+export type PanelView = { open: boolean; lines: { text: string; on?: boolean }[]; hints: { label: string; keys: string }[]; input?: boolean };
 // A command of the native shell (src-tauri, the phone apps), with the same arguments and answer as invoke.
 const shellCommand = <T = unknown>(name: string) => (args?: InvokeArgs, options?: InvokeOptions) => invoke<T>(name, args, options);
 
@@ -190,6 +193,10 @@ export const yonder = {
     commands: (path: string, cli = "", via: Via = bridgeFetch) => via(`/commands?path=${q(path)}&cli=${cli}`).then((r) => r.json()),
     // The whole input and output of one tool call of a chat. It fails when the bridge has no such call.
     tool: (worker: string, id: string, via: Via = bridgeFetch) => via(`/tool?worker=${q(worker)}&id=${q(id)}`).then((r) => (r.ok ? r.json() : Promise.reject())),
+    // A panel of Claude Code, such as /mcp (src/Panel.tsx): { command } opens it, { keys }, { text } and { pick } send a
+    // step, { close } closes it, and {} reads it. It fails with the reason when the bridge has no panel for the command.
+    panel: (worker: string, action: object, via: Via = bridgeFetch): Promise<PanelView> =>
+      via("/panel", post({ worker, ...action })).then(async (r) => (r.ok ? r.json() : Promise.reject(new Error((await r.text().catch(() => "")) || `The bridge answered ${r.status}`)))),
   },
   // The attachments of the composer: the bridge keeps each one in a file for the agent. Each gives the answer of the
   // bridge, with the `path` of the file, or the reason as text when it fails.

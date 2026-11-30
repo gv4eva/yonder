@@ -6237,6 +6237,44 @@ html[data-phone] .project-list button {
   min-height: 44px;
   font-size: 17px;
 }
+/* A panel of Claude Code (src/Panel.tsx) in the card of Move to: the title of the panel, a row for each of its lines
+   with the values at the right, the chosen row as a pill, and the keys that the panel names as buttons at the end. */
+.panel-title {
+  font-size: 17px;
+}
+.panel-list button {
+  justify-content: space-between;
+  padding-block: 6px;
+}
+.panel-list button.on {
+  background: var(--glass-pill);
+}
+.panel-list span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.panel-list span + span {
+  flex: none;
+  max-width: 55%;
+  color: var(--muted);
+  text-align: right;
+}
+.panel-keys {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.panel-keys button {
+  flex: 1;
+  min-height: 36px;
+  border: none;
+  border-radius: 999px;
+  background: var(--glass-pill);
+}
+html[data-phone] .panel-keys button {
+  min-height: 44px;
+}
 .project-list .fav {
   display: flex;
   flex: none;

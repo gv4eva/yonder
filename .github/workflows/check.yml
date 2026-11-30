@@ -54,6 +54,8 @@ jobs:
         run: bun run check-skill
       - name: Docs point at real files
         run: bun run check-docs
+      - name: The bridge reads a panel of Claude Code
+        run: bun run check-panel
       - name: Update server rules
         run: bun run check-updates
       - name: Signature of an update

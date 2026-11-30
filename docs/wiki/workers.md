@@ -30,6 +30,22 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
   writes no `turn_duration`, and `claude agents` keeps it as working, so else the agent runs for good.
 - **The bridge answers `ExitPlanMode` with a deny.** Else the session waits for its own dialog, which no one sees.
 - **A question that no hook gets (`waitingFor`) needs a terminal.** Auto mode needs Haiku 5.5 or a larger model.
+- **A panel of Claude Code shows in the app as a card (`bridge/panel.ts`, `src/Panel.tsx`): `/mcp`.** Claude Code
+  draws a panel on the screen of its session, and no command gives the MCP servers of a live session as data:
+  `claude mcp list` makes new connections, and it does not show the servers of `--mcp-config`, such as `yonder`. So the
+  bridge opens the session with `claude attach` in a terminal that nobody sees, types the command, reads the screen
+  (`@xterm/headless`), and sends the keys of the app back. A finished session opens with `--resume`. Each other panel
+  can use the same path: give its command `panel` in `BUILTINS`.
+- **The bridge sends a key only while a panel shows, and the next Esc only after the panel changed.** At the prompt
+  box, Esc stops the turn of the agent, and text becomes a message. The prompt box is a line that starts with `❯` under
+  a rule. A panel is the lines under the last rule. A message to the agent closes its panel first, and a panel with no
+  request for a minute closes.
+- **A tap on a line moves the choice one line at a time, then Enter,** because Claude Code has no key for "go to this
+  line". Each key that the last line of a panel names is a button.
+- **Limits of a panel.** The reader follows how Claude Code 2.1.333 draws a panel. `/mcp` with arguments goes as text.
+  Another computer has no `/panel`, and the card then says so. A sign-in to a server opens the browser of the
+  computer, not of the phone. The bridge closes each open panel when it stops. A bridge that dies leaves the panel open
+  in the session, and the next `/mcp` shows it.
 - **Clef (Workers AI) picks the model and the effort and judges each result, with no Claude credits.** Yonder ships no
   key. A result failed at a "no" of 0.75 or more: normal notes gave 0.5 to 0.6, and real failures 0.82 to 0.98.
 - **The mod of Yonder (`plugins/yonder/`, `bridge/mod.ts`) copies what the other mods draw,** because a plugin cannot
