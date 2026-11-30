@@ -32,5 +32,3 @@ The wiki has one file for each part. The name of the file without `.md` is the t
   Claude app.
 - [omarchy](omarchy.md): Omarchy. Yonder on Omarchy, other Linux desktops and a Linux server.
 - [windows](windows.md): Windows. Yonder on Windows 10 and 11.
-- [related](related.md): Related tasks outside this repository. The site yonder.so and its accounts server.
-- [open-questions](open-questions.md): Open questions. What nobody has tested or decided yet.

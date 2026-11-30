@@ -353,7 +353,7 @@ const native = (v = "") => {
   return (major || 0) * 1_000_000 + (b || 0);
 };
 // A copy from Google Play opens its page in Play, which has the Update button. Play can show the new version some hours
-// after the APK, when its review ends. The iPhone opens the public link of TestFlight (ios/store/listing.md), which opens
+// after the APK, when its review ends. The iPhone opens the public link of TestFlight, which opens
 // the TestFlight app, until Yonder is on the App Store.
 const storeUrl = (version = "") =>
   !android

@@ -521,7 +521,8 @@
   to fix.
 - The user can ask for a review of the past calls ("review our calls",
   "learn from our calls"). Grok starts an agent in Yonder, and the agent
-  follows the `review-calls` skill (`.claude/skills/review-calls/SKILL.md`).
+  follows the `review-calls` skill, which the maintainers keep outside this
+  repository.
   It reads the transcripts that came after the last review, and finds
   the moments where the user got frustrated: a correction, a request said
   again, "what are you doing?", "that's obvious", "stop talking", a change

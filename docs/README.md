@@ -28,11 +28,19 @@ how to use the app, read the [user docs](https://yonder.so/docs/).
 | [Canvas](canvas.md) | The pages, apps and sites that the agents make. |
 | [Preview](tunnel.md) | The local site of an agent, on each device. |
 | [Agent secrets](secrets.md) | 1Password, with a yes from the phone. |
-| [A Claude brain for the voice call](brain.md) | The research on a Claude voice agent. |
 | [The thin shell](shell.md) | How the native shells host the one React app. |
-| [CarPlay](carplay.md) and [Apple Watch](watch.md) | Yonder in the car and on the wrist. |
-| [Omarchy](omarchy.md) | Yonder on the Linux desktop of Omarchy. |
 | [The data that Yonder collects](data.md) | What leaves your computer, and where it goes. |
+
+## Research and plans
+
+These docs hold the research and the plan of a part, with the sources. The
+wiki tells how that part works now.
+
+- [A Claude brain for the voice call](brain.md), built: see
+  [voice-agent](wiki/voice-agent.md).
+- [CarPlay](carplay.md), built: see [carplay](wiki/carplay.md).
+- [Apple Watch](watch.md), built: see [watch](wiki/watch.md).
+- [Omarchy](omarchy.md), built: see [omarchy](wiki/omarchy.md).
 
 ## Reference
 

@@ -480,8 +480,8 @@
   app to match (ITMS-90473), and Tauri writes only the plist of the app.
   Do not commit that change. With `ASC_KEY_ID` and `ASC_ISSUER_ID` set,
   the script uploads the IPA with `xcrun altool`. The app in App Store
-  Connect is "Yonder: Voice Coding Remote". The status of its forms is
-  at the top of `ios/store/listing.md`. A build can also go up from the
+  Connect is "Yonder: Voice Coding Remote". The maintainers keep
+  the status of its forms outside this repository. A build can also go up from the
   Xcode Organizer ("The stores" in `docs/mobile.md`). The extension
   needs a `CFBundleDisplayName` ("Yonder"), else App Store Connect
   refuses the build.
@@ -519,8 +519,8 @@
     With them, the archive is not signed, and the export signs it.
   - The internal TestFlight group "Team" (all builds) has the account
     holder.
-- The store listings are ready: `ios/store/listing.md` for App Store
-  Connect and `android/store/listing.md` for the Play Console, with the
+- The store listings are ready, for App Store Connect and for the Play
+  Console. The maintainers keep them outside this repository, with the
   answers for each form, the privacy labels, the age rating, the export
   compliance, the review notes and the screenshots. The hand steps are in
   "The stores" in `docs/mobile.md`.
