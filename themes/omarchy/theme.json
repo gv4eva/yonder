@@ -38,7 +38,6 @@
     "font": "mono",
     "glass": "off",
     "bubbles": false,
-    "icons": "plain",
-    "rail": "starred"
+    "icons": "plain"
   }
 }
