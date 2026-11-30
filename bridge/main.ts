@@ -43,7 +43,7 @@ import { handoffText } from "./handoff";
 import { check as checkScreen, DEFAULT as DEFAULT_SCREEN, fork as forkScreen, refreshRules, importScreen, lastError, list as listScreens, rename as renameScreen, markBad, remove as removeScreen, read as readScreen, SAMPLES as SCREEN_SAMPLES, screensRoot, starter, take as takeScreen, tryPage, versions as screenVersions, watch as watchScreens, type Look } from "./ui";
 import { syncer } from "./sync";
 import * as People from "./people";
-import { check as checkLink, parse as parseLink, prune as pruneNonces } from "./link";
+import { check as checkLink, isIssueLink, issue as issueOf, parse as parseLink, prune as pruneNonces } from "./link";
 import { type AgentName, callName, type Naming, prOf, stripNoun, swap, voiceRef } from "../src/names";
 // The compiled bridge of a downloaded app carries a copy of the README for about_yonder. CLAUDE.md and the wiki stay out
 // of the public download, because they name the owner, the city and the servers. From source, the bridge reads them.
@@ -8158,7 +8158,7 @@ async function ownerCheck(reason: string, signal: AbortSignal) {
 }
 // The GET routes with a cost or a change, which a page of another site must not open blind (`sec-fetch-site`).
 const BLIND = new Set(["/gist", "/summary", "/setup", "/logins", "/sync", "/show", "/conversation", "/token"]);
-// The new task links whose sheet is open, by nonce, with the time of the check of /link.
+// The new task links whose sheet is open, by nonce (an issue link by its address), with the time of the check of /link.
 const linkSheets = new Map<string, number>();
 
 Bun.serve({
@@ -8944,32 +8944,62 @@ Bun.serve({
       http.timeout(req, 0);
       const { url: link } = await req.json().catch(() => ({}));
       const start = url.pathname === "/link/start";
-      const used = (state.linkNonces ??= {});
-      pruneNonces(used);
-      for (const [nonce, at] of linkSheets) if (Date.now() - at > 10 * 60_000) linkSheets.delete(nonce);
-      let l: ReturnType<typeof checkLink> | undefined;
-      let why = "";
-      try {
-        const at = start ? linkSheets.get(parseLink(String(link)).nonce) : Date.now();
-        if (!at) throw new Error("the link has no open sheet");
-        l = checkLink(String(link), config().trustedLinkSources, used, at);
-        linkSheets.set(l.nonce, at);
-      } catch (e) {
-        why = (e as Error).message;
-        console.error(`Yonder blocked a new task link: ${why}`);
-      }
-      if (!l) res = Response.json({ error: why }, { status: 403 });
-      else if (!start) {
-        const model = state.defaultModel !== "auto" ? state.defaultModel : state.models[0] === state.models[1] ? state.models[0] : "auto";
-        res = Response.json({ source: l.source, folder: l.folder, name: l.name, prompt: l.prompt, mode: state.mode, model });
+      const model = state.defaultModel !== "auto" ? state.defaultModel : state.models[0] === state.models[1] ? state.models[0] : "auto";
+      for (const [key, at] of linkSheets) if (Date.now() - at > 10 * 60_000) linkSheets.delete(key);
+      if (isIssueLink(link)) {
+        // An issue link (extension/) has no signature and no nonce, so its sheet is kept by its address, and the bridge
+        // writes the name and the prompt. The workspace is the one with the name of the repository, else Clef picks it.
+        let gh: ReturnType<typeof issueOf> | undefined;
+        let why = "";
+        try {
+          gh = issueOf(link);
+          if (start && !linkSheets.has(gh.url)) throw new Error("the link has no open sheet");
+        } catch (e) {
+          why = (e as Error).message;
+          console.error(`Yonder blocked an issue link: ${why}`);
+        }
+        if (!gh || why) res = Response.json({ error: why }, { status: 403 });
+        else {
+          const repo = norm(gh.repo);
+          const ws = projects().find((p) => p.home !== false && (norm(p.name) === repo || norm(basename(p.path)) === repo));
+          const name = `Issue ${gh.num}`;
+          const prompt = `Read the GitHub issue ${gh.url} and its comments with \`gh issue view ${gh.url} --comments\`. Give me a short summary, then wait for what I want to do.`;
+          if (!start) {
+            linkSheets.set(gh.url, Date.now());
+            res = Response.json({ source: "github.com", signed: false, folder: ws?.path ?? `Picked from ${gh.owner}/${gh.repo}`, name, prompt, mode: state.mode, model });
+          } else {
+            linkSheets.delete(gh.url);
+            res = await startWorker({ project: ws ? (ws.id ? `workspace:${ws.id}` : ws.path) : "", task: prompt, name }).then(
+              (w) => Response.json({ id: w.id, num: w.num }),
+              (e) => Response.json({ error: (e as Error).message }, { status: 500 }),
+            );
+          }
+        }
       } else {
-        linkSheets.delete(l.nonce);
-        used[l.nonce] = Date.now();
-        save();
-        res = await startWorker({ project: l.folder, task: l.prompt, name: l.name }).then(
-          (w) => Response.json({ id: w.id, num: w.num }),
-          (e) => Response.json({ error: (e as Error).message }, { status: 500 }),
-        );
+        const used = (state.linkNonces ??= {});
+        pruneNonces(used);
+        let l: ReturnType<typeof checkLink> | undefined;
+        let why = "";
+        try {
+          const at = start ? linkSheets.get(parseLink(String(link)).nonce) : Date.now();
+          if (!at) throw new Error("the link has no open sheet");
+          l = checkLink(String(link), config().trustedLinkSources, used, at);
+          linkSheets.set(l.nonce, at);
+        } catch (e) {
+          why = (e as Error).message;
+          console.error(`Yonder blocked a new task link: ${why}`);
+        }
+        if (!l) res = Response.json({ error: why }, { status: 403 });
+        else if (!start) res = Response.json({ source: l.source, folder: l.folder, name: l.name, prompt: l.prompt, mode: state.mode, model });
+        else {
+          linkSheets.delete(l.nonce);
+          used[l.nonce] = Date.now();
+          save();
+          res = await startWorker({ project: l.folder, task: l.prompt, name: l.name }).then(
+            (w) => Response.json({ id: w.id, num: w.num }),
+            (e) => Response.json({ error: (e as Error).message }, { status: 500 }),
+          );
+        }
       }
     } else if (url.pathname === "/agent-name") {
       // The word of the user for an agent and the icon of the Agents tab (`agentName` in config.json, src/names.ts).

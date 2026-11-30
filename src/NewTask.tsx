@@ -1,7 +1,8 @@
 // The approval card of a new task link (bridge/link.ts): yonder://new?..., such as a "Start in Yonder" button of a site
-// that the user trusts. Any web page can open such a link, so the page only gives it to the bridge, which checks the
-// signature, the time, the nonce and the folder, and answers with what the card shows. A link that the bridge refuses
-// shows a short notice and no card. The card shows the full prompt as plain text. Cancel is the default, the card closes
+// that the user trusts, or yonder://issue?url=..., the "Open in Yonder" button of a GitHub issue (extension/), which is
+// not signed, so its card does not say Verified. Any web page can open such a link, so the page only gives it to the
+// bridge, which checks the signature, the time, the nonce and the folder, and answers with what the card shows. A link
+// that the bridge refuses shows a short notice and no card. The card shows the full prompt as plain text. Cancel is the default, the card closes
 // by itself after 10 minutes, and a link that comes while a card is open is dropped. Start asks for Face ID or Touch ID,
 // with the passcode of the device as the fallback, and then the bridge checks the link again and starts the task with
 // the permission mode and the model of the Settings. It is the card of the other approvals (Approval in
@@ -17,7 +18,7 @@ import { Icon } from "./icons";
 import { lockName } from "./Lock";
 
 type Opened = { url: string; app?: string };
-type Sheet = Opened & { source: string; folder: string; name: string; prompt: string; mode: string; model: string; until: number };
+type Sheet = Opened & { source: string; signed?: false; folder: string; name: string; prompt: string; mode: string; model: string; until: number };
 const LIFE = 10 * 60_000;
 const BLOCKED = "Yonder blocked a link from an unknown source.";
 const post = (path: string, url: string) => bridgeFetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
@@ -27,7 +28,7 @@ const early: Opened[] = [];
 let take = (o: Opened) => void early.push(o);
 addEventListener("yonder:opened", (e) => {
   const { detail, app } = e as CustomEvent<string[]> & { app?: string };
-  for (const url of detail ?? []) if (typeof url === "string" && url.startsWith("yonder://new?")) take({ url, app });
+  for (const url of detail ?? []) if (typeof url === "string" && /^yonder:\/\/(new|issue)\?/.test(url)) take({ url, app });
 });
 
 // Face ID on the phone, Touch ID on the Mac. An app with neither, or an older Mac app, gives false. macOS puts the reason
@@ -71,7 +72,7 @@ export function NewTaskHost({ notice, label }: { notice: (text: string) => void;
     ["Name", sheet.name],
     ["Folder", sheet.folder],
     ["Runs with", label(sheet.mode, sheet.model)],
-    ["From", `${sheet.source} · Verified`],
+    ["From", sheet.signed === false ? sheet.source : `${sheet.source} · Verified`],
     ...(sheet.app ? [["Opened by", sheet.app] as [string, string]] : []),
   ];
   return (

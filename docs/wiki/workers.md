@@ -1790,3 +1790,12 @@ What changes with two people or more:
   before, and judges the time stamp at the time of that check.
 - A test link: `bun bridge/link.ts make <key file> <source> <folder>
   <name> <prompt>`.
+- The "Open in Yonder" button of a GitHub issue (the Chrome extension in
+  `extension/`) opens `yonder://issue?url=<issue address>`. This link is
+  not signed, so it carries only the address, which must be
+  `https://github.com/<owner>/<repo>/issues/<number>` and nothing else.
+  The bridge writes the name ("Issue <number>") and the prompt: read the
+  issue and its comments with `gh`, give a short summary, and wait. The
+  workspace is the one with the name of the repository, else Clef picks
+  it. The card is the same, with Face ID or Touch ID, but it does not say
+  Verified. The sheet is kept by the address in place of a nonce.
