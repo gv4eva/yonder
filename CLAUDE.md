@@ -62,8 +62,11 @@ messages (`git log -p origin/main..`) for private data, and remove it:
 - keys, tokens, passwords and account numbers or IDs
 - personal notes, quotes of conversations and the names of private projects
 
-The pre-push hook runs gitleaks, and GitHub secret scanning blocks known key
-formats. These catch only secrets, so the check above is still yours.
+The maintainers' pre-push hook runs gitleaks, then a check that stops added
+home paths, server IPs, private emails, Apple team IDs and account numbers.
+GitHub secret scanning blocks known key formats. The hook cannot know every
+private note, so the check above is still yours. Skip the hook check only
+when a person has read its hits and agrees.
 
 ## Instant actions
 
