@@ -1,6 +1,6 @@
 name: Feature request
 description: An idea for Yonder.
-labels: [idea]
+labels: [enhancement]
 body:
   - type: textarea
     id: problem
