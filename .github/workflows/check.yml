@@ -1,26 +1,28 @@
-# Runs the free checks of Yonder on each push to main, and before each release: release.yml calls it on a push to
-# staging. "Run workflow" on GitHub, or `gh workflow run check.yml`, runs the checks by hand.
+# Runs the free checks of Yonder on each pull request and on each push to main. release.yml of the release repository
+# calls it before each release, on the commit of the dispatch. "Run workflow" on GitHub, or `gh workflow run check.yml`,
+# runs the checks by hand.
 # It does not run `bun run test` (bridge/check.ts): that check starts real Claude Code workers, which use credits. The
 # release gate of release.yml runs it before an upload.
 name: Check
 
 on:
+  # The code of a pull request runs here with a read-only token and no secrets. Never use pull_request_target.
+  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
   workflow_call: # release.yml runs the checks first
     inputs:
-      # The code to check, when it is not the commit of this run: release.yml of the private repository checks the
-      # commit of the public repository that sent the dispatch.
+      # The code to check, when it is not the commit of this run: the commit of the dispatch.
       repository:
         type: string
         default: ""
       ref:
         type: string
         default: ""
-    secrets:
-      token: # read access to a private repository
-        required: false
+
+permissions:
+  contents: read
 
 jobs:
   check:
@@ -31,7 +33,6 @@ jobs:
         with:
           repository: ${{ inputs.repository || github.repository }}
           ref: ${{ inputs.ref }}
-          token: ${{ secrets.token || github.token }}
           fetch-depth: 0 # version.ts counts the commits after the last commit of version 1
       - uses: oven-sh/setup-bun@v2
         with:
