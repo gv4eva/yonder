@@ -60,7 +60,9 @@ final class ShareModel {
     files = await attachments()
     guard let link else { return }
     do {
-      let list = try JSONSerialization.jsonObject(with: Data(try await link.callTool("list_workers", [:]).utf8)) as? [[String: Any]] ?? []
+      // list_workers gives {counts, list, more}. An older bridge gave the bare array.
+      let json = try JSONSerialization.jsonObject(with: Data(try await link.callTool("list_workers", ["limit": 50]).utf8))
+      let list = (json as? [String: Any])?["list"] as? [[String: Any]] ?? json as? [[String: Any]] ?? []
       // The agents of Yonder that are not closed. Terminal and background sessions have a kind.
       agents = list.filter { $0["kind"] == nil && $0["status"] as? String != "closed" }.prefix(30).compactMap {
         guard let num = $0["num"] as? Int else { return nil }
