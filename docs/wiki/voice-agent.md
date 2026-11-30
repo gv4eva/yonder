@@ -257,7 +257,10 @@
   agents do more: Browser Harness, the
   1Password CLI (`op`) and Kokoro (`kokoro-tts`), each with
   a short line of what it does and a link to its page. The bridge
-  looks for each tool and its skill in `~/.claude/skills`. A tool that is
+  looks for each tool, and for its skill in the plugin of the tool
+  (`~/.config/yonder/plugins/<tool>/skills/`) or in `~/.claude/skills`.
+  The skill of a tool that an older Yonder wrote into `~/.claude/skills`
+  moves into the plugin at the start of the bridge. A tool that is
   there stays as it is. Install runs only after a tap and a yes. It runs
   in the background on the computer of the bridge, so a tap on the phone
   installs on the paired Mac, Linux or Windows computer, also one with
@@ -266,14 +269,18 @@
   no sudo. Kokoro is a free text to speech model (82M parameters) that
   runs on the CPU. Its install gets the `kokoro-tts` CLI with `uv`, the
   model files (337 MB) into `~/.local/share/kokoro`, and a `kokoro` skill
-  that tells agents how to make speech with it. It does not show on
+  (`plugins/kokoro/`) that tells agents how to make speech with it. It
+  does not show on
   Windows. The voice calls do not use it yet. The Mind is a folder, not
   a CLI: a second brain of
-  markdown pages, a dropbox inbox and a to-do list, with its own skills
-  in `.claude/skills`. Install copies the public template
+  markdown pages, a dropbox inbox and a to-do list, with its own
+  skills. Install copies the public template
   (the repository `the-mind`, `MIND_ZIP` in `bridge/tools.ts`) to
   `~/mind` with no link back to it,
-  and adds `~/mind` to the projects. A folder that is already at `~/mind`
+  and adds `~/mind` to the projects. Its skills move from
+  `~/mind/.claude/skills` into the plugin
+  `~/.config/yonder/plugins/the-mind/`, so the agents of each CLI find
+  them, and each one names the folder `~/mind`. A folder that is already at `~/mind`
   stops the install. The row shows Installed when `~/mind/MIND.md` is
   there. When the project `mind` is on the list, the prompt of the voice
   agent sends notes, logs and to-dos of the user to a worker in it.

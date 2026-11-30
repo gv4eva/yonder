@@ -240,8 +240,9 @@ of the user's own that an agent builds. The design and its gaps are in
   the version with `/ui?name=<name>&try`, and calls `customize` with
   `use`. The guide for the agents is the skill `yonder-screens`
   (`bridge/skills/yonder-screens/`). The bridge writes it into
-  `~/.claude/skills/` at each start, so each Claude Code agent finds
-  it, and serves it as one page at `/ui?guide`. The `CLAUDE.md` of each
+  `~/.config/yonder/skills/` at each start, where the agents of each
+  CLI find it (`bridge/skill.ts`), and serves it as one page at
+  `/ui?guide`. The `CLAUDE.md` of each
   screen folder only points to it, and the bridge writes that note
   again at each start. `POST /ui` with `{"action":"check","name"}` runs
   the build and the check of a folder with no new version.

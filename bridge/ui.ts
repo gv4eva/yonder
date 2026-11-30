@@ -401,7 +401,7 @@ mouse:async()=>turns,send:ok,start:async()=>({num:15}),done:ok,close:ok,open:asy
 }
 
 // The note in each screen folder for the agents that build or change it. The rules are in the skill yonder-screens
-// (bridge/skill.ts), which the bridge installs for Claude Code.
+// (bridge/skill.ts), which Yonder hosts for each CLI.
 export const RULES = (name: string) => `# The screen "${name}" of Yonder
 
 This folder is the screen "${name}" of the Yonder app. Use the skill

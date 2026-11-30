@@ -11,6 +11,7 @@ This manual tells how to use each part of Yonder. To install it, read
 | [Names and numbers](names.md) | Call your agents by number, by name, or by your own word. |
 | [Workspaces](workspaces.md) | Group your agents, with a home folder or none. |
 | [Profiles](profiles.md) | Choose the CLI and the account of each agent. |
+| [Skills](skills.md) | Where the skills of Yonder are, and how to add your own. |
 | [Computers](computers.md) | Use more than one computer from one phone. |
 | [People on one computer](people.md) | Share one computer, each person with their own phone and agents. |
 | [Canvas and Preview](canvas.md) | See the pages, apps and sites that your agents make. |

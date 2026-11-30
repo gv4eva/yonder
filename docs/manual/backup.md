@@ -15,7 +15,7 @@ Open **Settings › General**, and tap **Export**. The file goes to the
 Downloads folder of the computer, also when you tap it on the phone.
 
 The export holds your workspaces, profiles, settings, schedules,
-reminders and own screens. It does not hold the agents and their chats,
+reminders, own screens, skills and plugins. It does not hold the agents and their chats,
 because those stay in the folders of each CLI.
 
 - **Without keys** (the default), the export leaves out the keys, the

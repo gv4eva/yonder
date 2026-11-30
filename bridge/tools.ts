@@ -2,13 +2,18 @@
 // looks for each tool. It installs one only when the user taps Install, and a tool that is already there stays as it is.
 // An install runs on the computer of the bridge, so a tap on the phone installs on the paired Mac, Linux or Windows
 // computer.
-import { existsSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { locate } from "./clis";
+// @ts-ignore: a text import, which tsc does not type.
+import KOKORO_MD from "../plugins/kokoro/skills/kokoro/SKILL.md" with { type: "text" };
 
 const HOME = homedir();
 const WINDOWS = process.platform === "win32";
+// The plugins of Yonder (plugins/README.md). A tool with a skill is a plugin there, `<id>/skills/<skill>/SKILL.md`, so
+// each CLI finds the skill (bridge/skill.ts). The commands get the folder as $YONDER_PLUGINS. `hostTools` sets it.
+let PLUGINS = join(HOME, ".config/yonder/plugins");
 
 type Tool = {
   id: string;
@@ -17,11 +22,14 @@ type Tool = {
   url: string; // The page of the tool, under its row.
   bins: string[];
   marker?: string; // A tool that is a folder, not a CLI: a file in the folder that shows that it is there. Then `bins` is empty.
-  skills: string[]; // The folders in ~/.claude/skills that teach agents the tool. Any one of them counts. None: no skill.
+  // The skills that teach agents the tool: folders in the plugin of the tool, or in ~/.claude/skills when the user has
+  // an own copy there. Any one of them counts. None: no skill.
+  skills: string[];
   // The commands that install the tool and its skill, and the commands that add only the skill. `win` is PowerShell;
   // with none, the tool does not show on Windows.
   install: { sh: string; win?: string };
   skill?: { sh: string; win?: string };
+  text?: string; // The SKILL.md of the tool, when the bridge writes it and no command does.
 };
 
 // The 1Password CLI: the newest version from the update server of 1Password, as the zip for this system, into
@@ -29,37 +37,16 @@ type Tool = {
 const OP_VERSION = "https://app-updates.agilebits.com/check/1/0/CLI2/en/2.0.0/N";
 const OP_ZIP = "https://cache.agilebits.com/dist/1P/op2/pkg";
 
-// The Mind: a folder of markdown that agents keep as a second brain, with its own skills in .claude/skills. It goes to
-// ~/mind as a copy of the template, with no link to it, so the folder is the user's own. The name is lowercase, so the folder is the project "mind" on every system.
+// The Mind: a folder of markdown that agents keep as a second brain. It goes to ~/mind as a copy of the template, with
+// no link to it, so the folder is the user's own. The name is lowercase, so the folder is the project "mind" on every
+// system. The template has its skills in .claude/skills, and `adoptTools` moves them into the plugin the-mind.
 const MIND = join(HOME, "mind");
 const MIND_ZIP = "https://github.com/heyyonder/the-mind/archive/refs/heads/main";
 
-const BH_SKILL = join(HOME, ".claude/skills/browser-harness");
-
 // Kokoro: a free text to speech model of 82M parameters that runs on the CPU. The kokoro-tts CLI reads the model files
-// (337 MB) from KOKORO, and the skill tells agents where they are.
+// (337 MB) from KOKORO, and the skill (plugins/kokoro/) tells agents where they are.
 const KOKORO = join(HOME, ".local/share/kokoro");
 const KOKORO_FILES = "https://github.com/nazdridoy/kokoro-tts/releases/download/v1.0.0";
-const KOKORO_SKILL = join(HOME, ".claude/skills/kokoro");
-const KOKORO_MD = `---
-name: kokoro
-description: Speak text aloud or make a voice audio file for free on this computer with the kokoro-tts CLI (the Kokoro text to speech model). Use when the user wants text read aloud, a voiceover, narration or a speech file, and no paid voice is asked for.
----
-
-# Kokoro
-
-Kokoro runs on the CPU of this computer, at no cost. Always pass \`--model\` and \`--voices\`:
-
-\`\`\`sh
-echo "Hello there" | kokoro-tts - out.wav --voice af_heart --model ${KOKORO}/kokoro-v1.0.onnx --voices ${KOKORO}/voices-v1.0.bin
-\`\`\`
-
-- Play it aloud: \`--stream\` in place of the file name. MP3: \`out.mp3 --format mp3\`.
-- Input: \`-\` reads stdin; a .txt, .epub or .pdf file also works. Speed: \`--speed 1.1\`.
-- Voices: af_heart, af_bella, af_nicole, am_michael, am_adam (American); bf_emma, bm_george (British). \`--help-voices\` lists all.
-- Other languages: \`--lang en-gb|fr-fr|it|ja|cmn\` with a voice of that language.
-- Blend two voices with \`--voice "af_heart:60,am_adam:40"\`.
-`;
 export const TOOLS: Tool[] = [
   {
     id: "browser-harness",
@@ -73,9 +60,9 @@ export const TOOLS: Tool[] = [
       win: 'if (-not (Get-Command uv -ErrorAction SilentlyContinue)) { irm https://astral.sh/uv/install.ps1 | iex }; $uv = (Get-Command uv -ErrorAction SilentlyContinue).Source; if (-not $uv) { $uv = "$HOME\\.local\\bin\\uv.exe" }; & $uv tool install --python 3.12 browser-harness',
     },
     skill: {
-      sh: `mkdir -p '${BH_SKILL}' && "$(command -v browser-harness || echo "$HOME/.local/bin/browser-harness")" skill > '${BH_SKILL}/SKILL.md'`,
+      sh: 'd="$YONDER_PLUGINS/browser-harness/skills/browser-harness"; mkdir -p "$d" && "$(command -v browser-harness || echo "$HOME/.local/bin/browser-harness")" skill > "$d/SKILL.md"',
       // Out-File would write a byte-order mark before the front matter of the skill.
-      win: `New-Item -ItemType Directory -Force '${BH_SKILL}' | Out-Null; $bh = (Get-Command browser-harness -ErrorAction SilentlyContinue).Source; if (-not $bh) { $bh = "$HOME\\.local\\bin\\browser-harness.exe" }; [IO.File]::WriteAllText('${BH_SKILL}\\SKILL.md', (& $bh skill | Out-String))`,
+      win: '$d = "$env:YONDER_PLUGINS\\browser-harness\\skills\\browser-harness"; New-Item -ItemType Directory -Force $d | Out-Null; $bh = (Get-Command browser-harness -ErrorAction SilentlyContinue).Source; if (-not $bh) { $bh = "$HOME\\.local\\bin\\browser-harness.exe" }; [IO.File]::WriteAllText("$d\\SKILL.md", (& $bh skill | Out-String))',
     },
   },
   {
@@ -102,8 +89,9 @@ export const TOOLS: Tool[] = [
     },
     // The model files come with the skill, so a second tap gets them again when a download failed.
     skill: {
-      sh: `mkdir -p '${KOKORO}' '${KOKORO_SKILL}' && for f in kokoro-v1.0.onnx voices-v1.0.bin; do [ -s '${KOKORO}'/$f ] || { curl -fsSL ${KOKORO_FILES}/$f -o '${KOKORO}'/$f.part && mv '${KOKORO}'/$f.part '${KOKORO}'/$f; } || exit 1; done && cat > '${KOKORO_SKILL}/SKILL.md' <<'EOF'\n${KOKORO_MD}EOF`,
+      sh: `mkdir -p '${KOKORO}' && for f in kokoro-v1.0.onnx voices-v1.0.bin; do [ -s '${KOKORO}'/$f ] || { curl -fsSL ${KOKORO_FILES}/$f -o '${KOKORO}'/$f.part && mv '${KOKORO}'/$f.part '${KOKORO}'/$f; } || exit 1; done`,
     },
+    text: (KOKORO_MD as unknown as string).replaceAll("{kokoro}", KOKORO),
   },
   {
     id: "the-mind",
@@ -122,7 +110,54 @@ export const TOOLS: Tool[] = [
 
 const shown = () => TOOLS.filter((t) => !WINDOWS || t.install.win);
 const path = (t: Tool) => (t.marker ? (existsSync(t.marker) ? dirname(t.marker) : undefined) : t.bins.map(locate).find(Boolean));
-const skilled = (t: Tool) => !t.skills.length || t.skills.some((s) => existsSync(join(HOME, ".claude/skills", s, "SKILL.md")));
+const skilled = (t: Tool) =>
+  !t.skills.length || t.skills.some((s) => existsSync(join(PLUGINS, t.id, "skills", s, "SKILL.md")) || existsSync(join(HOME, ".claude/skills", s, "SKILL.md")));
+
+// The manifest of the plugin of a tool, which makes its folder a Claude Code plugin.
+const manifest = (plugins: string, id: string) => {
+  mkdirSync(join(plugins, id, ".claude-plugin"), { recursive: true });
+  const about = TOOLS.find((t) => t.id === id)!.about;
+  writeFileSync(join(plugins, id, ".claude-plugin/plugin.json"), `${JSON.stringify({ name: id, version: "1.0.0", description: about }, null, 2)}\n`);
+};
+
+// Moves the skills that an older bridge put into the folders of Claude Code into the plugin of their tool. It moves
+// only a skill that Yonder wrote: a real folder that holds only SKILL.md, and the skills of The Mind. A skill that is
+// in the plugin already stays as it is.
+export function adoptTools(plugins: string, home = HOME) {
+  const move = (from: string, to: string) => (mkdirSync(dirname(to), { recursive: true }), cpSync(from, to, { recursive: true }), rmSync(from, { recursive: true, force: true }));
+  try {
+    for (const t of TOOLS.filter((x) => x.skills.length)) {
+      const old = join(home, ".claude/skills", t.id);
+      const to = join(plugins, t.id, "skills", t.id);
+      if (existsSync(to) || !lstatSync(old, { throwIfNoEntry: false })?.isDirectory() || readdirSync(old).join() !== "SKILL.md") continue;
+      move(old, to);
+      manifest(plugins, t.id);
+    }
+    const mind = join(home, "mind");
+    const to = join(plugins, "the-mind/skills");
+    if (!existsSync(to) && lstatSync(join(mind, ".claude/skills"), { throwIfNoEntry: false })?.isDirectory()) {
+      move(join(mind, ".claude/skills"), to);
+      manifest(plugins, "the-mind");
+      // A skill of the plugin also runs in other folders, so each one names the folder of The Mind.
+      for (const d of readdirSync(to)) {
+        const file = join(to, d, "SKILL.md");
+        const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+        if (text && !text.includes(mind))
+          writeFileSync(file, text.replace(/^(---\n[\s\S]*?\n---\n)?/, (head) => `${head}\nThe Mind is the folder ${mind}. Each path in this skill is in that folder, so work there.\n`));
+      }
+    }
+  } catch (e) {
+    console.error(`The skills of the tools were not moved: ${(e as Error).message}`);
+  }
+}
+
+// The folder of the plugins. `move` is false for a check bridge, which leaves the folders of the user as they are.
+let MOVE = false;
+export function hostTools(plugins: string, move: boolean) {
+  PLUGINS = plugins;
+  MOVE = move;
+  if (move) adoptTools(plugins);
+}
 
 // The install that runs now, and the last error of each tool.
 const busy = new Set<string>();
@@ -142,8 +177,17 @@ export function installTool(id: string, env: Record<string, string | undefined>,
   const argv = WINDOWS ? ["powershell", "-NoProfile", "-Command", cmd.win!] : ["/bin/sh", "-c", cmd.sh];
   busy.add(id);
   delete errors[id];
-  const run = Bun.spawn(argv, { cwd: HOME, env, stdout: "pipe", stderr: "pipe", timeout: 300_000 });
+  const run = Bun.spawn(argv, { cwd: HOME, env: { ...env, YONDER_PLUGINS: PLUGINS }, stdout: "pipe", stderr: "pipe", timeout: 300_000 });
   void Promise.all([new Response(run.stdout).text(), new Response(run.stderr).text(), run.exited]).then(([out, err, code]) => {
+    if (code === 0)
+      try {
+        if (t.text) mkdirSync(join(PLUGINS, id, "skills", id), { recursive: true }), writeFileSync(join(PLUGINS, id, "skills", id, "SKILL.md"), t.text);
+        if (t.skills.length) manifest(PLUGINS, id);
+        // The template of The Mind has its skills in its own folder.
+        if (t.marker && MOVE) adoptTools(PLUGINS);
+      } catch (e) {
+        err = (e as Error).message;
+      }
     if (code !== 0 || !path(t) || !skilled(t)) errors[id] = (err.trim() || out.trim()).split("\n").pop()?.slice(-200) || `Exit ${code}`;
     else if (t.marker) added?.(path(t)!);
     busy.delete(id);

@@ -29,8 +29,9 @@ The guide for each agent that builds or changes a screen is the skill
 `yonder-screens`: `bridge/skills/yonder-screens/SKILL.md` with its
 `references/` (the API of a page, the theme tokens and the values of a
 style, the kit and the patterns). The bridge writes it into
-`~/.claude/skills/yonder-screens/` at each start (`bridge/skill.ts`), so
-each Claude Code agent finds it. `/ui?guide` gives the whole skill as one
+`~/.config/yonder/skills/yonder-screens/` at each start
+(`bridge/skill.ts`), and the agents of each CLI find it there
+([Skills](manual/skills.md)). `/ui?guide` gives the whole skill as one
 page, and the `CLAUDE.md` of each screen folder points to it.
 
 `bun bridge/skill-check.ts` fails when the skill does not match the real

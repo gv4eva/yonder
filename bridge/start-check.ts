@@ -614,9 +614,16 @@ try {
   const forked = await call("customize", { action: "fork" });
   assert(forked.name === "my-terminal" && phoneJson().ui === "my-terminal@1", "customize forks the screen in use into a screen of the user, with its version");
   assert((await fetch(`http://127.0.0.1:${PORT}/ui?name=my-terminal`).then((r) => r.json())).name === "My Terminal", "/ui gives a screen of the user");
-  // The skill for the agents that build a screen (bridge/skill.ts): in ~/.claude/skills/, at /ui?guide, and named by
-  // the note of each screen folder.
-  assert(readFileSync(join(home, ".claude/skills/yonder-screens/SKILL.md"), "utf8").startsWith("---\nname: yonder-screens"), "the bridge installs the skill yonder-screens");
+  // The skills that Yonder hosts (bridge/skill.ts): in its own folder, with the list. The skill for the agents that
+  // build a screen is also at /ui?guide, and the note of each screen folder names it. A check bridge writes nothing into
+  // the folder of a CLI, and a pointer goes there only when the user asks.
+  const hosted = join(home, ".config", `yonder-${PORT}`, "skills");
+  assert(readFileSync(join(hosted, "yonder-screens/SKILL.md"), "utf8").startsWith("---\nname: yonder-screens"), "the bridge hosts the skill yonder-screens in its own folder");
+  assert(readFileSync(join(hosted, "INDEX.md"), "utf8").includes("`yonder:yonder-page`"), "INDEX.md lists the skills");
+  assert(existsSync(join(home, ".config", `yonder-${PORT}`, "mod/skills/yonder-page/SKILL.md")), "Claude Code loads the skills through the link in Yonder's own plugin");
+  assert(!existsSync(join(home, ".claude/skills")) && !existsSync(join(home, ".agents")), "the bridge writes no skill into the folder of a CLI");
+  const pointers = await fetch(`http://127.0.0.1:${PORT}/skills`, { method: "POST", body: JSON.stringify({ cli: "codex" }) }).then((r) => r.json());
+  assert(pointers.pointers.codex && !pointers.pointers.claude && readFileSync(join(home, ".agents/skills/yonder/SKILL.md"), "utf8").includes(join(hosted, "INDEX.md")), "POST /skills writes the pointer of a CLI");
   assert((await fetch(`http://127.0.0.1:${PORT}/ui?guide`).then((r) => r.text())).includes("# The API of a page"), "/ui?guide gives the whole skill");
   assert(readFileSync(join(home, ".config", `yonder-${PORT}`, "ui/my-terminal/CLAUDE.md"), "utf8").includes("yonder-screens"), "the note of a screen folder names the skill");
   const checked = await fetch(`http://127.0.0.1:${PORT}/ui`, { method: "POST", body: JSON.stringify({ action: "check", name: "my-terminal" }) }).then((r) => r.json());
