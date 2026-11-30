@@ -11,6 +11,7 @@
 		094AC08FB2852B5EE5A3FC52 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B45FED4FB99ACF2ACBF6136A /* QuartzCore.framework */; };
 		128C42DD2DC6D240B92138F6 /* assets in Resources */ = {isa = PBXBuildFile; fileRef = D9AAAF4DACB4552CBA85DD6C /* assets */; };
 		12EC3859CC89E2971D526D34 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E923A9CD8DE49C25626E30A5 /* Assets.xcassets */; };
+		153CB30CEA3868BA5CFF5BAD /* YonderNotify.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 75C7C236EE5FA75D609A0748 /* YonderNotify.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		1C9E2E4B2A70F3CC862F4F2C /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2F022703C24CFD477BE03589 /* CoreGraphics.framework */; };
 		1CE842CBC2B3D178F627F934 /* StartCallIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D5E9DF62DA209F7DED3E564 /* StartCallIntent.swift */; };
 		232CF03702B113AF649207A4 /* YonderIsland.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0A186412E7935DDB310279F /* YonderIsland.swift */; };
@@ -53,6 +54,7 @@
 		CD06086BC72AC4AB02454160 /* YonderIsland.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F767F4B8FBE06948849BA33D /* YonderIsland.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		CE6E841872C7DE8A56C48021 /* CarStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAE33B5A7C6CF4AE9073F825 /* CarStore.swift */; };
 		D4D15D344A7CB93D2DCC0371 /* ShrinkVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96305B27716A7F95D977C550 /* ShrinkVideo.swift */; };
+		D89D03108DB901477FBE0CB0 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAA7FB82B6FE83B710815EBE /* NotificationService.swift */; };
 		DBC8D14D9884FFE80319481B /* CallIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A8555849646F1BDC70E51C /* CallIntent.swift */; };
 		DC6B6073E3140C7E5474AB6A /* KitSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 658AF07381528ACC5EEC9F23 /* KitSheet.swift */; };
 		E336C623E1CA94BBABB40D74 /* Island.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1CB61CACCB707337FFAAE03 /* Island.swift */; };
@@ -86,6 +88,13 @@
 			remoteGlobalIDString = 345E74EE45E1EF61F5CE8E57;
 			remoteInfo = YonderWatch;
 		};
+		EBBA1729BDF4BED3C19840DE /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B8639B0F0C65EB00533E79A1 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A2A5AF3481BFB890128CD4F6;
+			remoteInfo = YonderNotify;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -108,6 +117,7 @@
 			files = (
 				CD06086BC72AC4AB02454160 /* YonderIsland.appex in Embed Foundation Extensions */,
 				8AEC43F87AEF99F5C834C261 /* YonderShare.appex in Embed Foundation Extensions */,
+				153CB30CEA3868BA5CFF5BAD /* YonderNotify.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -136,12 +146,15 @@
 		6305451C4483D28B70C6C84A /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
 		658AF07381528ACC5EEC9F23 /* KitSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KitSheet.swift; sourceTree = "<group>"; };
 		67DEA0066E785DB1145BBECD /* GlassTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassTabBar.swift; sourceTree = "<group>"; };
+		6982ED22955CEE7AAEF03BB7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		6D625C40DF2BBBE668C4F9F8 /* GlassButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassButton.swift; sourceTree = "<group>"; };
 		72C262DC6468A74554A4A3DE /* yonder-ios_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "yonder-ios_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		72EFB08A922DC8ED1EB36C37 /* YonderAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YonderAttributes.swift; sourceTree = "<group>"; };
 		75A555A38B8F2FA4E3EB95DF /* StartCall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartCall.swift; sourceTree = "<group>"; };
+		75C7C236EE5FA75D609A0748 /* YonderNotify.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = YonderNotify.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		7908F6CCF8745B82E02586F1 /* Guard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Guard.swift; sourceTree = "<group>"; };
 		79E9A60EF99539300AA6B7B4 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
+		808C7EA0A84F1F4B4D2FEBF8 /* YonderNotify.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = YonderNotify.entitlements; sourceTree = "<group>"; };
 		82A16593AB75475C8AE45D9A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		83B4B385B2F4CC1A55E7602B /* Abilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Abilities.swift; sourceTree = "<group>"; };
 		842B7699B410CC5F67ABE8F6 /* simulator.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = simulator.entitlements; sourceTree = "<group>"; };
@@ -170,6 +183,7 @@
 		E0A186412E7935DDB310279F /* YonderIsland.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YonderIsland.swift; sourceTree = "<group>"; };
 		E5B94CE99A7FEB4D0D76F255 /* WatchModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchModel.swift; sourceTree = "<group>"; };
 		E923A9CD8DE49C25626E30A5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		EAA7FB82B6FE83B710815EBE /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		F3B5B9C7C50EF1FFB4A94A6F /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
 		F732348A1294EA5E71ECB391 /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
 		F767F4B8FBE06948849BA33D /* YonderIsland.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = YonderIsland.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -264,11 +278,22 @@
 			path = YonderWatch;
 			sourceTree = "<group>";
 		};
+		83187D588D7F8FDDA8430BEC /* YonderNotify */ = {
+			isa = PBXGroup;
+			children = (
+				6982ED22955CEE7AAEF03BB7 /* Info.plist */,
+				EAA7FB82B6FE83B710815EBE /* NotificationService.swift */,
+				808C7EA0A84F1F4B4D2FEBF8 /* YonderNotify.entitlements */,
+			);
+			path = YonderNotify;
+			sourceTree = "<group>";
+		};
 		A8AEFFB0C18CBFF9E41B4A22 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				72C262DC6468A74554A4A3DE /* yonder-ios_iOS.app */,
 				F767F4B8FBE06948849BA33D /* YonderIsland.appex */,
+				75C7C236EE5FA75D609A0748 /* YonderNotify.appex */,
 				2B3AC230E8C1FE8591828499 /* YonderShare.appex */,
 				B334532ED4A199097F49A526 /* YonderWatch.app */,
 			);
@@ -335,6 +360,7 @@
 				EDC6A8477746DCA4E9FD2586 /* src */,
 				C1B248C11E9EAA8E475761BE /* yonder-ios_iOS */,
 				3BEFA7FBD312D7C4CE1DEB82 /* YonderIsland */,
+				83187D588D7F8FDDA8430BEC /* YonderNotify */,
 				1710CE1DA85B06A0D60A0986 /* YonderShare */,
 				66B66A665677778F67201FD9 /* YonderWatch */,
 				2ACCFA5B9AA7B532AFA11E72 /* Frameworks */,
@@ -368,6 +394,7 @@
 			dependencies = (
 				2A4AAAC16F5BDF2404F84C4E /* PBXTargetDependency */,
 				3C8F981EE2941F82C1E3BCA0 /* PBXTargetDependency */,
+				4385AF5FD499EFF145EF4065 /* PBXTargetDependency */,
 				C4791FAA809398D552F63944 /* PBXTargetDependency */,
 			);
 			name = "yonder-ios_iOS";
@@ -430,6 +457,23 @@
 			productReference = F767F4B8FBE06948849BA33D /* YonderIsland.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		A2A5AF3481BFB890128CD4F6 /* YonderNotify */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A7C21E5DE1230B671B58AEF3 /* Build configuration list for PBXNativeTarget "YonderNotify" */;
+			buildPhases = (
+				43504F3BCCACA6A0F306A999 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = YonderNotify;
+			packageProductDependencies = (
+			);
+			productName = YonderNotify;
+			productReference = 75C7C236EE5FA75D609A0748 /* YonderNotify.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -451,6 +495,9 @@
 					6F4415EABA51AF695C1AEA84 = {
 						DevelopmentTeam = C5338FSGXJ;
 					};
+					A2A5AF3481BFB890128CD4F6 = {
+						DevelopmentTeam = C5338FSGXJ;
+					};
 				};
 			};
 			buildConfigurationList = 67840D39AD9CEBFAD0E5100E /* Build configuration list for PBXProject "yonder-ios" */;
@@ -470,6 +517,7 @@
 				28B0A8589ED3177CB8CEC9BC /* yonder-ios_iOS */,
 				6F4415EABA51AF695C1AEA84 /* YonderIsland */,
 				429EC1082B6AE4075418D5D3 /* YonderShare */,
+				A2A5AF3481BFB890128CD4F6 /* YonderNotify */,
 				345E74EE45E1EF61F5CE8E57 /* YonderWatch */,
 			);
 		};
@@ -572,6 +620,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		43504F3BCCACA6A0F306A999 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D89D03108DB901477FBE0CB0 /* NotificationService.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		E9C89A34B31E0E8D318E8BC7 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -606,6 +662,11 @@
 			isa = PBXTargetDependency;
 			target = 429EC1082B6AE4075418D5D3 /* YonderShare */;
 			targetProxy = 2ADF7249AB65CDFF7096CB94 /* PBXContainerItemProxy */;
+		};
+		4385AF5FD499EFF145EF4065 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A2A5AF3481BFB890128CD4F6 /* YonderNotify */;
+			targetProxy = EBBA1729BDF4BED3C19840DE /* PBXContainerItemProxy */;
 		};
 		C4791FAA809398D552F63944 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -681,7 +742,7 @@
 				CODE_SIGN_ENTITLEMENTS = "yonder-ios_iOS/yonder-ios_iOS.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "yonder-ios_iOS/simulator.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				DEVELOPMENT_TEAM = C5338FSGXJ;
+				DEVELOPMENT_TEAM = "C5338FSGXJ";
 				ENABLE_BITCODE = NO;
 				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -696,10 +757,29 @@
 				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.vladartym.yonder;
-				PRODUCT_NAME = Yonder;
+				PRODUCT_NAME = "Yonder";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = 1;
 				VALID_ARCHS = arm64;
+			};
+			name = release;
+		};
+		4DE683B7EEB61CE15A22FE63 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = YonderNotify/YonderNotify.entitlements;
+				DEVELOPMENT_TEAM = C5338FSGXJ;
+				INFOPLIST_FILE = YonderNotify/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.vladartym.yonder.notify;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = release;
 		};
@@ -798,6 +878,25 @@
 			};
 			name = debug;
 		};
+		AE4DB1DE49BF270EDEDEBDA1 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = YonderNotify/YonderNotify.entitlements;
+				DEVELOPMENT_TEAM = C5338FSGXJ;
+				INFOPLIST_FILE = YonderNotify/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.vladartym.yonder.notify;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = debug;
+		};
 		B412C207BBEA866E328B2DB6 /* debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -809,7 +908,7 @@
 				CODE_SIGN_ENTITLEMENTS = "yonder-ios_iOS/yonder-ios_iOS.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "yonder-ios_iOS/simulator.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				DEVELOPMENT_TEAM = C5338FSGXJ;
+				DEVELOPMENT_TEAM = "C5338FSGXJ";
 				ENABLE_BITCODE = NO;
 				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -824,7 +923,7 @@
 				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.vladartym.yonder;
-				PRODUCT_NAME = Yonder;
+				PRODUCT_NAME = "Yonder";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = 1;
 				VALID_ARCHS = arm64;
@@ -937,6 +1036,15 @@
 			buildConfigurations = (
 				5E2C60AF44BDA735E5BFEC41 /* debug */,
 				EF6CE9A6ED0449FA367286E4 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		A7C21E5DE1230B671B58AEF3 /* Build configuration list for PBXNativeTarget "YonderNotify" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AE4DB1DE49BF270EDEDEBDA1 /* debug */,
+				4DE683B7EEB61CE15A22FE63 /* release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = debug;

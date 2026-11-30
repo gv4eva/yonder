@@ -107,6 +107,7 @@ targets:
         weak: true
       - target: YonderIsland
       - target: YonderShare
+      - target: YonderNotify
       - target: YonderWatch
     preBuildScripts:
       - script: |
@@ -172,6 +173,34 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vladartym.yonder.share
+        TARGETED_DEVICE_FAMILY: 1
+        DEVELOPMENT_TEAM: C5338FSGXJ
+        SWIFT_VERSION: "5.0"
+  # The notification service extension: it opens the encrypted pushes with the push key of the phone before iOS shows
+  # them. See "Push" in docs/wiki/phone.md.
+  YonderNotify:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: YonderNotify
+    info:
+      path: YonderNotify/Info.plist
+      properties:
+        CFBundleDisplayName: Yonder
+        CFBundleShortVersionString: 0.1.0
+        CFBundleVersion: "0.1.0"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+    entitlements:
+      path: YonderNotify/YonderNotify.entitlements
+      # The Keychain group of the app, where CarStore keeps the push key.
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)com.vladartym.yonder]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vladartym.yonder.notify
         TARGETED_DEVICE_FAMILY: 1
         DEVELOPMENT_TEAM: C5338FSGXJ
         SWIFT_VERSION: "5.0"

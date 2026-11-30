@@ -36,7 +36,7 @@ fi
 
 V=$(bun version.ts)
 echo "TestFlight $V"
-for P in YonderIsland YonderShare YonderWatch; do
+for P in YonderIsland YonderShare YonderNotify YonderWatch; do
   plutil -replace CFBundleShortVersionString -string "$V" "ios/gen/apple/$P/Info.plist"
   plutil -replace CFBundleVersion -string "$V" "ios/gen/apple/$P/Info.plist"
 done

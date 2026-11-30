@@ -15,4 +15,5 @@ expand() { sed "s/\$(AppIdentifierPrefix)/$team./g" "$1" > "$tmp/$(basename "$1"
 # An outer bundle can be signed only when each bundle in it is signed.
 codesign -f -s - --deep "$app"
 codesign -f -s - --entitlements "$(expand YonderShare/YonderShare.entitlements)" "$app/PlugIns/YonderShare.appex"
+codesign -f -s - --entitlements "$(expand YonderNotify/YonderNotify.entitlements)" "$app/PlugIns/YonderNotify.appex"
 codesign -f -s - --entitlements "$(expand yonder-ios_iOS/yonder-ios_iOS.entitlements)" "$app"

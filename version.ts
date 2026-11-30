@@ -34,12 +34,12 @@ export function commitOf(n: number, cwd = HERE) {
 // that an older app does not have. The build writes it to dist/needs.json, and the bridge gives it (/front).
 // A commit with the line "Native-Optional: yes" in its message does not count: use it only when the screen works on an
 // older app too, because each new native part has a fallback in the page. A change to a plist does not count either:
-// it adds no function that a screen can call. The share extension, the Watch app and project.yml do not count, because
+// it adds no function that a screen can call. The share extension, the notification extension, the Watch app and project.yml do not count, because
 // the screen cannot call them. When no commit after the first one changed a phone app, the N of the private history
 // stays: the first commit holds the same native code as the last version before it.
 export function needs(cwd = HERE) {
   const first = root(cwd);
-  const apart = [":!ios/gen/apple/YonderShare", ":!ios/gen/apple/YonderWatch", ":!ios/gen/apple/project.yml"];
+  const apart = [":!ios/gen/apple/YonderShare", ":!ios/gen/apple/YonderNotify", ":!ios/gen/apple/YonderWatch", ":!ios/gen/apple/project.yml"];
   const last = (path: string, prior: number) => {
     const commit = git(cwd, "log", "-1", "--format=%H", "--invert-grep", "--grep=^Native-Optional: yes$", `${first}..HEAD`, "--", path, `:!${path}/store`, ":!*.plist", ...apart);
     return commit ? PRIOR.n + Number(git(cwd, "rev-list", "--count", commit)) : prior;
