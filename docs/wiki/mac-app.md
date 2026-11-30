@@ -621,7 +621,7 @@
     only the toolset `todo`, which reaches no file, no shell and no
     network. A run that fails keeps the first words, and does not go
     to Claude Code. A CLI gets its own titles when its row in
-    `bridge/clis.ts` has `ask`: only Hermes has it now. The summaries,
+    `bridge/runtimes/` has `ask`: only Hermes has it now. The summaries,
     the briefs and `review_workers` stay on Haiku for each CLI: they
     run on each answer, and a key of Hermes can pay for each token.
     Without the titles of Hermes, on a computer with Hermes and no

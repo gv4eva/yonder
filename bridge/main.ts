@@ -32,11 +32,12 @@ import { unb64 } from "../src/link";
 import { inTab, itemIn, itemOf, REF, runWith, siteFits, startVault, type Values } from "./vault";
 import { elevenToken, speak } from "./eleven";
 import { appTool, brainRoute, hangUp, startBrain } from "./brain";
-import { addedCli, CLIS, type Found, grokLimits, inspect, locate, run, sessionOf, steps as runSteps, type Turn as CliTurn } from "./clis";
+import { addedCli, CLIS, type Found, grokLimits, inspect, locate, run, sessionOf, steps as runSteps, type Turn as CliTurn } from "./runtimes";
 import { hostTools, installTool, toolsInfo } from "./tools";
-import { answer, install as installRun, loginOf, logins, type SignIn, signedOut, signIn, stopLogin } from "./logins";
-import { type Added, BUILT_IN, install, registry } from "./registry";
-import { acpHost } from "./acp";
+import { answer, install as installRun, loginOf, logins, type SignIn, signedOut, signIn, stopLogin } from "./runtimes/logins";
+import { type Added, BUILT_IN, install, registry } from "./runtimes/acp/registry";
+import { acpHost } from "./runtimes/acp/client";
+import { type Agent, CLAUDE, CLAUDE_INSTALL, CLAUDE_SIGN_IN, control as claudeControl, fetchUsage, OWN_FLAGS, sessionsIn, SIGNED_OUT_CLAUDE, storedLogin } from "./runtimes/claude";
 import { designPrompt, eventPrompt, fullWake, nextRun, outputLines, remindAt, retryOf, signed, timingText, type Timing } from "./schedule";
 import { keepOpen } from "./keep-open";
 import { handoffText } from "./handoff";
@@ -133,7 +134,6 @@ const SOURCE = existsSync(join(ROOT, ".git"));
 // While this file exists, the app starts a call at launch, then deletes it.
 // Omarchy keeps the projects in ~/Work, so a new project goes there. Windows does the same.
 const ROOTS = [...(MAC ? [] : [join(HOME, "Work")]), join(HOME, "Sites"), join(HOME, "Developer")];
-const CLAUDE = Bun.which("claude") ?? join(HOME, WINDOWS ? ".local/bin/claude.exe" : ".local/bin/claude");
 const SUMMARIZER = join(CONFIG, "summarizer");
 mkdirSync(SUMMARIZER, { recursive: true });
 // One quick step in the Chrome of the user, for the browser tool. browser-harness runs this Python with its
@@ -280,7 +280,7 @@ type Worker = {
   // Tokens in the context now, and the size of the window when Claude Code reports it.
   context?: { used: number; window?: number };
   pid?: number; // The process of a terminal session, of a turn in another CLI, or of a worker of an older bridge, so that Yonder can end it.
-  // The CLI of the agent, a key of CLIS in clis.ts, such as "codex". No value means Claude Code.
+  // The CLI of the agent, a key of CLIS in runtimes/index.ts, such as "codex". No value means Claude Code.
   cli?: string;
   profile?: string; // The ID of the profile of the agent (Profile), which gives its CLI its flags, variables and folder.
   // The person who started the agent, an id of `people` in config.json (docs/wiki/workers.md). No value: the main person.
@@ -414,7 +414,7 @@ const state: {
   clis: Record<string, { on?: boolean; model?: string; effort?: string; mode?: string; autoUpdate?: boolean }>;
   profiles: Profile[]; // The profiles of the Agents tab, in the order of adding.
   projectProfiles: Record<string, string>; // The default profile of each project: the profile id, by project path (set_project_profile).
-  added?: Added[]; // The agents that the user added from the ACP registry (registry.ts), in the order of adding.
+  added?: Added[]; // The agents that the user added from the ACP registry (runtimes/acp/registry.ts), in the order of adding.
   abouts?: Record<string, string>; // The descriptions that describe_project saved, by project path. They come before the files in aboutOf.
   schedules: Schedule[];
   reminders: Reminder[];
@@ -914,14 +914,12 @@ const envOf = (p?: Profile): Record<string, string> =>
   p ? { ...env, ...(p.own && p.cli === "claude" && { CLAUDE_CONFIG_DIR: claudeDir(p) }), ...p.env } : (env as Record<string, string>);
 // The extra flags as arguments: split at the spaces, and a quoted part is one argument.
 const flagsOf = (p?: Profile) => (p?.flags?.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((a) => a.replace(/^(["'])(.*)\1$/, "$2"));
-// The flags that Yonder sets itself to start and follow an agent.
-const OWN_FLAGS = /^(-p|--print|--bg|--background|-r|--resume|-c|--continue|--session-id|-n|--name|--output-format|--fork-session)(=|$)/;
 
 // Each worker is a Claude Code background session (`claude --bg`), so it also
 // shows in the agent view of Claude Code, and it keeps running when the bridge
 // stops. Workers of older bridges ran `claude -p` and wrote their output to LOGS.
 const LOGS = join(CONFIG, "workers");
-// The logs of the turns of the agents in other CLIs (clis.ts): <run>.jsonl (the output), .err and .txt (the prompt).
+// The logs of the turns of the agents in other CLIs (runtimes/): <run>.jsonl (the output), .err and .txt (the prompt).
 const RUNS = join(CONFIG, "runs");
 mkdirSync(RUNS, { recursive: true });
 // The spoken prompt in a file, for a CLI that reads its instructions from a file, such as OpenCode.
@@ -939,10 +937,10 @@ const readTalk = () => {
     return readFileSync(DEFAULT_TALK, "utf8");
   }
 };
-// The ACP host (acp-host.ts), which keeps the agents of the ACP CLIs, such as Codex and OpenCode, alive while the
+// The ACP host (runtimes/acp/host.ts), which keeps the agents of the ACP CLIs, such as Codex and OpenCode, alive while the
 // bridge restarts.
 const acp = acpHost(CONFIG, SOURCE, env);
-// The state of each other CLI on this Mac (clis.ts). A check runs `--version` and the sign-in check of the CLI, so it
+// The state of each other CLI on this Mac (runtimes/). A check runs `--version` and the sign-in check of the CLI, so it
 // runs when the bridge starts, when the Agents tab opens, and at most once a minute for a new turn.
 const checked: Record<string, Found & { at: number }> = {};
 const checking = new Map<string, Promise<Found>>();
@@ -1022,12 +1020,6 @@ mkdirSync(FILES, { recursive: true });
 // The largest file that the phone or send_file gives an agent. A 4K video of the iPhone is about 4.5 MB a second.
 const MAX_FILE = 2_000_000_000;
 const IMAGE_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
-// One session in `claude agents --json --all`. `state` is set for background
-// sessions: working, blocked (it waits on the user) or done. A session without
-// a pid has ended.
-// `dir` is the config folder that lists it (claudeDirs).
-// `waitingFor` names what a waiting session waits on, such as "permission prompt".
-type Agent = { id: string; sessionId: string; cwd: string; kind: string; pid?: number; name?: string; status?: string; waitingFor?: string; state?: string; startedAt?: number; dir?: string };
 // The summary runs of `claude -p` (see summarize) show as interactive sessions in their own folder, and Yonder skips them.
 // A test bridge on another port has its own folder (~/.config/yonder-7801/summarizer), so Yonder skips those too. Else
 // the runs of a test bridge show in the list as agents named "summarizer-79".
@@ -1035,25 +1027,10 @@ const summarizer = (cwd: string) => !!cwd && basename(cwd) === "summarizer" && d
 // The end-to-end check (bridge/check.ts) starts its workers in a temporary `yonder-check-XXXXXX` folder. The bridge that
 // runs the check lists them as its own workers, and each other bridge skips them.
 const checkRun = (cwd: string) => /^yonder-check-\w{6}$/.test(basename(cwd));
-// The list has the sessions of each config folder (claudeDirs). The folder of a profile that never ran gives none.
-const listOf = async (dir: string, i: number) => {
-  // A computer with only Hermes or another CLI has no Claude Code, and so no sessions. Else the log got an error each 2 seconds.
-  if (!existsSync(CLAUDE)) return [];
-  // The list of the phone waits for this read, and a phone with no answer in 10 seconds shows Disconnected. So a Claude
-  // Code that does not answer stops after 5 seconds, also on a computer whose agents run on Hermes.
-  const text = await new Response(Bun.spawn([CLAUDE, "agents", "--json", "--all"], { env: i ? { ...env, CLAUDE_CONFIG_DIR: dir } : env, stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 5000 }).stdout).text();
-  try {
-    return (JSON.parse(text) as Agent[]).map((a) => ({ ...a, dir }));
-  } catch (e) {
-    if (!i) throw e;
-    return [];
-  }
-};
+// The list has the sessions of each config folder (claudeDirs).
+const listOf = (dir: string, i: number) => sessionsIn(dir, i, env);
 const agents = async (): Promise<Agent[]> => (await Promise.all(claudeDirs().map(listOf))).flat().filter((a) => !summarizer(a.cwd));
-// The commands of a background session take the short ID, the first 8 characters of the session ID. A session of a
-// profile with its own folder needs the environment of that profile.
-const control = (command: "stop" | "rm", w: Pick<Worker, "sessionId" | "profile">, sessionId = w.sessionId) =>
-  Bun.spawn([CLAUDE, command, sessionId.slice(0, 8)], { env: envOf(profileOf(w.profile)), stdout: "ignore", stderr: "ignore" }).exited;
+const control = (command: "stop" | "rm", w: Pick<Worker, "sessionId" | "profile">, sessionId = w.sessionId) => claudeControl(command, sessionId, envOf(profileOf(w.profile)));
 // The messages that Claude Code holds for the turn that runs: typed in (typeIn) and not given to the agent yet. A stop
 // drops them, so the
 // bridge takes them back before it stops a live session. The transcript has an "enqueue" for each message, and a "remove"
@@ -1116,7 +1093,7 @@ async function unsaid(w: Worker) {
 // The prompt of the last resume of each worker, for halt and resume, and the time before its send.
 const resumed = new Map<string, { text: string; at: number }>();
 
-// The turn of an agent in another CLI is one detached process, in its own process group (clis.ts). Only the bridge
+// The turn of an agent in another CLI is one detached process, in its own process group (runtimes/). Only the bridge
 // that started it gets its exit code. `ours` holds the processes of this bridge.
 const exits = new Map<number, number>();
 const ours = new Set<number>();
@@ -2013,7 +1990,7 @@ async function follow(w: Worker, a?: Agent) {
   await settle(w, status, { ...last, monitoring: monitoringOf(status, { ...last, ended: last.ended && last.endedAt >= w.startedAt }) }, "Claude Code did not start the session.");
 }
 
-// Follows the turn of an agent in another CLI (clis.ts), from its process and its log. The process runs: the agent
+// Follows the turn of an agent in another CLI (runtimes/), from its process and its log. The process runs: the agent
 // runs, with its last step as the activity. The process ended: the turn is done, with the last text as the result,
 // or failed, with the error. A stop, a close and a mark of the user set the status themselves.
 async function followRun(w: Worker) {
@@ -3273,11 +3250,8 @@ async function limitHit(text: string, dir?: string) {
 // The setup of Claude Code on a new computer, with no terminal. A new computer can have no Claude Code and then no
 // login, and each fix needs a terminal there. So the bridge runs the
 // installer of Claude Code, then `claude auth login` (claudeSignIn), and the Agents tab shows the card of the sign-in, on
-// the Mac and on the phone (logins.ts). An install that fails waits for Try again. `force` installs again, also over a
+// the Mac and on the phone (runtimes/logins.ts). An install that fails waits for Try again. `force` installs again, also over a
 // Claude Code that is there.
-const CLAUDE_INSTALL = WINDOWS
-  ? ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "irm https://claude.ai/install.ps1 | iex"]
-  : ["bash", "-c", "curl -fsSL https://claude.ai/install.sh | bash"];
 function setUp(force = false) {
   const l = loginOf("claude");
   if (!force && l && l.step !== "signed-out" && !l.error) return;
@@ -3287,11 +3261,7 @@ function setUp(force = false) {
     if (!(await loggedIn())) claudeSignIn();
   });
 }
-// The sign-in of Claude Code. `claude auth login` prints a link, and reads the code (`<code>#<state>`) that the page of
-// the link shows after the approval. It has no device sign-in. The page of a profile with its own folder signs in that
-// folder, as "claude:<id>".
-// Claude Code prints the link on the next line: "visit:\nhttps://…", inside a terminal link.
-const CLAUDE_SIGN_IN: SignIn = { args: ["auth", "login"], url: /visit:\s*(https:\S+)/, paste: true };
+// The sign-in of Claude Code (CLAUDE_SIGN_IN in runtimes/claude.ts).
 const claudeKey = (p?: Profile) => (p ? `claude:${p.id}` : "claude");
 function claudeSignIn(p?: Profile) {
   signIn(claudeKey(p), p?.name ?? "Claude Code", CLAUDE, CLAUDE_SIGN_IN, envOf(p), async () => {
@@ -3340,11 +3310,8 @@ function lostLogin(id: string, name: string) {
   signedOut(id, name);
   push(`${name} is signed out`, `Sign in from the Agents tab of Yonder. ${hostname()} waits for it.`);
 }
-// The words of a turn that failed for its sign-in. Claude Code ends such a turn with one line that ends with "Please
-// run /login", so an answer that only names that line does not count. The other CLIs give their error as the failure.
-// `claude auth status` still says "loggedIn": true when the token expired, so these words are the sign of an expired login.
-const SIGNED_OUT_CLAUDE =
-  /(^|\n)((API Error: 40[13]|Invalid API key|OAuth token (has expired|has been revoked|revoked)|Login expired|Not logged in|Invalid bearer token)[^\n]*Please run \/login|Failed to authenticate: OAuth session expired[^\n]*)\s*$/i;
+// The words of a turn that failed for its sign-in: SIGNED_OUT_CLAUDE (runtimes/claude.ts) for Claude Code. The other
+// CLIs give their error as the failure.
 const SIGNED_OUT_OTHER = /authentication required|not (signed|logged) in|(sign|log) ?in again|please (sign|log) ?in|re-?authenticate|refresh token (has expired|was already used|was revoked)|token expired|unauthori[sz]ed|\b401\b/i;
 
 // Starts the install or the sign-in of a CLI, types the code of the page into its sign-in, or stops it: the cards of the
@@ -3722,7 +3689,7 @@ async function refreshHarnesses(only?: string) {
 setTimeout(() => void refreshHarnesses().catch((e) => console.error("Harness update:", e)), 20_000);
 setInterval(() => void refreshHarnesses().catch((e) => console.error("Harness update:", e)), 6 * 60 * 60 * 1000);
 
-// Starts a turn of an agent in another CLI (clis.ts): a detached process in its own process group, with its JSON lines
+// Starts a turn of an agent in another CLI (runtimes/): a detached process in its own process group, with its JSON lines
 // in a log of RUNS, so that it keeps running when the bridge restarts. A new agent waits up to 5 seconds for its
 // session ID, so that a CLI that fails at once, such as one that is not signed in, gives its error to the caller. A
 // slower CLI gives the ID later, and followRun reads it.
@@ -5845,7 +5812,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
   );
   // An agent of each CLI moves between workspaces. Each CLI resumes
   // a session by its ID. The next turn runs in the new folder: send and runTurn use w.path, and an ACP CLI resumes
-  // with that folder (acp-host.ts). The profile stays on the agent, so the CLI, the sign-in and the settings of that
+  // with that folder (runtimes/acp/host.ts). The profile stays on the agent, so the CLI, the sign-in and the settings of that
   // profile stay too. Claude Code keeps the transcript in the folder of the old project, and transcriptFile finds it.
   // A sub-agent has no session of its own, so it follows its agent (subagents). A terminal session and a background
   // session that Yonder did not start keep the folder of their own process, so they cannot move.
@@ -7058,7 +7025,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
       ({ ability, args }) =>
         reply(() => useAbility(ability, args ?? {}, device, brain, SCREEN.has(ability) ? 120_000 : 30_000, me)),
     );
-  // The install and the sign-in of the CLIs from the phone (logins.ts), so that a
+  // The install and the sign-in of the CLIs from the phone (runtimes/logins.ts), so that a
   // voice agent can say "Claude Code is signed out, do you want to sign in?" and walk the user through it.
   mcp.registerTool(
     "cli",
@@ -7552,51 +7519,8 @@ function refreshLogin(dir: string) {
 // stays signed in, and the app shows the usage of each one. Only the live
 // bridge does it, not a check bridge, so a second bridge does not refresh the same folder at the same time.
 if (!TEST) setInterval(() => state.profiles.forEach((p) => p.own && p.cli === "claude" && void usageFor("claude", false, claudeDir(p))), 1_800_000);
-// The login of Claude Code in a folder (`claudeAiOauth`). Linux and Windows keep it in a file, with the same JSON as the
-// Keychain item of the Mac. A profile with its own folder keeps its login in that folder: on the Mac its Keychain item has
-// the first 8 hex digits of the SHA-256 of the folder at the end of the name.
-function storedLogin(dir?: string): { accessToken?: string; expiresAt?: number } | undefined {
-  const root = dir ?? process.env.CLAUDE_CONFIG_DIR ?? join(HOME, ".claude");
-  const file = join(root, ".credentials.json");
-  const service = dir ? `Claude Code-credentials-${new Bun.CryptoHasher("sha256").update(dir).digest("hex").slice(0, 8)}` : "Claude Code-credentials";
-  const keychain = MAC ? Bun.spawnSync(["security", "find-generic-password", "-s", service, "-w"]) : undefined;
-  const login = keychain ? (keychain.exitCode === 0 ? keychain.stdout.toString() : "") : existsSync(file) ? readFileSync(file, "utf8") : "";
-  return login ? JSON.parse(login).claudeAiOauth : undefined;
-}
-async function fetchClaudeUsage(dir?: string): Promise<{ limits: unknown[] } | { error: string }> {
-  try {
-    // A profile with its own folder reads its own login, so the Usage section does not show another account.
-    const oauth = storedLogin(dir);
-    const token = oauth?.accessToken;
-    if (!token) return { error: dir ? "This profile is not signed in." : "Claude Code is not signed in. Run claude, then /login." };
-    if (dir && (oauth?.expiresAt ?? Infinity) < Date.now()) {
-      refreshLogin(dir);
-      return { error: "The sign-in of this profile expired. Yonder refreshes it now." };
-    }
-    const res = await fetch("https://api.anthropic.com/api/oauth/usage", {
-      headers: { authorization: `Bearer ${token}`, "anthropic-beta": "oauth-2025-04-20" },
-    });
-    if (res.status === 429) return { error: "Anthropic limits how often Yonder can read the usage. Yonder tries again in 5 minutes." };
-    if (res.status === 401 || res.status === 403) {
-      if (dir) refreshLogin(dir);
-      return { error: "The sign-in of Claude Code expired. Run claude, then /login." };
-    }
-    if (!res.ok) {
-      const message = await res.json().then((j) => j?.error?.message, () => undefined);
-      return { error: `Anthropic did not give the usage (${message ?? `error ${res.status}`}). Yonder tries again in 5 minutes.` };
-    }
-    const data = await res.json();
-    const names: Record<string, string> = { session: "Current session", weekly_all: "Week, all models" };
-    return {
-      limits: (data.limits ?? []).map((l: { kind: string; percent: number; resets_at: string | null; scope?: { model?: { display_name?: string } } }) => ({
-        name: names[l.kind] ?? `Week, ${l.scope?.model?.display_name ?? l.kind}`,
-        percent: l.percent,
-        resets_at: l.resets_at,
-      })),
-    };
-  } catch {
-    return { error: "Yonder could not reach Anthropic for the usage. It tries again in 5 minutes." };
-  }
+function fetchClaudeUsage(dir?: string) {
+  return fetchUsage(dir, refreshLogin);
 }
 // The reset time as the app says it (resets in src/App.tsx), in the time zone of this computer.
 function resets(at: string) {
@@ -8715,7 +8639,7 @@ Bun.serve({
         res = Response.json({ path: CONFIG_FILE });
       } else res = Response.json({ path: CONFIG_FILE, text: existsSync(CONFIG_FILE) ? readFileSync(CONFIG_FILE, "utf8") : "" });
     } else if (url.pathname === "/logins") {
-      // The cards of the Agents tab: the install and the sign-in of each CLI (logins.ts). GET gives them, and starts the
+      // The cards of the Agents tab: the install and the sign-in of each CLI (runtimes/logins.ts). GET gives them, and starts the
       // sign-in of Claude Code when it is installed and not signed in. A missing Claude Code waits for Install on its
       // page, or for an agent that needs it: the user can start with Hermes or another CLI. POST { id, action, code } runs cliLogin. The
       // sign-ins of the profiles show only on their pages.

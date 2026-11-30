@@ -16,7 +16,7 @@ else if (cli === "codex" && args.join(" ") === "login status") console.error("Lo
 else if (cli === "codex" && args[0] === "mcp") process.exit(1);
 else if (cli === "codex" && args[0] === "debug") console.log(JSON.stringify({ models: [{ slug: "gpt-5.5", visibility: "list", priority: 1 }] }));
 else if (cli === "cursor-agent" && args[0] === "status") console.log("Logged in as someone@example.com");
-// The sign-ins from the phone (bridge/logins.ts), as the real CLIs print them. Each one ends after 1.5 seconds, as if the
+// The sign-ins from the phone (bridge/runtimes/logins.ts), as the real CLIs print them. Each one ends after 1.5 seconds, as if the
 // user signed in on the page.
 else if (cli === "codex" && args.join(" ") === "login --device-auth") {
   console.log("1. Open this link in your browser and sign in to your account\n   https://auth.openai.com/codex/device\n\n2. Enter this one-time code (expires in 15 minutes)\n   ABCD-12345\n");

@@ -307,7 +307,7 @@ export const yonder = {
     list: () => bridgeFetch("/tools").then((r) => r.json()),
     install: (id: string) => bridgeFetch("/tools", post({ id })).then((r) => r.json()),
   },
-  // The agents of the ACP registry (bridge/registry.ts), and the add of one. Add gives the answer of the bridge.
+  // The agents of the ACP registry (bridge/runtimes/acp/registry.ts), and the add of one. Add gives the answer of the bridge.
   agents: {
     registry: () => bridgeFetch("/agents/registry").then((r) => r.json()),
     add: (id: string) => bridgeFetch("/agents/add", post({ id })),

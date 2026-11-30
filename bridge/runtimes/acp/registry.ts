@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { locate } from "./clis";
+import { locate } from "../common";
 
 const URL = "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json";
 type Launch = { args?: string[]; env?: Record<string, string> };
@@ -26,7 +26,7 @@ export type Entry = {
 // `ready`: the agent opened a session once, so it is signed in.
 export type Added = { id: string; name: string; version: string; command: string[]; login: string[]; env?: Record<string, string>; ready?: boolean };
 
-// The registry agents that have a row of their own in clis.ts, by their ID in the registry. Claude Code has no ACP
+// The registry agents that have a row of their own in runtimes/, by their ID in the registry. Claude Code has no ACP
 // agent in Yonder: its adapter is built on the Agent SDK, which may not use the Claude plan of the user.
 export const BUILT_IN: Record<string, string> = {
   "codex-acp": "codex",

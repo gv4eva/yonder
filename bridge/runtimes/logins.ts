@@ -13,7 +13,7 @@
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { DIRS } from "./clis";
+import { DIRS } from "./common";
 
 // One install or sign-in, as the phone shows it. `signed-out` is a CLI that an agent found signed out, before the user
 // starts its sign-in. `code` is the one-time code of a device sign-in, which the user types on the page of the link,

@@ -264,7 +264,7 @@
     `~/.claude.json`. `claude auth login` does not set it (only its path
     with `CLAUDE_CODE_OAUTH_REFRESH_TOKEN` does), and a background session
     shows the first screens of Claude Code without it.
-  - The setup runs in `bridge/logins.ts` with the other CLIs, and the card is `LoginCard` (see "Sign-in and install
+  - The setup runs in `bridge/runtimes/logins.ts` with the other CLIs, and the card is `LoginCard` (see "Sign-in and install
     from the phone").
   - Checked on a Mac, with a bridge on port 7899: the
     install into an empty `HOME` with no `~/.local/bin` on the PATH, the
@@ -605,7 +605,14 @@
   that runs a coding agent. Each agent runs in one CLI and keeps it for
   all its turns. The code says `cli` (`Worker.cli`; no value is Claude
   Code), because "agent" and "provider" have other meanings in Yonder.
-- `bridge/clis.ts` has one row for each other CLI: Codex (`codex`),
+- `bridge/runtimes/` holds the connection to each agent CLI, one file for
+  each: `claude.ts` for the parts of Claude Code that need no state of the
+  bridge (the binary, the sign-in, the session list, stop and remove, the
+  stored login and the usage), and one row for each other CLI. The workers
+  of Claude Code stay in `bridge/main.ts`. `common.ts` has the shared part
+  of the rows, `index.ts` lists them in `CLIS`, `logins.ts` runs the
+  sign-ins, and `acp/` has the ACP host and the ACP registry. A new CLI is
+  one file and one key in `CLIS`. The rows: Codex (`codex`),
   Antigravity (`agy`), OpenCode (`opencode`), Hermes (`hermes`),
   Cursor (`cursor-agent`), Grok Build (`grok`, the coding CLI of xAI)
   and Copilot (`copilot`).
@@ -628,8 +635,8 @@
   developers to offer claude.ai login or rate limits for their products,
   including agents built on the Claude Agent SDK", and the ACP adapter of
   Claude Code is built on the Agent SDK.
-- The ACP host (`bridge/acp-host.ts`) is a Bun process that the bridge
-  starts detached when it does not answer (`bridge/acp.ts`). It serves
+- The ACP host (`bridge/runtimes/acp/host.ts`) is a Bun process that the bridge
+  starts detached when it does not answer (`bridge/runtimes/acp/client.ts`). It serves
   HTTP on the unix socket `~/.config/yonder/acp.sock`, and writes
   `acp-host.log` there. It holds one ACP process for each agent, by its
   session ID. An agent with no turn for 30 minutes stops, and its next
@@ -645,7 +652,7 @@
   effort of Codex, starts the CLI again, and it resumes the session.
 - The host writes the log of the turn as one line for each step
   (`session`, `model`, `text`, `tool`, `permission`, then `end` or
-  `error`), so one parser (`acpParse` in `bridge/clis.ts`) reads each ACP
+  `error`), so one parser (`acpParse` in `bridge/runtimes/common.ts`) reads each ACP
   CLI. The pieces of an answer become one `text` line. A tool call goes in
   once, when it runs or ends, with the kind of ACP as its name (Bash,
   Edit, Read, Search, Fetch).
@@ -658,7 +665,7 @@
   "Always" would write a rule into the settings of the CLI. Each answer
   shows in the conversation as "Allowed …" or "Refused …". Allow and Deny
   on the phone are the next step.
-- `/health` of the host gives a hash of `acp-host.ts`. A host of another
+- `/health` of the host gives a hash of `runtimes/acp/host.ts`. A host of another
   version takes over when it runs no turn: the bridge asks it to quit and
   starts the new one. A host with a turn stays until the turn ends.
 - The compiled bridge of a downloaded app is one binary
@@ -695,13 +702,13 @@
   closed it. The title of an agent of Hermes with no name comes from
   `hermes -z`, on the model of the agent (`askFor`, see `titleOf`).
 - Add an agent (the Agents tab, under the CLIs) adds any agent of the ACP
-  registry (`bridge/registry.ts`,
+  registry (`bridge/runtimes/acp/registry.ts`,
   `https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json`),
   except the agents with a row of their own and Claude. The user
   confirms first, and the row shows at once with "…". The bridge
   downloads the archive for the platform, checks its sha256 and unpacks
   it into `~/.config/yonder/agents/<id>/<version>`, or runs an npx or uvx
-  package. The agent is then a CLI (`addedCli` in `bridge/clis.ts`,
+  package. The agent is then a CLI (`addedCli` in `bridge/runtimes/index.ts`,
   `added` in the state), on at once, in Full access. Its sign-in is its
   own and has no check: until its first session it shows Sign in, which
   opens the agent in a terminal, and a turn that fails gives the way to
@@ -749,7 +756,7 @@
   Sub-agents in the list
   and Claude Code agent types stay with Claude Code.
 - An agent of another CLI gets only the commands that its CLI can do
-  (`skills` in `bridge/clis.ts`, `/commands?cli=`). "/" in the prompt
+  (`skills` in `bridge/runtimes/`, `/commands?cli=`). "/" in the prompt
   box of a Codex agent shows the skills of Codex (`~/.codex/skills`,
   `~/.agents/skills`, the system skills, and `.agents/skills` or
   `.codex/skills` of the project). `codex-acp` runs `/name` at the start
@@ -845,7 +852,7 @@
   runs the install command again, which gets the latest version. The
   search opens the page of the CLI for its rows. The bridge finds each CLI with
   `Bun.which` and the folders of the installers, runs `--version`, and
-  runs its sign-in check (`inspect` in `bridge/clis.ts`), at most once a
+  runs its sign-in check (`inspect` in `bridge/runtimes/common.ts`), at most once a
   minute or on Check. A binary that does not start shows "Does not
   start" with Reinstall, for example a Codex that fails with `ENOENT`,
   because its npm install has no platform binary. The `agy` of
@@ -881,11 +888,11 @@
   trip to the Mac. The login of Claude Code expires after some days with
   no use. Then no agent can run, so no agent can fix it: the bridge
   itself must do it.
-- `bridge/logins.ts` runs the sign-in command of each CLI in a
+- `bridge/runtimes/logins.ts` runs the sign-in command of each CLI in a
   pseudo-terminal (`terminal` of `Bun.spawn`, 2000 columns wide, so that
   a long link stays on one line). Windows gets pipes. It reads the link
   and the one-time code from the output (`signIn` of each row of
-  `bridge/clis.ts`). The PATH starts with a folder with an `open` and an
+  `bridge/runtimes/`). The PATH starts with a folder with an `open` and an
   `xdg-open` that do nothing, and `BROWSER` names that `open`: Cursor
   runs `open <link>` on macOS with no check, and else the link opens in
   the browser of the Mac.

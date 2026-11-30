@@ -6108,7 +6108,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
   );
 }
 
-// The install and the sign-in of a CLI (bridge/logins.ts), as /logins gives them.
+// The install and the sign-in of a CLI (bridge/runtimes/logins.ts), as /logins gives them.
 type Login = { id: string; name: string; step: "install" | "login" | "signed-out"; url?: string; code?: string; paste?: boolean; error?: string };
 const postJson = (fetch: (path: string, init?: RequestInit) => Promise<Response>, path: string, body: object) =>
   fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => {

@@ -354,7 +354,7 @@ export type Worker = {
   closedBy?: "you" | "voice" | "mcp" | number; // Who closed the agent with close_worker. A number is the agent that closed it.
   schedule?: string; // The ID of the schedule that started the agent: its row says "Scheduled".
 };
-// A CLI that runs agents, from /clis of the bridge (bridge/clis.ts): Claude Code first, then the others on this Mac.
+// A CLI that runs agents, from /clis of the bridge (bridge/runtimes/): Claude Code first, then the others on this Mac.
 // `on`: Grok and the New agent view offer it. `model`, `effort` and `mode` are those of its new agents ("" is the default
 // of the CLI, or Clef for the effort). `mcp`: the tools of Yonder in all its sessions, when the CLI has a command for it.
 // `mcpRun`: each Yonder agent in it gets the tools for its run.
