@@ -10,6 +10,8 @@ name: Dispatch release
 on:
   push:
     branches: [dev, main]
+    # The facts of yonder.so (site/README.md) change no app, so a change only there starts no release.
+    paths-ignore: ['site/**']
 
 jobs:
   dispatch:

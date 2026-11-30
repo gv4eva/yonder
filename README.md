@@ -5,8 +5,8 @@
 <h1 align="center">Yonder</h1>
 
 <p align="center">
-  <strong>Chat, manage and voice call your local agents from any device.</strong><br>
-  Leave your desk. Keep your computer.
+  <strong>Every computer you own, in your pocket.</strong><br>
+  The gateway to your Mac, Windows PC, Linux machine or server. Reach it from your phone, a voice call or any MCP client.
 </p>
 
 <p align="center">
@@ -40,9 +40,18 @@ nothing stands between what we want and what they do.
 
 Yonder is how we live that way now. We built it so that you can too.
 
-**Reach your computer from anywhere.**
-Your computer stays at home. You reach it from a walk, a coffee shop or a
-hotel on the other side of the world, with no special network.
+**Reach every computer from anywhere.**
+Your Mac stays at home and your servers run in a data center. You reach
+all of them from a walk, a coffee shop or a hotel on the other side of the
+world, with no special network.
+
+**One gateway, every computer.**
+Pair a Mac, a Windows PC, a Linux machine and a VPS with one phone. An
+agent on one computer can reach the others.
+
+**Many ways in.**
+Reach your computers from the phone app, a key on your desktop, a voice
+call, the car, or the Claude app and any MCP client.
 
 **The best interface is no interface.**
 You talk to your agents in your own words, and they get to work. For most
@@ -56,14 +65,15 @@ Say them as they come, and your agents turn them into work.
 Tell an agent how Yonder must look, and the whole app changes. When you
 need a new tool, your agents build it as an app inside Yonder.
 
-**Local first. Your computer stays yours.**
-Your agents run on your own computer, with your files, your tools and your
-logins. It is your machine, so you decide what leaves it.
+**Local first. Your computers stay yours.**
+Your agents run on computers that you control, with your files, your tools
+and your logins. It is your machine, so you decide what leaves it.
 
 **Yonder is the link.**
-Yonder carries each message between your phone and your computer. Each one
-is encrypted end to end, so only your own devices can read it. Not even we
-can read it.
+Yonder carries each message between your phone and your computers. Each
+message of the app is encrypted end to end, so only your own devices can
+read it. Not even we can read it. The Claude connector is the one
+exception, because Claude's servers cannot encrypt end to end.
 
 <sub>Read the full essay at <a href="https://yonder.so/vision/">yonder.so/vision</a>.</sub>
 
@@ -77,16 +87,25 @@ can read it.
   </tr>
 </table>
 
+### One phone, all your computers
+
+Pair a Mac, a Linux server and a Windows PC. Each one is an
+**environment** with its own bridge. The phone stays connected to each
+one, shows their agents in one list, and starts a new agent on the
+computer that you pick. Share one computer with other people, each with
+their own phone, agents and answers.
+
 ### Your agents, in your pocket
 
 Start an agent with a sentence, from the phone, the Mac or a voice call.
-Each agent is a real session of its CLI on your computer. Follow it live,
+Each agent is a real session of its CLI on your computer. It can do what
+its terminal can do, so coding is only one use. Follow it live,
 answer its questions, approve its actions, send it files, and continue it
 later in a terminal.
 
 Yonder works with the agents that you already use: **Claude Code, Codex,
 OpenCode, Cursor, Hermes, Copilot, Antigravity and Grok Build**, on your
-own plans and logins.
+own accounts and logins.
 
 ### Workspaces and profiles
 
@@ -96,14 +115,6 @@ own plans and logins.
 - A **profile** chooses the agent harness of a task: Claude Code, Hermes,
   Codex or another CLI, with its own login. Keep a work account and a
   personal account apart, or give one workspace its own subscription.
-
-### One phone, all your computers
-
-Pair a Mac, a Linux server and a Windows PC. Each one is an
-**environment** with its own bridge. The phone stays connected to each
-one, shows their agents in one list, and starts a new agent on the
-computer that you pick. Share one computer with other people, each with
-their own phone, agents and answers.
 
 ### Agents that build for you
 
@@ -205,8 +216,10 @@ On Omarchy, the Linux app also puts Yonder in the bar. The
 [Omarchy plugin](https://github.com/heyyonder/omarchy-yonder) is that bar widget, and another way to install the same
 app.
 
-Yonder is free and open source. The agents use your own CLI plans and
-logins. Voice is optional: [set it up](docs/voice/README.md) with the
+Yonder is free and open source under the MIT license, with no paid plans.
+You bring your own agents, such as Claude Code or Codex, with your own
+accounts. The questions and answers of the site are in
+[site/faq/en.md](site/faq/en.md). Voice is optional: [set it up](docs/voice/README.md) with the
 provider that you choose, or with your own system.
 
 ## Documentation
