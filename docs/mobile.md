@@ -220,10 +220,13 @@ then the link.
   (`CarLink.swift` and `CarStore.swift`). The app gives the car key to
   the Mac at each start (`linkCar` in `src/bridge.ts`), so the bridge
   knows the key already.
-- `CarStore` keeps the pairing and the key in the Keychain group of the
-  app (`<team ID>.com.vladartym.yonder`, with the Apple team of the app). The extension reads it with
-  `keychain-access-groups` in `YonderShare.entitlements`. The app needs
-  no new entitlement.
+- `CarStore` keeps the pairing and the key in the Keychain group
+  `<team ID>.com.vladartym.yonder.shared`. The entitlements of the app,
+  `YonderShare` and `YonderNotify` all name that group. On a device, the
+  extension could not read the default group of the app, and the
+  simulator does not check the groups. The app moves an item of the
+  default group to the shared group the first time it reads it, with the
+  same value, so the car key that the Mac knows stays the same.
 - When the Mac is offline, the sheet shows the error and stays open. It
   does not queue the share, as the outbox of the web app does.
 - Photos, videos and documents: the extension copies each
