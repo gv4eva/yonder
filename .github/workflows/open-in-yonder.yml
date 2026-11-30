@@ -1,0 +1,30 @@
+# Puts an "Open in Yonder" button at the top of each new issue. The button links to yonder.so, which opens
+# yonder://issue?url=<the issue> in the app (bridge/link.ts), because GitHub drops a yonder:// link from the text of an
+# issue. Run it by hand (workflow_dispatch) to give the button to each open issue that has none yet.
+name: Open in Yonder
+
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  button:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUM: ${{ github.event.issue.number }}
+        run: |
+          nums="$NUM"
+          [ -n "$nums" ] || nums=$(gh issue list -R "$REPO" -s open -L 1000 --json number -q '.[].number')
+          for n in $nums; do
+            gh issue view "$n" -R "$REPO" --json body -q .body > body.md
+            grep -q "yonder.so/issue/" body.md && continue
+            { echo "[![Open in Yonder](https://yonder.so/open-in-yonder.svg)](https://yonder.so/issue/$REPO/$n/)"; echo; cat body.md; } > new.md
+            gh issue edit "$n" -R "$REPO" --body-file new.md
+          done

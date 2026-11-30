@@ -1,5 +1,5 @@
 // The approval card of a new task link (bridge/link.ts): yonder://new?..., such as a "Start in Yonder" button of a site
-// that the user trusts, or yonder://issue?url=..., the "Open in Yonder" button of a GitHub issue (extension/), which is
+// that the user trusts, or yonder://issue?url=..., the "Open in Yonder" button of a GitHub issue, which is
 // not signed, so its card does not say Verified. Any web page can open such a link, so the page only gives it to the
 // bridge, which checks the signature, the time, the nonce and the folder, and answers with what the card shows. A link
 // that the bridge refuses shows a short notice and no card. The card shows the full prompt as plain text. Cancel is the default, the card closes

@@ -6,8 +6,8 @@
 // The time stamp is at most 10 minutes from now, the nonce is new, the folder is in the folder of the source after the
 // symlinks and ".." are resolved, and the prompt has at most 16000 characters. Even then the task starts only after a
 // yes on the sheet of the app, with Face ID or Touch ID (src/NewTask.tsx). The key never leaves this computer.
-// A second kind, `yonder://issue?url=<GitHub issue URL>`, is the "Open in Yonder" button of the Chrome extension
-// (extension/). It is not signed, so it carries only the address of one issue: the bridge writes the name and the
+// A second kind, `yonder://issue?url=<GitHub issue URL>`, is the "Open in Yonder" button in the text of a GitHub issue
+// (.github/workflows/open-in-yonder.yml), through https://yonder.so/issue/<owner>/<repo>/<number>/. It is not signed, so it carries only the address of one issue: the bridge writes the name and the
 // prompt itself, and the same card with Face ID or Touch ID still comes first.
 // Check this file with `bun bridge/link.ts`. `bun bridge/link.ts make <key file> <source> <folder> <name> <prompt>`
 // prints a signed test link.
