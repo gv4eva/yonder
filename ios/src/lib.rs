@@ -15,6 +15,8 @@ fn start_sentry(release: String) -> Option<sentry::ClientInitGuard> {
 // the browser for Yonder Preview, the subscriptions of the App Store, the Face ID lock, the Live Activity in the Dynamic Island,
 // and the dictation.
 // The bridge, the menus, the menu bar icon and the right ⌘ key are only in the Mac app (src-tauri).
+// The bundle of this app holds the screen of a phone with no computer: the first screen, the scan and the pairing
+// (src/Pair.tsx), and the demo. A change to them reaches a new install only with a new build of this app.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let context = tauri::generate_context!();
