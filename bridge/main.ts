@@ -8134,7 +8134,8 @@ async function ownerCheck(reason: string, signal: AbortSignal) {
     c.evaluatePolicyLocalizedReasonReply(2, argv[0], (ok) => { done = ok; });
     while (done === null) $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.1));
     return done ? "yes" : "no"; }`;
-  const p = Bun.spawn(["osascript", "-l", "JavaScript", "-e", jxa, reason], { stdout: "pipe", stderr: "ignore" });
+  // The full path, so that a program cannot put its own osascript first in PATH and print the yes.
+  const p = Bun.spawn(["/usr/bin/osascript", "-l", "JavaScript", "-e", jxa, reason], { stdout: "pipe", stderr: "ignore" });
   signal.addEventListener("abort", () => p.kill(), { once: true });
   return (await new Response(p.stdout).text()).trim() === "yes";
 }
