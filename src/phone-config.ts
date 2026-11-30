@@ -54,8 +54,10 @@ async function sync() {
     const value = norm(file[key]);
     if (value !== (seen[key] ?? null)) {
       value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value);
-      // The Mac keeps the token of the phone until the phone gives it an empty one.
-      if (key === "push") setPush(value !== "off");
+      // The Mac keeps the token of the phone until the phone gives it an empty one. During the first run, the
+      // notifications step asks (`permsWait`, src/Setup.tsx): a second phone of a computer gets `push` from the file
+      // at its first sync, and the alert of the system showed before its reason.
+      if (key === "push" && !localStorage.getItem("permsWait")) setPush(value !== "off");
       changed = true;
     } else if (localStorage.getItem(key) !== value) patch[key] = localStorage.getItem(key);
   }

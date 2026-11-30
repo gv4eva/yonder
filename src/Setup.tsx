@@ -115,12 +115,30 @@ export function Setup({ ask, connect, theme, setTheme, onDone }: { ask: boolean;
   // The Agent and the Look steps count as done for the computer, also after Later. The Mac never syncs phone.json by
   // itself (syncPhoneConfig is for the phone), so it sends its values. The device that ran them then proposes the task
   // "Customize Yonder" on its list (`customize` in src/App.tsx).
+  const mine = useRef(false);
   const save = (values: object = {}) => {
+    mine.current = true;
     localStorage.setItem("onboarded", "on");
     if (!localStorage.getItem("customize")) localStorage.setItem("customize", "offer");
     if (phone) syncPhoneConfig();
     else void post("/phone-config", { onboarded: "on", ...values }).catch(() => {});
   };
+  // The computer and a phone that paired on its Welcome screen both show the Agent and the Look steps. When the other
+  // device does them first (`onboarded` in phone.json), this device leaves them out, and goes on with its own steps.
+  useEffect(() => {
+    if (step !== "agent" && step !== "look") return;
+    const rest = steps!.filter((s, i) => i > at && s !== "agent" && s !== "look");
+    const t = setInterval(() => {
+      if (mine.current) return;
+      void bridgeFetch("/phone-config").then((r) => r.json()).then((f: { onboarded?: string }) => {
+        if (!f.onboarded || mine.current) return;
+        clearInterval(t);
+        localStorage.setItem("onboarded", "on");
+        rest.length ? (setSteps(rest), setAt(0)) : finish();
+      }, () => {});
+    }, 2500);
+    return () => clearInterval(t);
+  }, [step]);
 
   // The folder step waits for the grant: the bridge reads a protected file again each 2 s.
   useEffect(() => {

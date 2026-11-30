@@ -262,7 +262,7 @@ export function Welcome({ onDone }: { onDone: (paired: boolean) => void }) {
           <img src={code.qr} alt="The pairing code" />
         </div>
       )}
-      <p>{paired ? `${paired} is paired. Continue on your phone.` : code ? "Scan with Yonder on your phone." : `Talk to your ${word.many} from anywhere.`}</p>
+      <p>{paired ? `${paired} is paired.` : code ? "Scan with Yonder on your phone." : `Talk to your ${word.many} from anywhere.`}</p>
       {!paired && !code && (
         <button className="scan" onClick={ask} disabled={asking}>
           Pair phone
