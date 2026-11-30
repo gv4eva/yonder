@@ -18,29 +18,11 @@ Liora (`liora`).
 
 ## Commits
 
-- Commit each feature or fix when it works. Do not ask the user first.
 - Commit only your own changes. Other agents can work in this folder at
   the same time, so stage your files or hunks, not `git add -A`.
 - A contributor works on a branch of a fork and opens a pull request
   (`CONTRIBUTING.md`). The maintainers keep their release rules in a
   `CLAUDE.md` outside this repository.
-- A task is done only when its commits are on `main`. If you work in a git
-  worktree, put your commits on `main` before you report the result:
-  1. Commit your work in the worktree.
-  2. Run `git rebase main` in the worktree, and fix each conflict.
-  3. Leave the worktree with `ExitWorktree` (`action: "keep"`). Claude
-     Code refuses git commands on the main checkout from inside a
-     worktree, also with `git -C`.
-  4. In the main checkout, run
-     `git merge --ff-only <your branch>`.
-  5. If the merge fails because `main` moved, enter the worktree again
-     (`EnterWorktree` with `path`), and do steps 2 to 4 again.
-- If another agent works on the same files and is not done, wait for it.
-  Then merge. Do not leave work on a branch that is not `main`, because
-  nobody else merges it.
-- New worktrees start from the local `main` (`worktree.baseRef` is `head`
-  in `.claude/settings.json`), because the commits on `main` are not
-  pushed.
 - `docs/wiki/` is the wiki of Yonder, one file for each part. Grok reads
   a part through the `about_yonder` tool when the user asks about Yonder.
   So when a change adds or changes what Yonder does, update the wiki in
@@ -63,7 +45,7 @@ messages (`git log -p origin/main..`) for private data, and remove it:
 - personal notes, quotes of conversations and the names of private projects
 
 The maintainers' pre-push hook runs gitleaks, then a check that stops added
-home paths, server IPs, private emails, Apple team IDs and account numbers.
+home paths, server IPs, private emails and account numbers.
 GitHub secret scanning blocks known key formats. The hook cannot know every
 private note, so the check above is still yours. Skip the hook check only
 when a person has read its hits and agrees.
@@ -127,8 +109,8 @@ acts the same.
 - To check a change to the bridge, use `bun run check`,
   `bun run check-bridge`, and a `curl` call to one tool of the bridge.
   `check-bridge` starts its own bridge and no workers, so it uses no
-  credits. GitHub runs it on each push to `main` and to the `staging`
-  branch (`.github/workflows/check.yml`, also called by `release.yml`).
+  credits. GitHub runs it on each pull request and on each push to `main`
+  (`.github/workflows/check.yml`, also called by `release.yml`).
 - A push to the `staging` branch of `heyyonder/yonder` starts a release
   for the testers. Only the maintainers push there. See "Release gates"
   and "Production" in `docs/wiki/install.md`.
@@ -152,20 +134,9 @@ acts the same.
 
 ## Run your changes
 
-- A change only to the screen (`src/`) goes over the air, and needs no
-  build. The bridge builds the screen by itself after the commit is on
-  `main`, and the apps load it with no tap.
-- A change to the bridge (`bridge/`): restart the bridge with
-  `restart_bridge` when the work is on `main`. A restart only pauses the
-  connection for about 2 seconds. The app, the call and the workers keep
-  running, and the messages of the phone wait in a queue.
-- A change to a native shell needs a new build. A rebuild of the Mac app
-  quits Yonder and ends the live call, so wait until no call is live.
-  `bun run install-app` builds, installs and opens Yonder. Do not open
-  `src-tauri/target/.../Yonder.app`, and do not copy the build over a
-  running Yonder: each of these puts a second Yonder in the Dock.
-  `bun run install-ios` is the debug build of the phone on the cable, and
-  it needs `IPHONE`.
+- `bun run bridge` starts the bridge, and loads each change again.
+- `bun tauri dev` starts the desktop app with the screen of `src/`.
+- The setup of each platform is in `docs/setup/`.
 
 ## Settings by hand
 
