@@ -1,4 +1,4 @@
-// Check two people on one bridge (docs/multi-user.md): `bun bridge/people-e2e.ts`. It runs bridge/main.ts on a free port
+// Check two people on one bridge (docs/wiki/workers.md): `bun bridge/people-e2e.ts`. It runs bridge/main.ts on a free port
 // with an empty home folder, as bridge/start-check.ts does, so it does not touch the live bridge, and it starts no workers.
 // A request with `x-yonder-device` stands in for a phone of a person.
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";

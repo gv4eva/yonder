@@ -33,4 +33,4 @@ can edit them directly:
 
 Yonder reads the file again when it changes. A workspace with no folder
 needs a description, because Yonder reads it to pick the workspace of a
-new task. The full rules are in [How Yonder works](../guide.md#workspaces).
+new task. The full rules are in [the wiki](../wiki/workspaces.md).

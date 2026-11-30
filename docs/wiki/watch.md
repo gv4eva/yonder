@@ -1,6 +1,6 @@
 # Apple Watch
 
-The watch app follows the plan of `docs/watch.md`. It is the car screen
+The watch app is the car screen
 on the wrist: a Talk button, the call, and the list of the agents.
 
 - The watch app is plain SwiftUI in `ios/gen/apple/YonderWatch`
@@ -101,5 +101,4 @@ on the wrist: a Talk button, the call, and the list of the agents.
   "Automatic App Install" is on in the Watch app of the iPhone. If it is
   off, tap Install next to Yonder under "Available Apps" there.
 - Not built yet: a complication, an App Intent for Siri and the Action
-  button, and a list of the agents from the phone before a call (phase 3
-  of `docs/watch.md`).
+  button, and a list of the agents from the phone before a call.

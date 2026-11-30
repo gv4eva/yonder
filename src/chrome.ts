@@ -20,7 +20,7 @@ export type ChromeMenuItem = { id: string; title: string; detail?: string; symbo
 // name of the button.
 export const menus = new Map<string, (item: string) => void>();
 // The version of the native chrome, 0 without it: 3 has the native attach sheet (`attach_sheet` in src/App.tsx), 4
-// the native dropdowns, 5 the kit of docs/shell.md, and 6 the Version button of the attach sheet.
+// the native dropdowns, 5 the kit of the native buttons (`NativeChrome.swift`), and 6 the Version button of the attach sheet.
 export let chromeVersion = 0;
 
 const inTauri = "__TAURI_INTERNALS__" in window;
@@ -160,7 +160,7 @@ export function useNativeChrome(tabs: ChromeTab[], selected: string, onTab: (id:
         const glyph = Number(b.dataset.glyph) || 20;
         const label = b.getAttribute("aria-label") ?? b.title;
         const menu = b.dataset.menu ? (JSON.parse(b.dataset.menu) as ChromeMenuItem[]) : undefined;
-        // Version 5 (docs/shell.md): the page gives the text, the SF Symbol, the shape, the colors, the badge and the strong
+        // Version 5 (`NativeChrome.swift`): the page gives the text, the SF Symbol, the shape, the colors, the badge and the strong
         // glass with data attributes, so a theme or an agent can change the native button with no new build. An older
         // app reads none of them.
         const d = b.dataset;

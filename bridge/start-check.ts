@@ -395,7 +395,7 @@ try {
     assert((await (await local(join(home, "shot.png"))).json()).thumb?.startsWith("data:image/jpeg"), "/local gives a thumb of a picture");
   }
 
-  // The abilities of the phone (docs/shell.md): a newer screen names them in its poll and answers at /answer.
+  // The abilities of the phone (src/abilities.ts): a newer screen names them in its poll and answers at /answer.
   const abilities = (after = 0) =>
     fetch(`http://127.0.0.1:${PORT}/show?after=${after}&abilities=location,haptic`, { headers: { "x-yonder-device": "pin" } }).then((r) => r.json());
   await abilities();

@@ -1,10 +1,10 @@
-// The abilities of the phone for the bridge and the agents (docs/shell.md): the page does each ask that comes with the
+// The abilities of the phone for the bridge and the agents: the page does each ask that comes with the
 // /show poll (App.tsx), with a web API, a plugin or a native command, and answers at /answer. The poll names only the
 // abilities that this app has, so the bridge never sends an ask that this app cannot do. The native abilities come with
 // the native batch (Abilities.swift): `abilities` of ios/src/lib.rs lists them, and `ability` runs one, whose answer
 // comes back as `window.yonderAbility(id, answer)`. An older app answers `abilities` with an error, so it has none.
 // An artifact of the Canvas never reaches these. A screen of the user (src/OwnScreen.tsx) reaches only the abilities that
-// its screen.json names, each after a yes of the user on the phone (docs/screen-api.md).
+// its screen.json names, each after a yes of the user on the phone (docs/wiki/screens.md).
 import { invoke } from "@tauri-apps/api/core";
 import { sendNotification } from "@choochmeque/tauri-plugin-notifications-api";
 import { authenticate } from "@tauri-apps/plugin-biometric";
@@ -37,7 +37,7 @@ export const native = (name: string, args: Args = {}) =>
   });
 const has = (name: string) => () => natives.includes(name);
 
-// Approve and Deny on a push (the Canvas, docs/canvas.md): the choice goes to the page as the event `yonder:push`, also
+// Approve and Deny on a push (the Canvas, docs/wiki/apps.md): the choice goes to the page as the event `yonder:push`, also
 // when the push opened the app before the page was there. `yonder:opened` gives each yonder:// link that opened the app,
 // and on the Mac the name of the app that sent it as `app` of the event (src/NewTask.tsx). The app keeps each link until
 // the page takes it (`opened`), so a link that comes here leaves that list, and a reload of the page does not give it again.

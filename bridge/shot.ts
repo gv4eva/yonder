@@ -1,4 +1,4 @@
-// The still of an app for its card in a chat (docs/canvas.md). Headless Chrome draws the page one time at the size of the
+// The still of an app for its card in a chat (docs/wiki/apps.md). Headless Chrome draws the page one time at the size of the
 // card, in the colors of the screen, and the PNG stays next to the page in canvas/<id>/.shots. The card shows only the
 // still, and a tap opens the live page in the viewer. A chat loads no live page, because an
 // app must open only on a tap, as a document (App Store). A computer with no Google Chrome gives no still, and the card

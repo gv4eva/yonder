@@ -1,4 +1,4 @@
-// The brain of a Claude call (docs/brain.md): one lean `claude -p` session that stays open for the whole call. It gets
+// The brain of a Claude call (docs/wiki/voice-agent.md): one lean `claude -p` session that stays open for the whole call. It gets
 // the words of the user as text, makes the tool calls of the bridge itself, and writes short texts that ElevenLabs
 // speaks. The app sends to it with POST /brain and reads its texts with GET /brain (src/brain.ts). It runs on the
 // Claude subscription, as the summaries do.

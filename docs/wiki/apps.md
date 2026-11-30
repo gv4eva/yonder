@@ -6,8 +6,7 @@
   app at any time. The name Canvas is for the whole thing: the tab, and
   the Canvas view in the chat of an agent. The tools keep "app" in
   their names (`show_app`, `build_app`, `change_app`, `remove_app`).
-  The tab value stays `preview`. The design and its phases are in
-  `docs/canvas.md`.
+  The tab value stays `preview`.
 - From the top: the search, then "Needs you" (the approvals that wait),
   then one list of the pages that the agents made (artifacts) and the
   web sites of each computer, then the archive. The starred apps come

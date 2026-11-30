@@ -1,5 +1,5 @@
 // The end-to-end encryption between the Yonder app on a phone and the bridge on a Mac, and the phone side of
-// the relay. The relay forwards only encrypted frames, so it cannot read or change them. See docs/mobile.md.
+// the relay. The relay forwards only encrypted frames, so it cannot read or change them. See docs/wiki/phone.md.
 //
 // Each device has a long-term ECDH key pair (P-256: Bun has no X25519). A connection starts with a handshake:
 // the phone sends its public key and an ephemeral key, and the Mac answers with its own ephemeral key. The keys

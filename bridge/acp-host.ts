@@ -2,7 +2,7 @@
 // Codex through codex-acp and OpenCode, alive while the bridge restarts. The bridge starts it detached (acp.ts) and
 // talks to it over HTTP on a unix socket. It holds one ACP process for each agent, and writes each turn into the log of
 // the bridge (`<run>.jsonl`), one normalized line for each step, so followRun and runTurns of main.ts read it as the
-// log of any other CLI. All the CLIs share this one structure. docs/clis.md has the plan.
+// log of any other CLI. All the CLIs share this one structure. "Agents in other CLIs" in docs/wiki/workers.md tells how it works.
 //
 // The lines of a log: {type: "session", id}, {type: "model", model}, {type: "text", text} (the pieces of one answer,
 // joined), {type: "tool", id, kind, title, input, path}, {type: "permission", id, title, allowed}, {type: "end",

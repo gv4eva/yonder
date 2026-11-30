@@ -1,7 +1,7 @@
-// The phone side of 1Password for the agents (bridge/vault.ts, docs/secrets.md). The bridge keeps the token of a
+// The phone side of 1Password for the agents (bridge/vault.ts, docs/wiki/workers.md). The bridge keeps the token of a
 // 1Password service account sealed to the key of each paired phone. Approve makes the key of the seal of
 // this phone and sends it, so the bridge can read the secrets of that one request. The card is the kind `secret` of the
-// approvals of the Canvas (docs/canvas.md).
+// approvals of the Canvas (docs/wiki/apps.md).
 import { useEffect, useState } from "react";
 import { yonder } from "./api";
 import { phone, type Worker } from "./bridge";

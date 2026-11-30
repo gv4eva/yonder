@@ -168,9 +168,9 @@ export function setPush(on: boolean) {
     .catch((e) => console.log(`No push notifications: ${e}`));
 }
 // The call of the CarPlay screen is Swift, with its own key, because Swift cannot read the key of the web view
-// (docs/carplay.md). The iPhone gives the pairing and the Yonder account to it, and gives its key to the Mac. App.tsx
+// (docs/wiki/carplay.md). The iPhone gives the pairing and the Yonder account to it, and gives its key to the Mac. App.tsx
 // calls this again when the account changes. An older iPhone app has no car_link, and an older bridge refuses /car-key.
-// Then the same for the Apple Watch app (docs/watch.md): `watch_link` gives it the pairing and returns its key. Swift
+// Then the same for the Apple Watch app (docs/wiki/watch.md): `watch_link` gives it the pairing and returns its key. Swift
 // calls `window.yonderLinkCar` when a new key of the watch arrives. An older iPhone app has no watch_link, and an older
 // bridge refuses /watch-key.
 export function linkCar() {
@@ -292,7 +292,7 @@ async function loadBlob(path: string) {
 export type Worker = {
   id: string;
   num: number; // The user can say "agent 3".
-  owner?: string; // The person who started it (`people` in config.json, docs/multi-user.md). No value: the main person.
+  owner?: string; // The person who started it (`people` in config.json, docs/wiki/workers.md). No value: the main person.
   sessionId: string;
   name: string;
   project: string; // The name of its workspace.

@@ -34,4 +34,4 @@ the address of the connector, through the relay.
 | `get_worker` | Reads the result of one agent. |
 | `ask_user` | Asks the user a question on the phone. |
 
-The full list is in [Connect another agent](../guide.md#connect-another-agent).
+The full list is in [The MCP server](../mcp.md#the-tools).

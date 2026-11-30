@@ -1,4 +1,4 @@
-// The kit of a screen (docs/screen-api.md): the CSS parts and the icons of Yonder that each page in a frame gets. The
+// The kit of a screen (docs/wiki/screens.md): the CSS parts and the icons of Yonder that each page in a frame gets. The
 // icons are the paths of src/icons.tsx, the same icons as the default screen.
 import { PATHS } from "../icons";
 import KIT_CSS from "./kit.css?raw";

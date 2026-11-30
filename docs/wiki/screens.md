@@ -1,8 +1,7 @@
 # Screens and styles
 
 Yonder has a default screen, a gallery of other screens, and a screen
-of the user's own that an agent builds. The design and its gaps are in
-`docs/ui-themes.md`.
+of the user's own that an agent builds.
 
 - Settings › Appearance › Styles lists eight samples, each with a swatch
   of its colors: Yonder (the default), Dashboard, Big button, Terminal,
@@ -268,7 +267,7 @@ of the user's own that an agent builds. The design and its gaps are in
   the screen change?" for 10 minutes after a change, and "Use the
   default screen?" on an own screen. The quick action "Default screen"
   of the app icon clears `ui`. It needs TestFlight 2.93.519 or later.
-- One front-end API (`src/api.ts`, guide in `docs/screen-api.md`):
+- One front-end API (`src/api.ts`):
   the default screen and each page reach the agents, the chat,
   the call, the projects, the usage, the approvals, the settings, the
   screens, the phone abilities and the tools of the bridge only through
@@ -310,7 +309,6 @@ of the user's own that an agent builds. The design and its gaps are in
   schema with `yonder.settings.schema()`, and changes only the settings
   of the phone. A setting with `"store": "claude"` is a key of `settings.json` of
   Claude Code, such as Advisor (see Profiles).
-- What is left is in "The handoff" of `docs/screen-api.md`.
 - Sync of the settings: the settings
   follow the user to each phone, Mac and PC through the Yonder account,
   encrypted on the server, with no sync code. `bridge/sync.ts` backs up

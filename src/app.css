@@ -3641,7 +3641,7 @@ html[data-phone] .more-menu > .menu-item > :is(.svg-icon, img) {
   height: 100%;
   image-rendering: pixelated;
 }
-/* The person of the next phone, over the code, when a phone is paired already (docs/multi-user.md). */
+/* The person of the next phone, over the code, when a phone is paired already (docs/wiki/workers.md). */
 .pair-person {
   align-self: center;
   width: 268px;
@@ -5657,7 +5657,7 @@ html[data-phone] main > .images .place-credit {
   min-width: 0;
 }
 
-/* Screens and styles (src/look.ts, docs/ui-themes.md). A style sets the color tokens with a <style id="look">, and
+/* Screens and styles (src/look.ts, docs/wiki/screens.md). A style sets the color tokens with a <style id="look">, and
    these knobs with attributes of <html>. */
 /* A radius of 0: sharp corners on each control, also on the dots, as a terminal. */
 html[data-sharp] *,
@@ -6025,7 +6025,7 @@ html:has(.keep-bar) .reach {
   visibility: hidden;
 }
 
-/* The Canvas (src/Canvas.tsx, docs/canvas.md): the approvals that wait, the pages of the agents, and the sheet of an
+/* The Canvas (src/Canvas.tsx, docs/wiki/apps.md): the approvals that wait, the pages of the agents, and the sheet of an
    approval. */
 .list-title > span {
   margin-left: auto;

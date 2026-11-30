@@ -89,7 +89,7 @@ function stripKeys(config: Record<string, any>, state: Setup["state"]) {
   for (const k of SECRET_CONFIG) delete config[k];
   // The variables of a profile can hold an API key. Its folder and program stay: they are no secret.
   if (Array.isArray(config.profiles)) for (const p of config.profiles) delete p?.env;
-  // The devices of a person are paired phones (docs/multi-user.md), so they go only with the pairing.
+  // The devices of a person are paired phones (docs/wiki/workers.md), so they go only with the pairing.
   if (Array.isArray(config.people)) for (const p of config.people) delete p?.devices;
   if (Array.isArray(state.schedules)) for (const s of state.schedules) delete s?.secret;
 }

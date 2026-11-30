@@ -16,5 +16,3 @@ restart.
 
 Each save keeps the file before it as `<file>.bak`. To copy your setup to
 another computer, read [Back up and move](backup.md).
-
-All the files are listed in [How Yonder works](../guide.md#where-the-data-lives).

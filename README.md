@@ -12,7 +12,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-e5484d"></a>
   <a href="#get-yonder"><img alt="Platforms: macOS, Windows, Linux, iOS, Android" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20iOS%20%7C%20Android-555"></a>
-  <a href="docs/guide.md#connect-another-agent"><img alt="MCP server" src="https://img.shields.io/badge/MCP-server-555"></a>
+  <a href="docs/mcp.md"><img alt="MCP server" src="https://img.shields.io/badge/MCP-server-555"></a>
   <a href="https://apps.apple.com/app/yonder-voice-coding-remote/id6818920603"><img alt="Download on the App Store" src="https://img.shields.io/badge/App%20Store-download-0d96f6?logo=apple&logoColor=white"></a>
 </p>
 
@@ -154,24 +154,12 @@ flowchart LR
   bridge --> agents["Your agents"]
 ```
 
-**Connect the Claude app**
-
-1. In Yonder, open **Settings › Environments › MCP**, and tap **Copy**. Or
-   tell an agent: "connect Claude".
-2. In Claude, open **Customize › Connectors › Add › Add custom connector**.
-3. Paste the address, and type the code that Yonder shows.
-
-Now ask Claude, also in its voice mode: "What are my agents doing?" or
+Ask Claude, also in its voice mode: "What are my agents doing?" or
 "Start an agent in the shop workspace that fixes the checkout button."
 
-**Connect a local agent**
-
-```sh
-claude mcp add --scope user --transport http yonder http://127.0.0.1:7787/mcp
-```
-
-Each agent that Yonder starts already has the Yonder tools. The list of
-tools is in [How Yonder works](docs/guide.md#connect-another-agent).
+[The MCP server](docs/mcp.md) tells how to connect the Claude app or a
+local client, and lists the tools. Each agent that Yonder starts already
+has the Yonder tools.
 
 ## How it works
 
@@ -196,9 +184,8 @@ flowchart LR
   work --> tell["Yonder tells you<br/>the result"]
 ```
 
-Your files, your agents and your logins stay on your computer. The full
-story, with every part and every diagram, is in
-[How Yonder works](docs/guide.md).
+Your files, your agents and your logins stay on your computer. How the parts fit
+together is in [How Yonder works](docs/guide.md).
 
 ## Get Yonder
 
@@ -226,8 +213,10 @@ provider that you choose, or with your own system.
 
 - [User manual](docs/manual/README.md): how to use each part of the app.
 - [Docs index](docs/README.md): every doc in one list.
-- [How Yonder works](docs/guide.md): the architecture, the concepts and
-  all the diagrams.
+- [How Yonder works](docs/guide.md): the big picture, the words and a map
+  of the repository.
+- [The MCP server](docs/mcp.md): use Yonder from Claude or another MCP
+  client.
 - [Voice](docs/voice/README.md): the optional voice module, with Grok,
   local speech or your own system.
 - [Run your own relay](relay/README.md): keep your messages off our server.

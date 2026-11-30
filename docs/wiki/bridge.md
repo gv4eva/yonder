@@ -749,7 +749,7 @@ Mac, each in their own macOS user account. Each bridge then gets its own
 port and refuses the programs of the other user. For one user, nothing
 changes: the bridge keeps port 7787, and each program of that user
 passes. This is a safety net. It is not the plan
-for more people on one bridge (`docs/multi-user.md`).
+for more people on one bridge (see "People" in `workers.md`).
 
 - **The port.** The live bridge takes `port` of
   `~/.config/yonder/config.json`, else 7787 (`bridge/peer.ts`).

@@ -1,4 +1,4 @@
-// The ratchet of the rebuild of the default screen (docs/screen-api.md): the default is one front end among many, so it
+// The ratchet of the rebuild of the default screen (docs/wiki/screens.md): the default is one front end among many, so it
 // reaches the bridge, the voice and Tauri only through the one API of src/api.ts. This check counts the direct calls
 // that are left in the files of the default screen. It fails when the count goes up, and asks to lower API_LEFT when it
 // goes down. The work is done at 0. Run it with `bun src/api-check.ts`.

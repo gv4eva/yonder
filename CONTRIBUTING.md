@@ -29,6 +29,25 @@ Before each pull request, run `bun run check`, `bun run build`,
 checks (`.github/workflows/check.yml`) on each pull request. What each
 command does is in [Develop](docs/guide.md#develop).
 
+## Update the docs
+
+The code is the source of truth. The docs are short, and they link to the
+code for the details. Update the docs in the same pull request as the
+change, so that they never tell an old story.
+
+| The change | The doc to update |
+|---|---|
+| What a user sees or does | The page in [`docs/manual/`](docs/manual/README.md), [`docs/setup/`](docs/setup/README.md) or [`docs/voice/`](docs/voice/README.md) |
+| How a part works | Its file in [`docs/wiki/`](docs/wiki/index.md) |
+| What leaves the computer of a user | [`docs/data.md`](docs/data.md) |
+| A new or changed MCP tool | Its description in `bridge/main.ts`. [`docs/mcp.md`](docs/mcp.md) links to the code. |
+
+- Do not copy a detail of the code into a doc. Link to the file.
+- Do not put a plan, research or an open point in `docs/`. Put it in the
+  issue or the pull request.
+- `bun run check-docs` fails when a link or a path in the docs points at a
+  file that does not exist. GitHub runs it on each pull request.
+
 ## Send a pull request
 
 - Open the pull request against `dev`, the default branch. Each merge into

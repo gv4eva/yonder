@@ -36,6 +36,7 @@
     "check-people": "bun bridge/people.ts && bun bridge/people-e2e.ts",
     "check-port": "bun bridge/peer.ts && bun bridge/port-check.ts",
     "check-skill": "bun bridge/skill-check.ts",
+    "check-docs": "bun bridge/docs-check.ts",
     "check-upgrade": "bun bridge/upgrade-check.ts",
     "health": "bun health.ts",
     "promote": "bun promote.ts",

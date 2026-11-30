@@ -17,7 +17,7 @@ This manual tells how to use each part of Yonder. To install it, read
 | [Canvas and Preview](canvas.md) | See the pages, apps and sites that your agents make. |
 | [Schedules and triggers](automation.md) | Start agents at set times, or when something happens. |
 | [Look and themes](themes.md) | Change the look, or let an agent build your own screen. |
-| [Claude and MCP](mcp.md) | Use Yonder from the Claude app or any MCP client. |
+| [Claude and MCP](../mcp.md) | Use Yonder from the Claude app or any MCP client. |
 | [Voice](../voice/README.md) | The optional voice module. |
 | [Back up and move](backup.md) | Safe saves, and Export and Import of your setup. |
 | [Settings files](settings.md) | The files that you or an agent can edit by hand. |

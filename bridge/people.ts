@@ -1,4 +1,4 @@
-// The people of this environment (docs/multi-user.md): two people or more who work on one computer at the same time,
+// The people of this environment (docs/wiki/workers.md): two people or more who work on one computer at the same time,
 // each with their own phones. They live in `people` of config.json, so an agent can add, rename and change them with an
 // edit of that file, and the bridge reads the edit at the next request. No `people` key means one person: Yonder works as
 // before. The owner of a task is a label that sends its answers to the right phone, not a lock: all people share one OS

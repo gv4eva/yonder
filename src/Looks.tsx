@@ -1,4 +1,4 @@
-// The Screen settings (Settings › Appearance) and the bar of a preview (docs/ui-themes.md). Styles lists the samples,
+// The Screen settings (Settings › Appearance) and the bar of a preview (docs/wiki/screens.md). Styles lists the samples,
 // and Custom themes the screens of the user on the computer in use, each with a swatch of its colors. A tap on a screen
 // shows it live on the real agents with "Keep X?": Keep uses it, Back or 30 seconds with no answer go back. The i of a
 // custom theme opens its versions, with Use on each for a rollback, and Delete. A new theme comes by voice ("build me a

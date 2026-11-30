@@ -1,7 +1,7 @@
 // The CLIs other than Claude Code that run Yonder agents: one row for each. The bridge starts one detached process for
 // each turn of an agent, with the JSON lines of the CLI in a log, and continues the session by its ID in the next turn.
 // So a turn keeps running when the bridge restarts. Claude Code keeps its own path (`claude --bg`) in main.ts, and has a
-// row here only for the Settings. docs/clis.md has the research and the plan.
+// row here only for the Settings. "Agents in other CLIs" in docs/wiki/workers.md tells how it works.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";

@@ -1,4 +1,4 @@
-// The one front-end API of Yonder (docs/screen-api.md). Each front end reaches the bridge, the call, the settings and
+// The one front-end API of Yonder (docs/wiki/screens.md). Each front end reaches the bridge, the call, the settings and
 // the phone abilities only through `yonder`: the default screen imports it, and a page in a frame calls it through
 // src/OwnScreen.tsx, which adds the gates of a page. So a new feature here reaches each front end: the default screen
 // is one front end among many, on the same API.
@@ -113,7 +113,7 @@ const shellCommand = <T = unknown>(name: string) => (args?: InvokeArgs, options?
 type Opts = { model?: string; effort?: string; mode?: string };
 const pick = (o: Opts) => Object.fromEntries(((["model", "effort", "mode"] as const).flatMap((k) => (typeof o?.[k] === "string" && o[k] ? [[k, o[k]]] : []))));
 
-// The people of this computer (docs/multi-user.md): two people or more who work on it at the same time, each with their
+// The people of this computer (docs/wiki/workers.md): two people or more who work on it at the same time, each with their
 // own phones. `scope`: "mine" lists only the agents of the person of this device, "all" the agents of each person. One person
 // or none: an empty list, and the scope does nothing.
 export type Person = { id: string; name: string; main?: boolean };

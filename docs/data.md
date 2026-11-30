@@ -219,12 +219,7 @@ tunnel, its DNS record and its Worker route at Cloudflare. It keeps:
 - No call logs or bridge logs leave the computer, except one call transcript
   that the user adds to feedback.
 
-## Not checked
+## What other companies keep
 
-- What `sentry-android` sends by default, and the IP and scrub settings of
-  the Sentry project.
-- The logs of Cloudflare and of the servers for yonder.so, the
-  relay and the update server.
-- Which cookies DataFast and OpenAnalytics set.
-- How long xAI, Apple, Google and Cloudflare keep what they get. Their own
-  policies decide that.
+How long xAI, Apple, Google and Cloudflare keep what they get is in their
+own policies.

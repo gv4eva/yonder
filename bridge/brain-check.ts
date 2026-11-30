@@ -1,4 +1,4 @@
-// Try-out of the Claude brain of docs/brain.md: `bun bridge/brain-check.ts [--model haiku|sonnet|opus] [--say] ["request" ...]`.
+// Try-out of the Claude brain of docs/wiki/voice-agent.md: `bun bridge/brain-check.ts [--model haiku|sonnet|opus] [--say] ["request" ...]`.
 // One lean `claude -p` session keeps running and makes the tool calls of the bridge itself, in place of Grok. Each text
 // of the brain prints with the time from the request, so the script also measures the latency of the brain.
 // - Each argument is one request. The next one goes after the answer, and the script ends after the last answer.

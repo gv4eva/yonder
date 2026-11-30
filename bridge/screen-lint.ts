@@ -1,4 +1,4 @@
-// The check of a new version of an own screen (docs/screen-api.md, "The check"), before it goes live. The host keeps
+// The check of a new version of an own screen (docs/wiki/screens.md), before it goes live. The host keeps
 // each page clear of the traffic lights of the Mac and of the notch of the phone (src/app.css, .own-screen), so the
 // page starts at 0,0 of its frame. On the phone the frame goes under the home bar, and the page gets its space as `--under`. This check opens the page in headless Chrome at the size of
 // the frame on the Mac and on the phone, and fails when the page does not call yonder.ready(), throws, or cuts text

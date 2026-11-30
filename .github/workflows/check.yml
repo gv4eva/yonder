@@ -52,6 +52,8 @@ jobs:
         run: bun src/screen-check.ts
       - name: Screen skill matches the API
         run: bun run check-skill
+      - name: Docs point at real files
+        run: bun run check-docs
       - name: Update server rules
         run: bun run check-updates
       - name: Signature of an update
@@ -62,7 +64,7 @@ jobs:
         run: bun run check-bridge
       - name: Workspaces
         run: bun bridge/workspaces-check.ts
-      - name: People (docs/multi-user.md)
+      - name: People (docs/wiki/workers.md)
         run: bun run check-people
       # The port and the token of the bridge, and the check of the OS user (bridge/peer.ts): /proc/net/tcp on Linux.
       - name: Bridge port and token

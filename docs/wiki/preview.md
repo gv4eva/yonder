@@ -3,7 +3,7 @@
 - Yonder Preview shows the web site of an agent, such as its dev server,
   on the phone or on any device, at a private HTTPS address, for example
   `https://sundial-home.yonder.so`. It is strong, protected and fast, with
-  a real domain. The design and its reasons are in `docs/tunnel.md`.
+  a real domain.
 - The Preview tab is the Tunnel tab, and the Preview row of the Settings
   is the Tunnel row. The value of the tab stays `preview`, for
   `show_tab`.
@@ -222,8 +222,7 @@
 - An edge far from the user is slow. Through the old edge, on another
   continent, a page of `yonder-landing` took 7 s, and 0.4 s on the Mac.
   Each request crossed the ocean and back two times (about 330 ms), and HTTP/1.1 sends only 6 requests at a time. An edge near
-  the user is the fix. The numbers are in "Why the tunnel is slow" in
-  `docs/tunnel.md`. Through Cloudflare Tunnel, which is about ten times
+  the user is the fix. Through Cloudflare Tunnel, which is about ten times
   faster, the same page loads in 0.7 s, and a reload takes 0.4 s
   (HTTP/3). With Cloudflare Tunnel, Cloudflare can read the pages.
 - Each computer gets its tunnel with no setup. `bun run setup-tunnel`
@@ -282,16 +281,12 @@
   approvals with Face ID (payments such as Stripe Checkout, and
   passwords from 1Password). The look, the tabs and the Canvas change
   when the user asks an agent, and pinned tabs and live views come
-  later. The design, the phases and the mock-ups are in
-  `docs/canvas.md`.
+  later.
 - Screens and styles are built (see `screens.md`).
-  The design, the format and the mock-ups are in `docs/ui-themes.md`.
 - Fonts can fail to load in a preview: a link from the `node_modules` of
   a worktree puts them outside the allow list of Vite. They fail on the
   Mac too. A site that calls a second local server, such as an API on
-  `127.0.0.1:8000`, shows no data through the tunnel. The research and a
-  design for one general preview of each port, with an address bar (the
-  phone listens on the ports of the Mac), are in `docs/tunnel.md`. One
+  `127.0.0.1:8000`, shows no data through the tunnel. One
   switch for each localhost port of the Mac is not built: a switch on
   each site and a field to add any address are used instead (see above).
 

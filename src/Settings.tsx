@@ -174,7 +174,7 @@ export function OnOff({ value, onChange, label, title }: { value: boolean; onCha
   return <button className="switch" role="switch" aria-checked={value} aria-label={label} title={title} onKeyDown={keepKey} onClick={(e) => (keep(e), onChange(!value))} />;
 }
 
-// The rows of one section of the Settings from the schema (bridge/settings/, docs/screen-api.md): a switch, a menu,
+// The rows of one section of the Settings from the schema (bridge/settings/, docs/wiki/screens.md): a switch, a menu,
 // a segmented control, a text field, a number, a slider or a list for each setting, and a named part of the app for a
 // `custom` control, from `parts`. Rows with the same `group` share one box, with the help of the last one under it. So a
 // new setting is one entry of the schema, with no new build, as the Settings of VS Code.

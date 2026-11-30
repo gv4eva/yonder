@@ -694,7 +694,7 @@
     not give its tool to a phone. The phone sends its pin to `POST
     /location` with no id, and gets the place name and a line in
     phone.log.
-- The abilities of the phone (`docs/shell.md`). Each ability of the
+- The abilities of the phone (`src/abilities.ts`). Each ability of the
   phone works as `get_location` does, so that the store app never limits
   what the agents can do.
   - The agents, Grok on the Mac and the Claude call get the `phone` tool:
@@ -746,7 +746,7 @@
   - The quick action "Default screen" on the icon of the app: the next
     start runs the screen of the install, and `ui` of `phone.json` goes
     away. No screen can hide it. It is the way back from the custom
-    screens of `docs/ui-themes.md`.
+    screens (see `screens.md`).
   - The bridge asks the same phone as for the location, and refuses at
     once an ability that the app of that phone does not name. An ability
     that opens a screen, such as the share sheet, waits up to 2 minutes
@@ -1203,7 +1203,7 @@ row of the Voice settings.
 
 In this call Claude is the brain, next to the Grok call, so that the user
 can compare the two. Choose Claude in the Model row of the Voice
-settings. The research is in `docs/brain.md` (design B). The call is a
+settings. The call is a
 pipeline with no voice model: speech to text, the brain, and text to
 speech.
 

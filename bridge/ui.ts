@@ -1,4 +1,4 @@
-// The screens of the user (docs/ui-themes.md, src/look.ts): one folder for each screen in ~/.config/yonder/themes/<name>/,
+// The screens of the user (docs/wiki/screens.md, src/look.ts): one folder for each screen in ~/.config/yonder/themes/<name>/,
 // with one file for each version: <n>.json, and <n>.html for an own screen (a page). A version never changes, so a
 // rollback is only a pick of an older number. state.json keeps the note, the agent and the bad mark of each version.
 // The phone reads them through /ui, and the agents and the voice through the customize tool. The samples are the built-in
@@ -100,7 +100,7 @@ export function list(root: string) {
       try {
         const all = versions(root, name);
         const { look } = read(root, name, (all.find((v) => !v.bad) ?? all[0]).n);
-        // The colors of the swatch in the light and the dark look: each theme has both (docs/ui-themes.md).
+        // The colors of the swatch in the light and the dark look: each theme has both (docs/wiki/screens.md).
         const pick = (mode: string) => {
           const c = ((look.look as Record<string, Record<string, string>> | undefined)?.[mode] ?? {}) as Record<string, string>;
           return { bg: c.bg, text: c.text, accent: c.accent, live: c.live, call: c.call };
@@ -139,7 +139,7 @@ const freeName = (root: string, base: string) => {
   return name;
 };
 
-// The source folder (docs/screen-api.md): a screen folder with screen.json is the source of its versions. The user, an
+// The source folder (docs/wiki/screens.md): a screen folder with screen.json is the source of its versions. The user, an
 // agent or an import changes screen.json and index.html, and the bridge makes the versions. An imported folder is the
 // link or the clone `source/` in the screen folder. So the user can drop a theme or a whole front end into a folder, and
 // the phone gets it over the air.
