@@ -3264,11 +3264,14 @@ html[data-phone] .player > span {
   gap: 8px;
 }
 /* min-width and overflow-wrap break a long word, as a pasted code, onto the next line. Without them the field grows to
-   the width of the word and pushes the send button off the screen. */
+   the width of the word and pushes the send button off the screen.
+   The text always wraps, so the field never scrolls to the side. Under the zoom of the tabs (⌘+), WebKit gives the
+   field a content width that is 10 % too wide, and an arrow key then scrolls the text to the side. overflow-x stops it. */
 .prompt textarea {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+  overflow-x: hidden;
   max-height: 160px;
   padding: 0;
   font: inherit;
