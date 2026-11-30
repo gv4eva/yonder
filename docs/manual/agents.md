@@ -54,6 +54,12 @@ before it goes.
 - `/mcp` shows the MCP servers of a Claude Code agent in a card, also
   while the agent runs. Tap a server to see its tools, to reconnect it,
   to sign in, or to turn it off. No terminal opens.
+- These commands of Claude Code show in a card in the same way: `/usage`,
+  `/status`, `/config`, `/permissions`, `/plugin`, `/skills`, `/hooks`,
+  `/tasks`, `/add-dir`, `/export`, `/release-notes`, `/stats` and
+  `/help`. Tap a line to pick it. Each key of the panel is a button.
+- Change the model and the effort of an agent at the top of its chat,
+  not with `/model` and `/effort`.
 - The word "ultrathink" asks Claude Code for deeper reasoning on a turn.
 
 A new model, effort or profile for an agent starts a copy of its session

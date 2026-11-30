@@ -5308,6 +5308,9 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
     setDraft("");
     setSendError("");
     bottom.current = true;
+    // The model and the effort of an agent are the controls at the top of its chat. The panel of Claude Code for them
+    // sets the default of each new session, and it would stay open on the hidden screen of the session.
+    if (/^\/(model|effort)$/.test(message)) return setSendError("Change the model and the effort at the top of the chat.");
     // A built-in command with a panel shows it in a card, for an agent of Yonder in Claude Code. With arguments, such as
     // "/mcp reconnect all", it answers as text.
     if (/^\/[\w-]+$/.test(message) && !w.kind && !w.cli && !w.parent) {
