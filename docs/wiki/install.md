@@ -400,14 +400,12 @@ The rules for a rebuild and for `install-app` are in `CLAUDE.md`.
   (`check_update` and `install_update` in `src-tauri/src/main.rs`). At
   the start, and then each minute, the app asks the update server
   (`checkRelease` in `src/App.tsx`). A newer version downloads at once,
-  in the background. The app restarts into it when no call is live and
-  its window is not in front: hidden, or behind another app. The new app
-  then opens behind the app in front (`open -g` and `--quiet`), so it
-  takes no focus, and a hidden window stays hidden (`--hidden`). The new
+  in the background. A native update never installs by itself: the
+  app restarts into it only after a click. The new
   app opens only after the old process ends, so the Dock shows one
   Yonder. Until
   then the call button shows "Update available", and Settings shows
-  "2.B.N is ready" with an Update button. A click restarts into it at
+  "3.0.N is ready" with an Update button. A click restarts into it at
   once. The bundle on disk changes only just before the restart
   (`download`, then `install`), so the bridge never serves the new
   screen to the old app. An older copy can still need one click to get
@@ -421,14 +419,14 @@ The rules for a rebuild and for `install-app` are in `CLAUDE.md`.
   install the DMG once. The update
   downloads `Yonder-<version>.app.tar.gz`, checks its signature, and
   puts the new app in place of the old one. A click ends a live call.
-  Before the restart the call row shows "Updating to 2.B.N…" for 3
+  Before the restart the call row shows "Updating to 3.0.N…" for 3
   seconds (the event `updating`). A call that starts in that time stops
   the restart until the call ends. The restart stops the bridge and waits
   until port 7787 is free (`stop_bridge`), and the new app starts the
   bridge of the new bundle. The user sees no question: the new app has
   the same Developer ID signature and bundle ID, so macOS keeps each
   permission, and a download of the updater has no quarantine. The
-  version is `2.B.N` (see Versions), so each release is newer.
+  version is `3.0.N` (see Versions), so each release is newer.
 - The bundle ID of the Mac app is `so.yonder.mac`, from the domain
   yonder.so. Tauri cannot make the update archive for an ID that ends
   with `.app`, so the ID is not `so.yonder.app`. An older copy has the ID
@@ -488,25 +486,25 @@ The rules for a rebuild and for `install-app` are in `CLAUDE.md`.
   the source folder, else `channel.json`). A Mac app next to a dev
   environment is "Local". The phone apps get TestFlight or App Store
   with a later native build. A tap on a row copies both full versions.
-- The version of each build is "2.B.N", from `version.ts`. The Mac app,
+- The version of each build is "3.0.N", from `version.ts`. The Mac app,
   TestFlight, Android, Linux, the screen and `dist/build.txt` all use
-  it. `bun version.ts` prints it.
-- Version 2 starts at 2.1.1. `BASE` in `version.ts` is the last commit
-  of version 1. B and N count only the commits after it, so a check on
-  GitHub needs the full history (`fetch-depth: 0`).
-- N counts the commits. It goes up with each commit, so each version is
-  higher than the one before. An update over the air reads N: the app
-  is behind when the source has a higher N.
-- B is the build number: 1, and one more for each commit that changes a
-  native shell: `src-tauri/`, `ios/` and `android/`, but not
-  `ios/store/` and `android/store/`. These changes need a new build of
-  the Mac app, a TestFlight build or a new APK. A change to the screen
-  or to the bridge only adds to N.
-- B counts commits, not uploads. Two TestFlight builds with no native
-  change between them have the same B and a different N.
-- Version 1 was "1.N.0" (N the count of all the commits), and the last
-  one was 1.906.0. Each 2.x is higher than each 1.x for the updater of
-  the Mac app, App Store Connect and the Android version code.
+  it. `bun version.ts` prints it. Settings shows N with the channel and
+  the commit: "1350 · Staging · 77f6f10".
+- N counts the commits after the last commit of the private history
+  (`PRIOR.n` in `version.ts`), so a check on GitHub needs the full
+  history (`fetch-depth: 0`). It goes up with each commit, so each
+  version is higher than the one before. An update over the air reads
+  N: the app is behind when the source has a higher N.
+- One commit gives one N on `dev` (staging) and on `main` (production),
+  because `main` only moves forward to a commit of `dev`. Production
+  skips the versions that it does not release.
+- A phone app builds only when its native code changes, so the N of its
+  build also tells when its native code changed. The "3.0" never
+  changes. It only makes each version higher than each older "2.B.N"
+  and "1.N.0", for the Mac updater, App Store Connect and the Android
+  version code (3000000 + N).
+- Before 3.0.N the version was "2.B.N", with B the count of the commits
+  that changed a native shell, and version 1 was "1.N.0".
 - `count` in `src/front.ts` adds 1,000,000 to N of version 2, so a
   build of version 2 is newer than a saved phone bundle of version 1.
   `shellChanged` in the bridge finds commit N after `BASE` for a Mac
@@ -590,10 +588,10 @@ The rules for a rebuild and for `install-app` are in `CLAUDE.md`.
   types, the build of the front end, `src/names.ts`,
   `src/screen-check.ts`, `check-updates`, `check-relay` and
   `check-bridge`.
-- The checks run on each push to `main`, before each release (a push to
-  the `staging` branch), and by hand with `gh workflow run check.yml`.
-  The agents commit on this Mac and push only when the user asks, so a
-  commit gets the checks when it is pushed.
+- The checks run on each pull request, on each push to `dev` and
+  `main`, before each release, and by hand with
+  `gh workflow run check.yml`. A pull request to `dev` merges only when
+  they pass.
 - `bun run check-bridge` (`bridge/start-check.ts`) starts
   `bridge/main.ts` on a free port with an empty home folder. It checks the
   403 for a foreign Origin and Host, the list of tools, `list_workers` and
@@ -608,12 +606,12 @@ The rules for a rebuild and for `install-app` are in `CLAUDE.md`.
   checks, on the runner of this Mac, with the keys of `~/.config/yonder`.
   It has two release names:
   - **Staging** is the release for the testers: TestFlight, the APK and
-    the downloads of download.yonder.so. A push to the `staging` branch
-    starts it: `git push origin main:staging`.
-  - **Production** is the store release: the App Store and Google Play,
-    after the apps are approved. A push to the `production` branch
-    starts nothing: only `promote.yml` (by hand or with the skill `release`)
-    sends a version there.
+    the staging channel of the update server. Each merge to `dev` starts
+    it.
+  - **Production** is the public release: the production channel of the
+    update server, the App Store and Google Play. `bun run release`
+    moves `main` forward to the newest version that staging runs, and
+    that push starts `promote.yml` (see Production).
   - A push of a version that is out already (the version of
     `latest.json`) builds no computer app again. "Run workflow" builds
     them each time. The relay deploys by its own workflow,
@@ -633,9 +631,10 @@ The rules for a rebuild and for `install-app` are in `CLAUDE.md`.
     version decides. `-f phones=true` builds both.
   - The release from the public repository `heyyonder/yonder`, after
     the cut: a push to
-    its `staging` branch runs `dispatch-release.yml` there, on
+    its `dev` branch runs `dispatch-release.yml` there, on
     `ubuntu-latest`. It only sends the `repository_dispatch`
-    `public-staging`, with the commit as `client_payload.sha`, to the
+    `public-staging` (a push to `main`: `public-production`), with the
+    commit as `client_payload.sha`, to the
     repository in the variable `RELEASE_REPO` (the private release
     repository of the maintainers), with the secret
     `RELEASE_DISPATCH_TOKEN`. Its job runs only in
@@ -711,7 +710,7 @@ These gates check each release before it uploads.
     bridge reads the transcripts of the plain folder in
     `~/.claude/projects` (`PROJECTS`), so the first agent of the test
     has no answer.
-- **The health check before production** (`bun run health <version>`,
+- **The health check of a release** (`bun run health <version>`,
   `health.ts`): it asks Sentry for the sessions of the release and its
   crash issues. It passes when the release has at least one session,
   99% or more of them have no crash, and the release has no open crash
@@ -720,8 +719,8 @@ These gates check each release before it uploads.
   of the screen does not end as "crashed": a test build can have 100%
   crash-free sessions and a crash issue. The
   Android app sends as `so.yonder@<version>+<version code>`, so the
-  check asks for both release names. The promotion to production uses
-  it. The thresholds are constants at the top of `health.ts`: raise
+  check asks for both release names. Run it by hand before `bun run
+  release`: the promotion does not wait for it. The thresholds are constants at the top of `health.ts`: raise
   `MIN_SESSIONS` when the group of testers grows.
 
 ## Update server
@@ -753,9 +752,14 @@ These gates check each release before it uploads.
   files come from the bucket. The Mac JSON of the update server also
   links to GitHub. `promote.ts` makes the release a full release, so
   `releases/latest` on GitHub is the newest production version.
-- The channel and the server of a copy are in `channel.json`, the one
-  place for the Mac app, the bridge and the screen. All the copies are
-  `staging` now. `production` is for the store apps later.
+- One build serves both channels. A copy follows `production`
+  (`channel.json`), or `staging` with `"channel": "staging"` in
+  `~/.config/yonder/config.json`, for a tester. The Mac updater and the
+  Linux and Windows bridge read it at each check. The APK always asks
+  `staging`, because production on Android is Google Play. A name of
+  download.yonder.so with no version gives the newest production version
+  of its platform, else the newest staging one (`resolve` in
+  `updates/worker.ts`).
 - For each channel and platform, the state has the version out now, the
   version before, the percent of the installs that get the new one, a
   stop switch (`halted`), a rollback mark and a minimum version
@@ -768,8 +772,9 @@ These gates check each release before it uploads.
   <platform|all> <percent>`, `bun run halt <channel>`, `bun run resume
   <channel>`, `bun run rollback <channel> <platform|all>`, and `bun run
   release-status`. Each release script registers its new version for
-  staging at 100%, after its files are up, and still writes the old
-  static files for the older copies.
+  staging at 100%, after its files are up. `promote.ts` registers the
+  same version for production at 100%. A copy then shows Update, and
+  installs only after a tap.
 - A rollback gives the version before back, with a mark. The Mac app
   installs an older version only with the mark ("rollback" in the notes
   of the JSON, the `version_comparator` in `src-tauri/src/main.rs`), and
@@ -787,64 +792,55 @@ These gates check each release before it uploads.
 
 ## Production
 
-- Production is the release for the public: the App Store, Google Play,
-  and the `production` channel of the update server. Staging is the
-  release for the maintainers and the testers. A version goes to
-  production only after it was out on staging.
-- `bun run promote <version> [--ios] [--dry-run]` (`promote.ts`) and the
-  workflow `promote.yml` do the same steps. Start the workflow with
-  `gh workflow run promote.yml -f version=<version>`. No push starts
-  it: `git push origin main:production` was once the release for the
-  testers, so a push trigger could send a version to the App Store from
-  an old habit or an old note.
-  The workflow checks out the tag, so the bundle for Google Play is of
-  that version. It is in the concurrency group of `release.yml`, so it
-  never runs during a release.
+- Two branches. `dev` is staging: each pull request merges into `dev`
+  (a squash merge, so the history stays linear and N stays right), and
+  each merge releases a build for the testers. `main` is production: it
+  only moves forward to a commit of `dev`, and no commit is made on it.
+  The rulesets of `heyyonder/yonder` hold this: a pull request and the
+  check `check` for `dev`, no force push for both.
+- `bun run release` moves `main` forward to the newest `v*` tag on `dev`,
+  the newest version that staging runs. A merge whose build still runs
+  or failed has no tag, so it does not go to production. The push of
+  `main` sends `public-production`, and `promote.yml` of the release
+  repository runs `bun run promote <version>` on that tag. The same build
+  goes out, with the same version.
+- `bun run promote <version> [--ios] [--dry-run]` (`promote.ts`) does the
+  steps by hand. `gh workflow run promote.yml -f version=<version>` runs
+  the workflow by hand. It has its own concurrency group, so a staging
+  build does not cancel a promotion that waits.
 - The steps:
   1. The version must have its tag `v<version>`, which the tag job of
      `release.yml` makes after a staging release.
-  2. `bun run health <version>` must pass (see Release gates).
-  3. The update server: `production` of `mac`, `linux` and `windows`
-     gets the version for 10% of the installs. Widen it later with
-     `bun run rollout production all 50`, then 100. No copy is on the
-     production channel yet (`channel.json`).
-  4. The App Store, with the App Store Connect API and the key of
+  2. The update server: `production` of `mac`, `linux` and `windows`
+     gets the version for all installs. Each copy shows Update, and
+     installs only after a tap.
+  3. The App Store, with the App Store Connect API and the key of
      `release.env`: the editable App Store version takes the version of
      the newest TestFlight build at or under the version (the iPhone
      app builds only when `ios/` changes, and App Store Connect attaches
-     only a build of the same version), the build, a phased release of
-     7 days, and a submission for review. An open draft submission is
-     used again, because an app has only one. The release after the
-     approval stays manual, as the version in App Store Connect says.
-     The next promotion releases an approved version that waits
-     (`PENDING_DEVELOPER_RELEASE`) before it submits the new version.
-     A version with `AFTER_APPROVAL`, set by hand after the submission,
-     goes out with no second step. A new version can copy that value
-     from it.
-     Apple refuses the review of an update with no "What's New". So the
-     step fills an empty "What's New" with "Fixes and small improvements."
-     Write a better text in App Store Connect before the review starts.
-  5. Google Play: `bun run play` builds the bundle of the version, and
-     it goes to the production track for 10% of the users. It needs a
-     service account key in `GOOGLE_PLAY_KEY` or
-     `~/.config/yonder/google-play.json`. With no key, this step stops
-     and says what to make.
-     The first production release is a step in the Play Console. Google
-     Play takes no staged rollout (`userFraction`) for the first
-     production release, and a new developer account can need
-     production access after a closed test first. Else the PUT of the
-     production track fails with "400 Precondition check failed."
+     only a build of the same version), the build, "After approval",
+     and a submission for review. An open draft submission is used
+     again, because an app has only one. An approved version that waits
+     (`PENDING_DEVELOPER_RELEASE`) goes out first. The step skips, with a
+     note, when a version is still in review or when that build is live
+     already. The "What's New" is "Fixes and small improvements."; write
+     a better one in App Store Connect before the review starts.
+  4. Google Play: `bun run play` builds the bundle of the version, and
+     it goes to the production track for all users, with the same
+     release notes. It needs a service account key in `GOOGLE_PLAY_KEY`
+     or `~/.config/yonder/google-play.json`. Until the account has
+     production access, the PUT of the production track fails with "400
+     Precondition check failed", and the step skips with a note.
 - `--dry-run` sends only the reads (GET) and prints each change that it
   does not send. A failed step does not stop the steps after it, except
-  the tag and the health check, and the command exits with 1.
-- Not done: the App Store phased release and the Google Play rollout do
-  not stop with `bun run halt`. Pause them in App Store Connect and the
-  Play Console. A wider Google Play rollout is a change in the Play
-  Console too.
+  the tag, and the command exits with 1.
+- A bad release reaches everyone at once. `bun run rollback production
+  all` gives the version before back to the Mac, Linux and Windows (after
+  a tap on each copy). The stores and Android cannot go back: revert the
+  pull request on `dev`, and run `bun run release` again.
 - No MCP tool releases, because a user of Yonder never releases Yonder.
   The maintainers keep a skill `release` outside this repository, which
-  gives an agent the steps: `bun run ship-staging`, `gh workflow run promote.yml`,
-  `bun run halt`, `bun run resume` and `bun run release-status`.
+  gives an agent the steps.
 
 ## Crash reports
 

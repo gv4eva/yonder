@@ -2,19 +2,19 @@
 // promote.yml. Production is the public release: the App Store, Google Play, and the production channel of the update
 // server for the Mac, Linux and Windows copies. The steps, in order:
 //   1. The version must be a released staging version: its tag v<version> exists (the tag job of release.yml).
-//   2. `bun run health <version>` must pass (health.ts, Sentry).
-//   3. The update server: the production channel of mac, linux and windows gets the version for 10% of the installs.
-//      Widen it later with `bun run rollout production all 50`, then 100. The release v<version> of heyyonder/yonder
-//      becomes a full release (github-release.ts), so releases/latest on GitHub is this version.
-//   4. The App Store: the editable App Store version gets the version of the newest TestFlight build at or under the
-//      version, the build, the phased release of 7 days, and a submission for review. An approved version that waits for
-//      its release (PENDING_DEVELOPER_RELEASE) is released first. The release after the next approval
-//      stays manual (the setting of the version in App Store Connect).
-//   5. Google Play: the bundle of the version goes to the production track, for 10% of the users. It needs a service
-//      account: GOOGLE_PLAY_KEY (the JSON, or its base64) or ~/.config/yonder/google-play.json.
-// --ios does only step 4, for a release of the iPhone app alone.
+//   2. The update server: the production channel of mac, linux and windows gets the version, for all installs. Each copy
+//      then shows Update (no native update installs by itself). The release v<version> of heyyonder/yonder becomes a
+//      full release (github-release.ts), so releases/latest on GitHub is this version.
+//   3. The App Store: the editable App Store version gets the version of the newest TestFlight build at or under the
+//      version, the build, "After approval", and a submission for review. An approved version that waits for its
+//      release (PENDING_DEVELOPER_RELEASE) is released first. The step skips, with a note, when that build is live
+//      already (no new iPhone build) or when a version is still in review.
+//   4. Google Play: the bundle of the version goes to the production track, for all users. It needs a service
+//      account: GOOGLE_PLAY_KEY (the JSON, or its base64) or ~/.config/yonder/google-play.json. With no production
+//      access yet, the step skips with a note.
+// "release" on the push of main to a version (promote.yml) runs it. --ios does only step 3.
 // --dry-run sends only the reads (GET), and prints each change that it does not send. A failed step does not stop the
-// steps after it, except the version and the health check, and the command then exits with 1.
+// steps after it, except the version, and the command then exits with 1.
 // See "Production" in docs/wiki/install.md.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -26,7 +26,7 @@ const root = import.meta.dir;
 const dry = process.argv.includes("--dry-run");
 const iosOnly = process.argv.includes("--ios");
 const version = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? headVersion(root);
-const START = 10; // the percent of the first day, on the update server and on Google Play
+const NOTES = "Fixes and small improvements."; // What's New of the App Store and the release notes of Google Play
 const APP_ID = "6818920603"; // the app in App Store Connect
 const PACKAGE = "so.yonder";
 const config = join(homedir(), ".config/yonder");
@@ -76,8 +76,8 @@ async function updateServer() {
   const { register, s3 } = await import("./updates/state");
   if (!(await s3.file(`updates/mac/${version}.json`).exists())) throw new Error(`The update server has no Mac signature of ${version}.`);
   for (const p of ["mac", "linux", "windows"] as const) {
-    if (dry) console.log(`  would set production ${p} to ${version} for ${START}%`);
-    else await register(p, version, "production", START);
+    if (dry) console.log(`  would set production ${p} to ${version}`);
+    else await register(p, version, "production", 100);
   }
   const { REPO } = await import("./github-release");
   if (dry) console.log(`  would make the release v${version} of ${REPO} a full release`);
@@ -115,24 +115,23 @@ async function appStore() {
     if (dry) versions = versions.filter((v) => v !== approved);
   }
   const busy = versions.find((v) => ["WAITING_FOR_REVIEW", "IN_REVIEW", "PENDING_DEVELOPER_RELEASE", "PROCESSING_FOR_APP_STORE"].includes(v.attributes.appStoreState));
-  if (busy) throw new Error(`The App Store version ${busy.attributes.versionString} is ${busy.attributes.appStoreState}. Wait for it, or remove it in App Store Connect.`);
+  if (busy) return console.log(`  skipped: the App Store version ${busy.attributes.versionString} is ${busy.attributes.appStoreState}. The next release sends the newer build.`);
+  // The iPhone app builds only when ios/ changes, so most releases have no new iPhone build.
+  if (versions.some((v) => v.attributes.versionString === ios && v.attributes.appStoreState === "READY_FOR_SALE")) return console.log(`  skipped: ${ios} is live already, and no newer iPhone build is out`);
   // READY_FOR_REVIEW: the version is in a draft submission, for example with subscriptions. The
   // submission then sends the subscriptions with it.
   const editable = versions.find((v) => ["PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"].includes(v.attributes.appStoreState));
   let id = editable?.id;
-  if (!editable) id = (await api("POST", "appStoreVersions", { data: { type: "appStoreVersions", attributes: { platform: "IOS", versionString: ios }, relationships: { app: { data: { type: "apps", id: APP_ID } } } } })).data.id;
-  else if (editable.attributes.versionString !== ios) await api("PATCH", `appStoreVersions/${id}`, { data: { type: "appStoreVersions", id, attributes: { versionString: ios } } });
+  // "After approval": the version goes live when Apple approves it, with no click.
+  if (!editable) id = (await api("POST", "appStoreVersions", { data: { type: "appStoreVersions", attributes: { platform: "IOS", versionString: ios, releaseType: "AFTER_APPROVAL" }, relationships: { app: { data: { type: "apps", id: APP_ID } } } } })).data.id;
+  else await api("PATCH", `appStoreVersions/${id}`, { data: { type: "appStoreVersions", id, attributes: { versionString: ios, releaseType: "AFTER_APPROVAL" } } });
   console.log(`  the App Store version ${editable ? `${editable.attributes.versionString} (${editable.attributes.appStoreState})` : "is new"} becomes ${ios}`);
   await api("PATCH", `appStoreVersions/${id}/relationships/build`, { data: { type: "builds", id: build.id } });
   // Apple refuses the review of an update with no "What's New" (whatsNew).
   type Loc = { id: string; attributes: { whatsNew: string | null } };
   const locs: Loc[] = dry && !editable ? [] : (await api("GET", `appStoreVersions/${id}/appStoreVersionLocalizations`)).data;
   for (const l of locs.filter((l) => !l.attributes.whatsNew?.trim()))
-    await api("PATCH", `appStoreVersionLocalizations/${l.id}`, { data: { type: "appStoreVersionLocalizations", id: l.id, attributes: { whatsNew: "Fixes and small improvements." } } });
-
-  // The phased release: Apple gives the update to more users each day for 7 days, after the release.
-  const phased = editable && (await api("GET", `appStoreVersions/${id}/appStoreVersionPhasedRelease`)).data;
-  if (!phased) await api("POST", "appStoreVersionPhasedReleases", { data: { type: "appStoreVersionPhasedReleases", attributes: { phasedReleaseState: "INACTIVE" }, relationships: { appStoreVersion: { data: { type: "appStoreVersions", id } } } } });
+    await api("PATCH", `appStoreVersionLocalizations/${l.id}`, { data: { type: "appStoreVersionLocalizations", id: l.id, attributes: { whatsNew: NOTES } } });
 
   // A submission that waits (a draft) is used again, because the app can have only one.
   const open = (await api("GET", `reviewSubmissions?filter[app]=${APP_ID}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES`)).data[0];
@@ -170,7 +169,7 @@ async function googlePlay() {
   const base = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE}/edits`;
   const edit = (await call(token, "POST", base)).id;
   await call(token, "POST", `https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${PACKAGE}/edits/${edit}/bundles?uploadType=media`, undefined, dry ? new Blob([]) : Bun.file(aab));
-  await call(token, "PUT", `${base}/${edit}/tracks/production`, { track: "production", releases: [{ name: version, versionCodes: [code], status: "inProgress", userFraction: START / 100 }] });
+  await call(token, "PUT", `${base}/${edit}/tracks/production`, { track: "production", releases: [{ name: version, versionCodes: [code], status: "completed", releaseNotes: [{ language: "en-US", text: NOTES }] }] });
   await call(token, "POST", `${base}/${edit}:commit`);
 }
 
@@ -181,14 +180,6 @@ if (!tagged) {
   if (!dry) process.exit(1);
   console.log("  a real promotion stops here.");
 }
-const health = Bun.spawnSync(["bun", "health.ts", version], { cwd: root, stdout: "inherit", stderr: "inherit" });
-if (!health.success) {
-  if (!dry) {
-    console.error("The health check failed, so the promotion stops.");
-    process.exit(1);
-  }
-  console.log("  the health check failed: a real promotion stops here.");
-}
 let failed = false;
 const steps = [["The update server", updateServer], ["The App Store", appStore], ["Google Play", googlePlay]] as const;
 for (const [name, step] of steps.filter(([n]) => !iosOnly || n === "The App Store")) {
@@ -197,8 +188,10 @@ for (const [name, step] of steps.filter(([n]) => !iosOnly || n === "The App Stor
     await step();
     console.log(`  ${dry ? "checked" : "done"}`);
   } catch (e) {
-    failed = true;
-    console.error(`  failed: ${(e as Error).message}`);
+    const message = (e as Error).message;
+    // Google Play refuses the production track until the account has production access (a step in the Play Console).
+    if (name === "Google Play" && message.includes("Precondition check failed")) console.log("  skipped: Google Play gives no production access yet (Play Console)");
+    else (failed = true), console.error(`  failed: ${message}`);
   }
 }
 process.exit(failed ? 1 : 0);

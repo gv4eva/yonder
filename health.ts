@@ -1,6 +1,6 @@
 // The health of a release in Sentry (the project yonder): `bun run health <version>`, for example 2.82.425. It passes when
 // the release has sessions, at least MIN_CRASH_FREE of them ended with no crash, and it has no open crash issue, also one
-// that started in an older release. Else it exits with 1, so a promotion to production stops. A crash is an error that the
+// that started in an older release. Else it exits with 1. Run it by hand before `bun run release`; the promotion does not wait for it. A crash is an error that the
 // app did not catch (`error.unhandled:true`): a panic of the Mac or iPhone app, a crash of Android, or an uncaught error of
 // the screen. The issues count too, because a session of the screen does not end as "crashed" on such an error: a
 // release can have 100% crash-free sessions and a crash issue.
