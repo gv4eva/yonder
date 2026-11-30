@@ -161,7 +161,8 @@ export function serveRelay(port: number, { rooms, tap, silent = SILENT, push = p
     });
     if (over.length) return text(429, "Too many pushes. Try again in a few minutes.");
     const sent = await push(device, sealedPush(sealed)).catch((e: Error) => ({ status: 502, reason: e.message }));
-    return Response.json(sent, { status: sent.status === 200 ? 200 : 502 });
+    // Always 200 with the status and the reason of Apple in the body: Cloudflare puts its own page in place of a 5xx.
+    return Response.json(sent);
   }
   const hosts = new Map<string, ServerWebSocket<Peer>>();
   const phones = new Map<number, ServerWebSocket<Peer>>();
