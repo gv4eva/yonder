@@ -741,12 +741,34 @@
     projects and on the agent rows. A touch screen keeps `:hover` on the
     row that a finger touched, so on the phone a touched project looks
     selected. So the phone shows the fill only on the selected project.
-  - keys on the Agents, Completed and Closed tabs and the calls: the up and down
-    arrows focus the previous or next row. Enter or Space opens the
+  - keys on the Agents, Done, Saved, Closed, Canvas and Search tabs and the calls: the up and down
+    arrows focus the previous or next row (on the Canvas tab also the apps
+    of the grid and Review of an approval). ↓ in the search of the Canvas
+    or the Search tab goes to the first row. Enter or Space opens the
     focused agent or call. In an open conversation or call, the left
     arrow goes back to the list and focuses the row again. The focused
     row shows the hover fill, not a ring. A click on the tab that is
     open also goes back to the list.
+  - keys of the layer on top: a page (the Settings, each section, the
+    page of a CLI or a profile, the sign-in), a sheet (an approval, a
+    picker, the attach sheet) or the setup (`topLayer` in `src/App.tsx`).
+    ↑ and ↓ move the focus through its controls in their order, also out
+    of a one-line field and past a switch or a menu button. Enter or Space
+    presses the control, and Enter or Space opens a menu button. Escape, ←
+    and Back (⌘← or ⌘[) press the back button of the page, and the focus
+    goes back to the row that opened it. Escape on the Settings list
+    closes the Settings. A field with text keeps Escape and ← for itself.
+    A sheet closes on Escape by itself (Base UI). Base UI stops the keys
+    of a sheet before the window, and a menu button opens its menu on ↓,
+    so these two get the arrows in the capture phase. A closed popup of
+    Base UI stays in the page with `data-closed`, so the checks skip it.
+    The focused control shows the ring of the accent, inside the row for a
+    row of a box, which clips a ring outside. Only `.attach-sheet` counts as a
+    sheet: the keep bar of a look and the lock screen are dialogs too, and
+    must not take the keys of the page. The WebKit of macOS can skip `:focus-visible`
+    on a focus by a key, so `html[data-keys]` shows them too. The switch
+    stops only Enter and Space, else the arrows stopped on it.
+    `bun bridge/keynav-e2e.ts` checks these keys in Chrome for Testing.
   - the time on each agent row: a running agent counts the time of its
     turn. When the agent stops (waiting, done, failed or closed), the
     time stops at the length of that turn.

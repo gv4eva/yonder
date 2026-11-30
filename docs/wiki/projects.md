@@ -68,6 +68,9 @@ folder.
 - Two config files on the Mac hold the settings, so that the user or a
   Claude Code agent can change any of them by hand, from any device:
   each agent runs on the Mac.
+- `~/.config/yonder/keybindings.json` holds the key bindings that the
+  user changed, such as `{ "settingsKey": "cmd+k" }`. The defaults are in
+  `bridge/settings/keys.json` (see Keys in `talking.md`).
 - `~/.config/yonder/config.json` holds the settings of the Mac (the
   bridge), for all the devices: `preview` (the Tunnel row), `models` and
   `efforts` (the ranges, such as `["haiku", "fable"]` and
@@ -78,9 +81,9 @@ folder.
   Color row of Appearance: `""` or a hex color), `steer` (the Steer row), `channel` (`production` or `staging`: Stable or Beta of the Updates row), `walkieTalkie` (`true` or `false`) and `speechModel` (a path, see Walkie-talkie), `cli` and `clis` (the Agents tab),
   `projectProfiles` (the default profile of each project in an older version, see Profiles),
   `workspaces` (see Workspaces),
-  `defaultFolder`, `agentName`, `agentNaming`, `appDays` and `fileDays`,
-  and on the Mac `newAgentKey`, `voiceNoteKey` and the shortcuts of the
-  window, such as `closeKey` (see Keys). `port` and `token` are the port
+  `defaultFolder`, `agentName`, `agentNaming`, `appDays` and `fileDays`.
+  The key bindings, such as `closeKey`, are in `keybindings.json` (see
+  Keys); an older version kept them here. `port` and `token` are the port
   and the secret of the bridge (see "Two OS users on one computer"). A new
   port counts after a restart of the bridge, a new token at once.
   - `fileDays`: the attachments of the agents (the pictures, pastes,

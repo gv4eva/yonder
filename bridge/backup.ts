@@ -63,7 +63,7 @@ export const PENDING = "import-keys";
 // user on one computer), its name, and the keys of the signed links. The keys of state.json that the export takes.
 const SECRET_CONFIG = ["port", "token", "computerName", "trustedLinkSources"];
 const STATE_KEYS = ["extra", "starred", "hidden", "abouts", "schedules", "reminders"] as const;
-const TEXT_FILES = ["talk.md", "settings.json"];
+const TEXT_FILES = ["talk.md", "settings.json", "keybindings.json"];
 const MAX_FILE = 2_000_000;
 
 export type Setup = {
