@@ -102,7 +102,7 @@ Claude Code reports it. Yonder needs no setup for this.
 - When the program waits for you, the phone gets a push.
 - A message from Yonder goes into the real terminal. While the program
   waits for an answer, Yonder refuses the message. Answer in herdr, or
-  use **Open in Ghostty** in the menu of the agent on the Mac.
+  use **Open in** your terminal in the menu of the agent on the computer.
 - Stop or close the program in herdr.
 
 ## Secrets from 1Password

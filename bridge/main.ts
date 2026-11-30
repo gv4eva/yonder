@@ -42,6 +42,7 @@ import * as Herdr from "./runtimes/herdr";
 import { type Agent, CLAUDE, CLAUDE_INSTALL, CLAUDE_SIGN_IN, control as claudeControl, fetchUsage, OWN_FLAGS, sessionsIn, SIGNED_OUT_CLAUDE, storedLogin } from "./runtimes/claude";
 import { designPrompt, eventPrompt, fullWake, nextRun, outputLines, remindAt, retryOf, signed, timingText, type Timing } from "./schedule";
 import { keepOpen } from "./keep-open";
+import { inTerminal as openTerminal, terminalName, terminals } from "./terminal";
 import { handoffText } from "./handoff";
 import { check as checkScreen, DEFAULT as DEFAULT_SCREEN, fork as forkScreen, refreshRules, importScreen, lastError, list as listScreens, rename as renameScreen, markBad, remove as removeScreen, read as readScreen, SAMPLES as SCREEN_SAMPLES, screensRoot, starter, take as takeScreen, tryPage, versions as screenVersions, watch as watchScreens, type Look } from "./ui";
 import { syncer } from "./sync";
@@ -585,13 +586,14 @@ const SETTINGS: Record<string, { fallback: unknown; ok: (v: any) => boolean }> =
 // ~/.config/yonder/settings.json. The phone draws each section from it, and /settings writes a value to config.json, so a
 // new setting is one entry, with no new build of the app. A `custom` control is a named part of the app, such as the
 // sign-in of 1Password.
-type Setting = { key: string; label: string; section: string; control: string; type?: string; default?: unknown; store?: "config" | "phone" | "claude" | "keys"; on?: unknown; sync?: boolean; help?: string; options?: { value: string }[]; min?: number; max?: number };
+type Setting = { key: string; label: string; section: string; control: string; type?: string; default?: unknown; store?: "config" | "phone" | "claude" | "keys"; on?: unknown; sync?: boolean; help?: string; options?: { value: string; label?: string }[]; min?: number; max?: number };
 const settingsSchema = (): Setting[] => {
   let own: Setting[] = [];
   try {
     own = JSON.parse(readFileSync(join(CONFIG, "settings.json"), "utf8"));
   } catch {}
-  const ours = SETTINGS_SCHEMA as Setting[];
+  // The Terminal options are the terminals on this computer (bridge/terminal.ts).
+  const ours = (SETTINGS_SCHEMA as Setting[]).map((s) => (s.key === "terminal" ? { ...s, options: [...s.options!, ...terminals().map((t) => ({ value: t.id, label: t.name }))] } : s));
   const taken = new Set(ours.map((s) => s.key));
   return [...ours, ...(Array.isArray(own) ? own.filter((s) => s && typeof s.key === "string" && !taken.has(s.key) && s.label && s.section && s.control) : [])];
 };
@@ -4682,49 +4684,9 @@ async function clisInfo(fresh = false) {
   return { cli: fine ? state.cli : "claude", clis: [claude, ...others, ...profiles] };
 }
 
-// Ghostty is in /Applications or ~/Applications. Else a terminal opens in Terminal, and the app shows a terminal icon.
-const hasGhostty = () => MAC && ["/Applications", join(HOME, "Applications")].some((d) => existsSync(join(d, "Ghostty.app")));
-
-// Opens a command in a terminal, so that the user sees it. On the Mac: a new tab in the front window of the running
-// Ghostty, through its AppleScript, and a new window only when Ghostty has no window. The tab keeps `title`, also when
-// the command sets the terminal title. `open -na` started a second Ghostty, which restored its old windows in front of
-// the new one. That stays the fallback when macOS does not let the bridge control Ghostty. On Linux: the terminal that
-// the user picked (xdg-terminal-exec, which Omarchy has), started by uwsm as Omarchy starts its apps. On another Linux
-// desktop: the first terminal of a short list, in the folder, with its flag that runs a command. On Windows: Windows
-// Terminal, or a console window when it is not there.
-async function inTerminal(cwd: string, argv: string[], title: string) {
-  if (WINDOWS) {
-    // `start` takes the first quoted word as the title, so its command line is written here, not quoted by Bun.
-    const wt = Bun.which("wt");
-    const q = (a: string) => (/[\s"]/.test(a) ? `"${a}"` : a);
-    if (wt) Bun.spawn([wt, "-d", cwd, "--title", title, ...argv], { env, stdio: ["ignore", "ignore", "ignore"] });
-    else Bun.spawn(["cmd", `/c start "${title}" /d "${cwd}" ${argv.map(q).join(" ")}`], { env, stdio: ["ignore", "ignore", "ignore"], windowsVerbatimArguments: true });
-    return;
-  }
-  if (LINUX) {
-    // shortcut: nobody has tried these flags on each desktop. Add a terminal to the list when a user names one.
-    const known: [string, string[]][] = [["gnome-terminal", ["--"]], ["ptyxis", ["--"]], ["kgx", ["--"]], ["konsole", ["-e"]],
-      ["xfce4-terminal", ["-x"]], ["kitty", []], ["alacritty", ["-e"]], ["ghostty", ["-e"]], ["x-terminal-emulator", ["-e"]]];
-    const other = Bun.which("xdg-terminal-exec") ? undefined : known.find(([name]) => Bun.which(name));
-    const terminal = other ? [other[0], ...other[1], ...argv] : ["xdg-terminal-exec", `--dir=${cwd}`, ...argv];
-    Bun.spawn(Bun.which("uwsm-app") ? ["uwsm-app", "--", ...terminal] : terminal, { cwd, env, stdio: ["ignore", "ignore", "ignore"] });
-    return;
-  }
-  if (!hasGhostty()) {
-    // Without Ghostty: a new window of Terminal, the terminal of macOS.
-    const q = (a: string) => `'${a.replaceAll("'", `'\\''`)}'`;
-    const script = ["on run argv", 'tell application "Terminal"', "activate", "do script (item 1 of argv)", "end tell", "end run"];
-    Bun.spawn(["osascript", ...script.flatMap((l) => ["-e", l]), `cd ${q(cwd)} && ${argv.map(q).join(" ")}`], { env });
-    return;
-  }
-  const script = ["on run argv", 'tell application "Ghostty"', "activate",
-    "set cfg to {initial working directory:item 1 of argv, command:item 2 of argv}",
-    "if (count of windows) is 0 then", "set t to selected tab of (new window with configuration cfg)",
-    "else", "set t to new tab in front window with configuration cfg", "end if",
-    'perform action ("set_tab_title:" & item 3 of argv) on focused terminal of t', "end tell", "end run"];
-  const osa = Bun.spawn(["osascript", ...script.flatMap((l) => ["-e", l]), cwd, argv.join(" "), title], { env, stderr: "pipe" });
-  if (await osa.exited) Bun.spawn(["open", "-na", "Ghostty.app", "--args", "--window-save-state=never", `--working-directory=${cwd}`, "-e", ...argv], { env });
-}
+// Opens a command in the terminal of the Terminal setting (bridge/terminal.ts), so that the user sees it.
+const chosenTerminal = (): string => config().terminal ?? "auto";
+const inTerminal = (cwd: string, argv: string[], title: string) => openTerminal(cwd, argv, title, chosenTerminal(), env);
 
 // The last close, complete or remove, with each agent as it was before, so that `undo` can take it back.
 // A shake of the phone undoes it. It is outside `server`, because each request gets a new server: else each undo says
@@ -5931,8 +5893,8 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
     "open_in_terminal",
     {
       description:
-        "Open one of Yonder's workers in Ghostty, as an interactive session of its CLI with the same conversation. " +
-        "A Claude Code worker can run. Use it ONLY when the user names the terminal or Ghostty. For \"open it\" or \"open agent 19\" alone, show the agent on the screen instead. " +
+        "Open one of Yonder's workers in the terminal of the computer (the Terminal setting, such as Ghostty), as an interactive session of its CLI with the same conversation. " +
+        "A Claude Code worker can run. Use it ONLY when the user names the terminal or a terminal app, such as Ghostty. For \"open it\" or \"open agent 19\" alone, show the agent on the screen instead. " +
         "To make a done, failed or closed worker run again, use message_worker.",
       inputSchema: { worker },
     },
@@ -7618,7 +7580,7 @@ function findIcon(root: string) {
 
 // The slash commands that the prompt box of the app offers: the skills and the custom commands
 // of the user, of the project and of each enabled plugin, then the built-in commands of Claude Code.
-// A background session shows a built-in command on its own screen, so `terminal` opens it in Ghostty.
+// A background session shows a built-in command on its own screen, so `terminal` opens it in the terminal (the Terminal setting).
 // An agent of another CLI gets only the skills of that CLI (Cli.skills).
 type Command = { name: string; description: string; terminal?: boolean };
 const BUILTINS: Command[] = [
@@ -7642,7 +7604,7 @@ const BUILTINS: Command[] = [
     ["doctor", "Check the install of Claude Code."],
     ["login", "Sign in to an Anthropic account."],
     ["logout", "Sign out of the Anthropic account."],
-  ].map(([name, description]) => ({ name, description: `${description} Opens in Ghostty.`, terminal: true })),
+  ].map(([name, description]) => ({ name, description: `${description} Opens in the terminal.`, terminal: true })),
 ];
 
 // The name and the first sentence of the description in the frontmatter of a SKILL.md or a command file.
@@ -9235,7 +9197,7 @@ Bun.serve({
         const config = existsSync(join(CONFIG, "phone.json")) ? statSync(join(CONFIG, "phone.json")).mtimeMs : 0;
         // `channel`: where this environment comes from, dev for a bridge that runs from the source folder, else the
         // channel of its install (channel.json). Settings shows it next to the version.
-        res = Response.json({ build, needs, code, css, testflight, config, channel: SOURCE ? "dev" : updateChannel(), shell: shellChanged(), platform: process.platform, ghostty: hasGhostty(), building: rebuild?.exitCode === null || updating, ready: readyVersion });
+        res = Response.json({ build, needs, code, css, testflight, config, channel: SOURCE ? "dev" : updateChannel(), shell: shellChanged(), platform: process.platform, terminal: terminalName(chosenTerminal()), building: rebuild?.exitCode === null || updating, ready: readyVersion });
       } else {
         const html = readFileSync(join(dist, "index.html"), "utf8");
         const asset = (re: RegExp) => readFileSync(join(dist, re.exec(html)![1]), "utf8");

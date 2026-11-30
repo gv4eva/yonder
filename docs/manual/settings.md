@@ -31,6 +31,9 @@ another computer, read [Back up and move](backup.md).
   stops its turn, and the agent continues at once with the message.
 - **General › Outside sessions** (on by default): off hides the Claude
   Code sessions that you started outside Yonder, and the agents in herdr.
+- **General › Terminal** (Default by default): the terminal that opens
+  an agent and a sign-in. Default uses the default terminal of the
+  computer. The list shows the terminals that the computer has.
 - **General › Updates**: Stable, or Beta for the newest builds first.
 - **General › Face ID** (**Fingerprint** on Android) locks the phone app.
   **Ask again** on the iPhone: Immediately, or After 1, 5 or 10 minutes.
