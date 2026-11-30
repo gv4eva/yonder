@@ -13,8 +13,10 @@ Hermes and the others.
 | `~/.config/yonder/plugins/<plugin>/skills/<name>/` | The skills of each plugin. A tool of the Settings, such as The Mind or Kokoro, is a plugin. |
 | `~/.config/yonder/skills/INDEX.md` | The list of all the skills: the name, when to use it, and the file. Yonder writes it. |
 
-Yonder writes its own skills again at each start. It never changes a
-skill that you made.
+The skills of Yonder are built in. Yonder writes them again at each
+start, and an update of Yonder can change one or remove one. So do not
+change a built-in skill: your change goes at the next start. Yonder never
+changes a skill that you made.
 
 ## Add your own skill
 
@@ -33,6 +35,10 @@ The steps of the task.
 
 Each new agent finds the skill. Type "/" in the prompt box to see the
 skills, as `yonder:<name>` and `<plugin>:<name>`.
+
+To change what a built-in skill does, ask for it in the same way: "Change
+the page skill so that …". The agent does not change the built-in skill.
+It makes a new skill with a new name that holds your change.
 
 To give your agents a set of skills with commands, hooks or tools, make a
 plugin. Read [the plugins](../../plugins/README.md).

@@ -6,8 +6,8 @@
 // with --plugin-dir, and Yonder's own through the link mod/skills. A session that the user starts in a terminal finds
 // them through a pointer, one small skill "yonder" in the skills folder of its CLI (`pointer`).
 // `bun bridge/skill-check.ts` checks yonder-screens against the real API, and checks this file.
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join } from "node:path";
 import SKILL from "./skills/yonder-screens/SKILL.md" with { type: "text" };
 import API from "./skills/yonder-screens/references/api.md" with { type: "text" };
 import STYLE from "./skills/yonder-screens/references/style.md" with { type: "text" };
@@ -23,8 +23,12 @@ export const FILES: Record<string, string> = {
 };
 // The whole skill as one page, for the agents and the old CLAUDE.md files that read /ui?guide.
 export const GUIDE = Object.values(FILES).join("\n\n---\n\n");
-// Yonder's own skills. The imports are text, so the compiled bridge contains them.
+// Yonder's own skills, the built-in ones. The imports are text, so the compiled bridge contains them. The bridge writes
+// them again at each start, and an update removes a skill or a file that is no longer here (`installSkills`). So an
+// agent never changes one: a change that the user asks for is a new skill with a new name (`rule`).
 const OWN: Record<string, Record<string, string>> = { [SKILL_NAME]: FILES, "yonder-page": { "SKILL.md": PAGE } };
+// The files of the built-in skills that the bridge wrote, in the skills folder: what the next update can remove.
+const WRITTEN = ".built-in.json";
 
 // The name and the description in the front matter of a SKILL.md or a command file.
 export function front(file: string) {
@@ -49,17 +53,17 @@ const folders = (dir: string) => {
 };
 
 // Each skill that Yonder hosts, with the name that Claude Code gives it: `yonder:<name>` and `<plugin>:<name>`.
-export type Skill = { name: string; description: string; file: string };
+export type Skill = { name: string; description: string; file: string; builtIn?: boolean };
 export function skills(config: string): Skill[] {
-  const of = (root: string, plugin: string) =>
+  const of = (root: string, plugin: string, own = false) =>
     folders(root).flatMap((d) => {
       const file = join(root, d, "SKILL.md");
       const f = front(file);
-      return f ? [{ name: `${plugin}:${f.name || d}`, description: f.description, file }] : [];
+      return f ? [{ name: `${plugin}:${f.name || d}`, description: f.description, file, ...(own && d in OWN && { builtIn: true }) }] : [];
     });
   const plugins = join(config, "plugins");
   return [
-    ...of(join(config, "skills"), "yonder"),
+    ...of(join(config, "skills"), "yonder", true),
     ...folders(plugins).flatMap((p) => {
       let name = p;
       try {
@@ -70,11 +74,15 @@ export function skills(config: string): Skill[] {
   ];
 }
 
-// Where a new skill goes. Each agent gets this sentence, so no agent writes a skill of Yonder into the folder of its CLI.
+// Where a new skill goes, and which skills an agent never changes. Each agent gets these sentences, so no agent writes a
+// skill of Yonder into the folder of its CLI, and no agent changes a built-in skill, which the next start writes again.
 export const rule = (config: string) =>
   `Yonder hosts its own skills in ${join(config, "skills")}, and the skills of each plugin in ${join(config, "plugins", "<plugin>", "skills")}. ` +
   `To make a new skill for Yonder, write ${join(config, "skills", "<name>", "SKILL.md")}, with \`name\` and \`description\` in its front matter. ` +
   "Never write a skill of Yonder into the skills folder of a CLI, such as ~/.claude/skills. " +
+  `The skills ${Object.keys(OWN).join(", ")} are built in: Yonder writes them again at each start, and an update can remove one. ` +
+  "Never change, move or delete a built-in skill or a file in its folder, and never give a new skill the name of one. " +
+  "When the user asks to change what a built-in skill does, make a new skill with a new name that holds the change, and say in its description when to use it in place of the built-in one. " +
   `${join(config, "skills", "INDEX.md")} lists each skill, and tells how to give the sessions of a CLI in a terminal a pointer to them.`;
 
 // The list of the skills, which is INDEX.md and the part of the prompt for a CLI that does not load the skills itself.
@@ -84,7 +92,7 @@ export function index(config: string) {
     "# The skills of Yonder\n\n" +
     "Yonder hosts these skills for each agent, in each CLI. Each line gives the name of a skill, when to use it, and its file. " +
     "Before a task that a skill covers, read its file, and follow it.\n\n" +
-    skills(config).map((s) => `- \`${s.name}\`: ${s.description} File: ${s.file}`).join("\n") +
+    skills(config).map((s) => `- \`${s.name}\`${s.builtIn ? " (built in)" : ""}: ${s.description} File: ${s.file}`).join("\n") +
     `\n\n${rule(config)}\n\n` +
     "A session that the user starts in a terminal finds these skills through a pointer, one skill `yonder` in the skills folder of its CLI. " +
     'When the user asks for it, send `curl -s -X POST "${YONDER_BRIDGE:-http://127.0.0.1:7787}/skills" -d \'{"cli":"<id>"}\'`, ' +
@@ -129,18 +137,35 @@ export function pointer(config: string, home: string, cli: string, on: boolean) 
 }
 
 // Writes Yonder's own skills over the copy of an older bridge, and never changes a skill that the bridge did not
-// write. `move` also moves an install of an older bridge, and gives each pointer the text of today: a check bridge on
-// the real home folder leaves the folders of the CLIs as they are. A failure only costs the skills, so it does not stop
-// the bridge.
-export function installSkills(config: string, home: string, move = true) {
+// write. A file that an older bridge wrote and this one does not have goes, with its folder when that is empty, so an
+// update removes a skill. A file of the user stays, also in the folder of a built-in skill. `move` also moves an
+// install of an older bridge, and gives each pointer the text of today: a check bridge on the real home folder leaves
+// the folders of the CLIs as they are. A failure only costs the skills, so it does not stop the bridge. `own` is for the
+// check.
+export function installSkills(config: string, home: string, move = true, own = OWN) {
   try {
     const root = join(config, "skills");
-    for (const [name, files] of Object.entries(OWN))
+    const now = Object.entries(own).flatMap(([name, files]) => Object.keys(files).map((path) => `${name}/${path}`));
+    let before: unknown = [];
+    try {
+      before = JSON.parse(readFileSync(join(root, WRITTEN), "utf8"));
+    } catch {}
+    // The list is a file that a person can change, so a path that leaves the skills folder is not a file of a skill.
+    for (const path of Array.isArray(before) ? before : []) {
+      if (typeof path !== "string" || now.includes(path) || isAbsolute(path) || path.split(/[\\/]/).includes("..")) continue;
+      // rmSync refuses a folder, and rmdirSync refuses a folder that is not empty: both then stay.
+      try {
+        rmSync(join(root, path), { force: true });
+        for (let dir = dirname(join(root, path)); dir.length > root.length; dir = dirname(dir)) rmdirSync(dir);
+      } catch {}
+    }
+    for (const [name, files] of Object.entries(own))
       for (const [path, text] of Object.entries(files)) {
         const file = join(root, name, path);
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, text);
       }
+    writeFileSync(join(root, WRITTEN), `${JSON.stringify(now, null, 2)}\n`);
     // Claude Code loads the folder as the skills of Yonder's own plugin (bridge/mod.ts). The link is a junction on Windows.
     const link = join(config, "mod/skills");
     mkdirSync(dirname(link), { recursive: true });

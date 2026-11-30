@@ -7,7 +7,7 @@
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FILES, expand, hasPointer, index, installSkills, pointer, skills } from "./skill";
+import { FILES, expand, hasPointer, index, installSkills, pointer, rule, skills } from "./skill";
 import { adoptTools } from "./tools";
 import { SAMPLES } from "./ui";
 import { SIZES } from "./screen-lint";
@@ -109,7 +109,21 @@ try {
   pointer(config, home, "codex", true);
   pointer(config, home, "claude", false);
   ok(readFileSync(join(home, ".agents/skills/yonder/SKILL.md"), "utf8").includes(join(config, "skills/INDEX.md")) && !hasPointer(home, "claude"), "a pointer names INDEX.md, and it goes when the user turns it off");
+  // The built-in skills: the list marks them, and the rule tells each agent to leave them and to make a new skill.
+  ok(list.includes("- `yonder:yonder-page` (built in): ") && list.includes("- `yonder:mine`: ") && rule(config).includes("The skills yonder-screens, yonder-page are built in"), "the list and the rule name the built-in skills");
+  // An update: the new bridge has no skill b, no skill c and no file references/x.md of the skill a. The list of the
+  // written files also names a path out of the folder and a folder of the user, which a person can write into it.
+  const at = (path: string) => join(config, "skills", path);
+  installSkills(config, home, false, { a: { "SKILL.md": "---\nname: a\n---\n", "references/x.md": "x" }, b: { "SKILL.md": "b" }, c: { "SKILL.md": "c" } });
+  ok(!existsSync(at("yonder-page")) && !existsSync(at("yonder-screens")) && existsSync(at("b/SKILL.md")), "an update removes each built-in skill that the new bridge does not have");
+  put(at("c/notes.md"), "of the user");
+  put(join(config, "../outside.md"), "of the user");
+  writeFileSync(at(".built-in.json"), JSON.stringify([...JSON.parse(readFileSync(at(".built-in.json"), "utf8")), "../../outside.md", "mine", 7]));
+  installSkills(config, home, false, { a: { "SKILL.md": "---\nname: a\n---\nnew" } });
+  ok(readFileSync(at("a/SKILL.md"), "utf8").endsWith("new") && !existsSync(at("a/references")) && !existsSync(at("b")), "an update writes a built-in skill again, and removes a file and a skill that are gone, with the empty folder");
+  ok(!existsSync(at("c/SKILL.md")) && readFileSync(at("c/notes.md"), "utf8") === "of the user", "a file of the user in the folder of a built-in skill stays");
+  ok(existsSync(at("mine/SKILL.md")) && existsSync(join(config, "../outside.md")) && readFileSync(at(".built-in.json"), "utf8").trim() === '[\n  "a/SKILL.md"\n]', "the update removes no skill of the user and no file out of the folder");
 } finally {
   rmSync(home, { recursive: true, force: true });
 }
-console.log("ok: Yonder hosts the skills in its own folder, moves an older install, and leaves the skills of the user");
+console.log("ok: Yonder hosts the skills in its own folder, moves an older install, removes a built-in skill with an update, and leaves the skills of the user");
