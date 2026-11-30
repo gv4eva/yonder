@@ -269,7 +269,7 @@
   one-time code, which iOS offers from Messages), `choice`, `pay` or
   `terms`. Only an agent gets the tool. Terms need a yes from the phone,
   with no Face ID. A payment needs the `link` of
-  its payment page, such as the Stripe Checkout link of `vsb topup`: Pay
+  its payment page, such as a Stripe Checkout link: Pay
   opens the page on the phone or the Mac, and the user pays there. Yonder
   never keeps or charges a card, and the agent never clicks Pay. The
   agents learn this from the prompt of Yonder. The agent waits up to 10

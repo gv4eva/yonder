@@ -200,7 +200,7 @@ tunnel, its DNS record and its Worker route at Cloudflare. It keeps:
 
 - **Anthropic:** the bridge asks for the usage of the user's own Claude
   login, for the usage bar.
-- **1Password, GitHub, Visual Sandbox:** only for tools that the user
+- **1Password, GitHub:** only for tools that the user
   installs.
 
 ## Not collected

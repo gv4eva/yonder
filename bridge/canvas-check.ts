@@ -135,7 +135,7 @@ try {
   assert(got.answer === "yes" && got.value === "482913", "ask_user gives the code to the agent");
 
   assert(await call("ask_user", { agent: "1", kind: "pay", title: "Top up", amount: "$20.00" }).then(() => false, (e: Error) => /link/.test(e.message)), "a payment with no link of its page is refused");
-  const pay = call("ask_user", { agent: "1", kind: "pay", title: "Top up Visual Sandbox", amount: "$20.00", link: "https://checkout.stripe.com/c/pay/cs_test_a1", rows: [["Shop", "Visual Sandbox"]] });
+  const pay = call("ask_user", { agent: "1", kind: "pay", title: "Top up Acme", amount: "$20.00", link: "https://checkout.stripe.com/c/pay/cs_test_a1", rows: [["Shop", "Acme"]] });
   const payAsk = await whenAsked();
   assert(!payAsk?.faceId && payAsk.link === "https://checkout.stripe.com/c/pay/cs_test_a1" && payAsk.until - Date.now() <= 5 * 60_000, "a payment carries its page, needs no Face ID in Yonder, and waits 5 minutes");
   assert((await answer({ id: payAsk.id, allow: true })).ok && (await pay).answer === "yes", "the Mac opens the page of a payment too");

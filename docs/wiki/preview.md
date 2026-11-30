@@ -372,7 +372,7 @@ Claude can then use the tools of Yonder, such as `start_worker` and
 - **The word "plugins".** The screen calls the tools of Yonder
   "plugins": the Yonder plugins switch of Claude Code and of each other
   CLI in Agents, and the Plugins section (id `tools`: Browser Harness,
-  Visual Sandbox, Kokoro, The Mind). The names of the MCP tools, their
+  Kokoro, The Mind). The names of the MCP tools, their
   descriptions, the ids and the code keep the word "tool".
 - **The MCP section of the Settings** (`bridge/settings/mcp.json`, on
   the phone and the Mac, in each theme). It shows the address with a

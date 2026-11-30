@@ -532,9 +532,9 @@
   Else a worker waits on the user instead of done. The prompt also tells each
   worker not to rebuild, reinstall or restart an app unless the user asks.
 - The same prompt tells each worker that Yonder shows the media that a
-  message names, and to make media with the `vsb` CLI of Visual Sandbox. The worker
+  message names. The worker
   puts the URL or the full path of each picture, video or sound that it
-  makes in its final message. The vsb skill tells an agent to open each
+  makes in its final message. A skill can tell an agent to open each
   picture in Preview and to ask where to save it. The prompt stops both,
   unless the user asks.
 - The bridge saves each worker's session ID, project, task, status, and

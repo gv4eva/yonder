@@ -1164,8 +1164,7 @@
     under the turn that names them, with the controls of the web view.
     The bridge finds them (`bridge/media.ts`). A message gives each media
     URL and the full path of each media file that exists. A tool result
-    gives only cdn.visualsandbox.com URLs, such as the `result.urls` of
-    `vsb run`, because a search can name many files. A Read of a picture
+    gives no URL, because a search can name many files. A Read of a picture
     gives that picture. Each one shows one time, at its newest mention,
     usually the final message. A Markdown image shows nothing, because
     the media row shows it. A local file comes from `/media?path=`, which
@@ -1260,7 +1259,7 @@
     the bar, AirPlay and Picture in Picture. The player turns with the
     phone, so a wide video fills the screen on its side. The app behind
     it stays upright. A video of the Mac goes as the bytes of its blob,
-    and a video of the web, such as one of Visual Sandbox, goes as its
+    and a video of the web goes as its
     URL, which the player streams. The sound plays also when the switch
     of the phone is on silent, but a live call keeps its audio. An older
     app has no `play_video`, so the video plays in the viewer of the
@@ -1275,7 +1274,7 @@
     viewer shows. On a computer, the bridge copies it to the Downloads
     folder (`POST /save`), with " 2" after the name when a file of that
     name is there, and the ↓ turns to a tick. A URL comes through the
-    bridge, because Visual Sandbox gives no CORS headers. On the phone,
+    bridge, because a server can give no CORS headers. On the phone,
     the ↓ opens the share sheet, with Save Image, and Quick Look when the
     share sheet fails. `/media` also serves a URL that a conversation
     shows, so the phone gets its bytes. Android has no share sheet in its

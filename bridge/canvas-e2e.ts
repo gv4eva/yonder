@@ -465,7 +465,7 @@ try {
 
   // 2. A payment: the sheet shows the host of its page, and Pay opens the page, where the user pays. No Face ID in Yonder.
   const payLink = "https://checkout.stripe.com/c/pay/cs_test_a1";
-  const pay = tool("ask_user", { kind: "pay", title: "Top up Visual Sandbox", amount: "$20.00", text: "Adds credit for the videos of this task. You pay on the page of Stripe.", link: payLink, rows: [["Shop", "Visual Sandbox"], ["Item", "Credit"]] });
+  const pay = tool("ask_user", { kind: "pay", title: "Top up Acme", amount: "$20.00", text: "Adds credit for the videos of this task. You pay on the page of Stripe.", link: payLink, rows: [["Shop", "Acme"], ["Item", "Credit"]] });
   await until("!!document.querySelector('.approval .approval-amount')", "the sheet of the payment shows");
   await shot("2-pay.png");
   assert(await page("document.querySelector('.approval-yes').textContent") === "Pay on checkout.stripe.com", "Pay names the host of the page");
