@@ -424,14 +424,14 @@
 - Claude Code can leave a finished background session `working`, with
   the process `idle`. The bridge then treats it as done when the
   transcript ended the turn 30 seconds ago or more. Else an agent stays
-  `working` for minutes after its last answer. A background shell (`run_in_background`) keeps the session `working`
-  and `busy` after the turn ends, but a Monitor lets Claude Code list
-  it as `done`. The bridge treats both the same: an agent whose turn
-  ended goes to the Done tab, and the notice of the shell starts a new
-  turn that brings it back to the Tasks tab. Else an agent that waits
-  for another worker sits on the Tasks tab for minutes. An agent that closes itself
-  and a run of a schedule keep running until the shell ends, because
-  their close or retry would stop the shell.
+  `working` for minutes after its last answer. A background shell
+  (`run_in_background`) or a sub-agent keeps the session `working`
+  and `busy` after the turn ends. Such an agent is not done: it stays
+  on the Tasks tab with "Monitoring" until the work ends, and its next
+  turn gives the result. Else a task that waits on its sub-tasks shows
+  on the Done tab with a result that says it is not done. A Monitor
+  lets Claude Code list the session as `done`, so such an agent still
+  goes to the Done tab.
 - A running agent gets `monitoring` from the bridge (`monitoringOf`):
   `only` when its turn ended and a background task keeps the session
   busy, and `also` when its turn runs and a background task runs beside

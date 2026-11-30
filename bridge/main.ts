@@ -1870,12 +1870,11 @@ const fromState = (state?: string) => STATES[state ?? ""];
 // Such a session is done.
 // A background shell keeps the process "busy". A new turn starts idle for a moment, so the check waits 30
 // seconds after the last step and after the start of the turn.
-// A turn that ended while a background shell runs also counts: Claude Code lists it as working and busy until the shell
-// ends, but a turn that waits on a Monitor as done. Else an agent that waits for another agent stays on the Tasks tab
-// for minutes. When the shell ends, its notice starts a new turn, and the agent runs again.
-// `waits` is false for an agent that closes itself or a run of a schedule: their close or retry would stop the shell.
-const stuck = (a: Agent, ended: boolean, since: number, waits: boolean) =>
-  a.state === "working" && (a.status === "idle" || waits) && ended && Date.now() - since > 30_000;
+// A session that is still busy after its turn ended is not stuck: a background shell or a sub-agent runs, and the agent
+// gives its result when that work ends. It stays running, and the app shows "Monitoring" (monitoringOf). Else a task
+// that waits on its sub-tasks shows on the Done tab with a result that says it is not done.
+const stuck = (a: Agent, ended: boolean, since: number) =>
+  a.state === "working" && a.status === "idle" && ended && Date.now() - since > 30_000;
 // Claude Code lists the whole session as blocked while one sub-agent waits for an approval, also when the main turn runs on.
 // Else an agent works on the Done tab: a sub-agent from before a restart of its session can wait on an approval that no hook
 // gets. The time when the bridge first saw each block, by worker. A main step after it means the agent runs.
@@ -1971,7 +1970,7 @@ async function follow(w: Worker, a?: Agent) {
   // worker as running for good, because the mark then stops each later check.
   if (w.marked) return;
   const status: Status =
-    known === "running" && stuck(a!, last.ended, Math.max(last.at, w.startedAt, a!.startedAt ?? 0), last.endedAt >= w.startedAt && !w.closeWhenDone && !w.schedule) ? "done"
+    known === "running" && stuck(a!, last.ended, Math.max(last.at, w.startedAt, a!.startedAt ?? 0)) ? "done"
     : known === "waiting" && runsOn(last.ended, last.at, blockedSince.get(w.id)!) ? "running"
     : known ?? (live ? (a!.status === "busy" ? "running" : "done") : last.ended ? "done" : last.at ? "closed" : "failed");
   // A turn that the user interrupted waits for the next message, as after stop_worker. Claude Code can list it as
@@ -2351,7 +2350,7 @@ async function readSessions(all: Agent[]): Promise<Worker[]> {
     list.map(async (s): Promise<Worker> => {
       const last = await lastTurn(s.cwd, s.sessionId);
       // A background session gives the state of the agent view. A terminal session gives only busy or idle.
-      const status: Status = stuck(s, last.ended, Math.max(last.at, s.startedAt ?? 0), false) ? "done" : fromState(s.state) ?? (s.status === "busy" ? "running" : "done");
+      const status: Status = stuck(s, last.ended, Math.max(last.at, s.startedAt ?? 0)) ? "done" : fromState(s.state) ?? (s.status === "busy" ? "running" : "done");
       // Claude Code calls a session "yonder-92" until the user names it. The AI title says more.
       const folder = basename(s.cwd);
       const project = projectOf(s.cwd);
