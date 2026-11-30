@@ -19,8 +19,16 @@ screen that you reach over SSH. The installer needs systemd.
 5. On a desktop, open Yonder from the list of apps, or run `yonder open`.
    The window is the page of the bridge in a Chromium browser.
 
-On Omarchy, the installer also adds the Yonder widget to the bar. You can
-also start from the widget:
+Yonder for Linux is one app, with the same window as the Mac. On Omarchy,
+the window is a panel under the bar, in the colors of your Omarchy theme.
+The installer also adds the Yonder widget to the bar:
+
+- Left click shows or hides the Yonder panel.
+- Right click starts or ends a call.
+- Middle click shows the QR code that pairs a phone.
+
+The widget is an Omarchy plugin. It is only the bar part of the app, and
+an easy way to install the app. You can also start from the widget:
 
 ```sh
 omarchy plugin add https://github.com/heyyonder/omarchy-yonder --enable
@@ -45,6 +53,7 @@ Claude Code, Hermes or another CLI from the Agents tab of the phone.
 | Command | What it does |
 |---|---|
 | `yonder open` | Opens the window. |
+| `yonder toggle` | Shows or hides the panel on Omarchy. |
 | `yonder pair` | Shows a new QR code to pair a phone. |
 | `yonder update` | Installs the newest version now. |
 | `yonder restart` | Restarts the bridge. |

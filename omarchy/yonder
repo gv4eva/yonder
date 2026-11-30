@@ -2,6 +2,7 @@
 # yonder: Yonder on Linux (docs/omarchy.md). The bridge runs as the user service yonder.service.
 #
 #   yonder open     Bring the Yonder window to the front, or open it.
+#   yonder toggle   Show or hide the Yonder panel under the Omarchy bar (the left click of the bar widget).
 #   yonder call     Start or end a call (Super + Y). With no window open, it opens one first.
 #   yonder pair     Show the QR code that pairs a phone, and wait until a phone scans it.
 #   yonder status   The text of the Yonder module of the Omarchy bar, as JSON.
@@ -22,10 +23,15 @@ PROFILE=$HOME/.config/yonder/window
 # with no click. With no such browser, the page opens in the default browser. There is one window at most: an open
 # window comes to the front on Hyprland, or with wmctrl on X11. GNOME and KDE on Wayland let no app raise the window of
 # another app, so there a notice tells that Yonder is open.
+# On Omarchy 4 the window is a panel: a rule of install.sh puts it in the hidden workspace "yonder" (special:yonder), and
+# open shows that workspace.
+panel_shown() { hyprctl monitors -j 2>/dev/null | jq -e 'any(.[]; .specialWorkspace.name == "special:yonder")' >/dev/null; }
+toggle_panel() { hyprctl dispatch 'hl.dsp.workspace.toggle_special("yonder")' >/dev/null 2>&1; }
 open_window() {
-  local address
-  address=$(hyprctl clients -j 2>/dev/null | jq -r 'first(.[] | select(.class | test("127\\.0\\.0\\.1")) | .address) // empty' || true)
+  local address workspace
+  read -r address workspace < <(hyprctl clients -j 2>/dev/null | jq -r 'first(.[] | select(.class | test("127\\.0\\.0\\.1")) | "\(.address) \(.workspace.name)") // empty' 2>/dev/null) || true
   if [[ -n $address ]]; then
+    if [[ $workspace == special:yonder ]] && ! panel_shown; then toggle_panel; fi
     hyprctl dispatch "hl.dsp.focus({ window = \"address:$address\" })" >/dev/null 2>&1 ||
       hyprctl dispatch focuswindow "address:$address" >/dev/null
     return
@@ -60,6 +66,14 @@ open_window() {
 windows() { curl -s "$BRIDGE/call" | jq -r '.windows // 0' 2>/dev/null || echo 0; }
 
 case ${1:-help} in
+toggle)
+  # A shown panel hides. A hidden one, or no window, opens.
+  if panel_shown; then
+    toggle_panel
+  else
+    open_window
+  fi
+  ;;
 open)
   open_window
   ;;
@@ -155,6 +169,7 @@ uninstall)
     # Only the lines of install.sh: a binding that the user made for `yonder call` stays.
     if [[ -f $file ]]; then
       sed -i '/^-- Yonder: start or end a call/d; /^# Yonder: start or end a call/d;
+        /^-- Yonder: the panel of the bar widget/d; /^o\.window(.*special:yonder/d;
         /^o\.bind("SUPER + Y", "Yonder call", /d; /^bindd = SUPER, Y, Yonder call, exec, /d' "$file"
     fi
   done

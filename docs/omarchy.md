@@ -21,7 +21,11 @@ are at the end.
   without the flag.
 - The bar is the plugin `so.yonder.bar` (`heyyonder/omarchy-yonder`),
   which `install.sh` adds with `omarchy plugin add`. It replaces the
-  first `command` module in `shell.json`.
+  first `command` module in `shell.json`. The plugin is only the bar
+  widget of the one Linux app, and an easy way to install it.
+- The window is a panel under the bar (a Hyprland rule and the hidden
+  workspace `special:yonder`), and the Omarchy style takes the colors of
+  the current Omarchy theme (`GET /omarchy-theme`).
 - Dictation was not free. Voxtype types only into a field that has the
   focus, the New agent view has no text field, and the phone sends its
   sound to the computer. So the bridge sends the sound to

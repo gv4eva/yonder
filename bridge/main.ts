@@ -7670,8 +7670,20 @@ function favicon(path: string | null) {
 const ICON_CACHE = { "cache-control": "max-age=3600, stale-while-revalidate=604800" };
 
 
-// The Yonder module of the Omarchy bar: the microphone of Omarchy's own bar (󰍬), then the agents that run, wait on the
-// user (?) and have a new result (✓). A click starts or ends the call, as right ⌘ on the Mac (omarchy/install.sh).
+// The colors.toml of the current Omarchy theme as an object ({} with none): Omarchy 4 keeps it in ~/.local/state/omarchy,
+// Omarchy 3 in ~/.config/omarchy.
+function omarchyColors(): Record<string, string> {
+  for (const dir of [".local/state/omarchy", ".config/omarchy"])
+    try {
+      const toml = readFileSync(join(HOME, dir, "current/theme/colors.toml"), "utf8");
+      return Object.fromEntries([...toml.matchAll(/^\s*(\w+)\s*=\s*"([^"]*)"/gm)].map((m) => [m[1], m[2]]));
+    } catch {}
+  return {};
+}
+
+// The Yonder widget of the Omarchy bar: the microphone of Omarchy's own bar (󰍬), then the agents that run, wait on the
+// user (?) and have a new result (✓). A left click shows or hides the Yonder panel, and a right click starts or ends the
+// call, as right ⌘ on the Mac (the plugin omarchy-yonder).
 async function barStatus() {
   const all = await allSessions();
   const running = all.filter((w) => w.status === "running").length;
@@ -7681,7 +7693,7 @@ async function barStatus() {
   const counts = [running && `${running} running`, waiting && `${waiting} waiting on you`, done && `${done} new results`].filter(Boolean);
   return {
     text: ["\u{F036C}", running && `${running}`, waiting && `?${waiting}`, done && `✓${done}`].filter(Boolean).join(" "),
-    tooltip: `Yonder${counts.length ? `: ${counts.join(", ")}` : ""}\n${live ? "On a call. Click to end it." : "Click to start a call."} Right-click to open Yonder.`,
+    tooltip: `Yonder${counts.length ? `: ${counts.join(", ")}` : ""}\nClick to open Yonder. Right-click to ${live ? "end the call" : "start a call"}.`,
     class: live ? "active" : "",
   };
 }
@@ -8311,6 +8323,9 @@ Bun.serve({
     } else if (url.pathname === "/status") {
       // The Yonder module of the Omarchy bar (`yonder status`): Waybar-style JSON. The class "active" lights it during a call.
       res = Response.json(await barStatus());
+    } else if (url.pathname === "/omarchy-theme") {
+      // The colors of the current Omarchy theme, for the Omarchy style of the window on Linux (src/look.ts).
+      res = Response.json(omarchyColors());
     } else if (url.pathname === "/transcript" && req.method === "POST") {
       // The ID is the start time of the call, so it is also the file name.
       const id = url.searchParams.get("call") ?? "";
