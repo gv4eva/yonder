@@ -48,7 +48,7 @@ export function resolve(name: string, state: State): { version: string; asset: s
     const v = newest(script);
     return v ? { version: v, asset: name === "omarchy.sh" ? "install.sh" : name } : undefined;
   }
-  const m = name.match(/^(Yonder|yonder-linux-(?:x64|arm64)|yonder-windows-x64)(?:-(\d+\.\d+\.\d+))?(\.dmg|\.app\.tar\.gz|\.apk|\.tar\.gz|\.zip)$/);
+  const m = name.match(/^(Yonder|yonder-linux-(?:x64|arm64)|yonder-windows-x64)(?:-(\d+\.\d+\.\d+))?(\.dmg|\.app\.tar\.gz|\.apk|\.tar\.gz(?:\.sig)?|\.zip(?:\.sig)?)$/);
   if (!m) return;
   const [, stem, versioned, ext] = m;
   const platform: Platform = ext === ".apk" ? "android" : stem.startsWith("yonder-linux") ? "linux" : stem.startsWith("yonder-windows") ? "windows" : "mac";

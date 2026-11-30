@@ -20,7 +20,9 @@ for (const arch of ["x64", "arm64"]) {
   const target = arch === "x64" ? "bun-linux-x64-baseline" : `bun-linux-${arch}`;
   await $`bun build --compile --target=${target} --external @1password/sdk bridge/entry.ts --outfile ${join(stage, "yonder-bridge")}`.cwd(root);
   await $`cp -R dist ${stage}/dist`.cwd(root);
-  await $`cp omarchy/yonder omarchy/yonder.service ${stage}/`.cwd(root);
+  // The installer goes in the tarball too: the bridge runs that copy for an update, after it checked the signature of
+  // the tarball (bridge/main.ts).
+  await $`cp omarchy/yonder omarchy/yonder.service omarchy/install.sh ${stage}/`.cwd(root);
   await $`cp src-tauri/icons/128x128@2x.png ${stage}/yonder.png`.cwd(root);
   // The compiled bridge has no git, so it reads its version from this file when it updates itself (bridge/main.ts).
   await Bun.write(join(stage, "version"), version);
@@ -34,8 +36,12 @@ console.log(`Yonder ${version} for Linux is in ${out}`);
 
 if (!process.argv.includes("--no-upload")) {
   // One installer with two names on download.yonder.so: install.sh for a server, omarchy.sh for the Omarchy pages.
-  await (await import("../github-release")).upload(version, [
+  const { sign, upload } = await import("../github-release");
+  const signatures: [string, string][] = [];
+  for (const arch of ["x64", "arm64"]) signatures.push([await sign(join(out, `yonder-linux-${arch}.tar.gz`)), `yonder-linux-${arch}-${version}.tar.gz.sig`]);
+  await upload(version, [
     ...["x64", "arm64"].map((arch): [string, string] => [join(out, `yonder-linux-${arch}.tar.gz`), `yonder-linux-${arch}-${version}.tar.gz`]),
+    ...signatures,
     [join(out, "install.sh"), "install.sh"],
   ]);
   // The update server (updates/state.ts) gives this version to the bridges of the staging channel, and

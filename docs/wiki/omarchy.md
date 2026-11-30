@@ -271,10 +271,21 @@ only a Mac with a window.
   gets to a server with no `yonder update` over SSH. When that version
   is newer than the one in `~/.local/share/yonder/version`, and no call
   is live (`callUntil`, which the pings of a call on `/awake` set), the
-  bridge runs the installer with `YONDER_VERSION`. The installer then
-  gets `yonder-linux-<arch>-<version>.tar.gz`, a name that the cache of
-  Cloudflare cannot have old, and it shows no QR code. Its output goes to
-  `bridge.log`. The installer restarts the service, and
+  bridge gets `yonder-linux-<arch>-<version>.tar.gz`, a name that the
+  cache of Cloudflare cannot have old, and its signature (the same name
+  with `.sig`). The release key signs each tarball
+  (`sign` in `github-release.ts`), the key that also signs the update of
+  the Mac app, and the bridge checks the signature with the public key
+  of `src-tauri/tauri.conf.json` (`bridge/signed.ts`). A tarball with no
+  signature of that key is not installed, and `bridge.log` says so. So
+  the download server alone cannot run code on the computer. Then the
+  bridge runs the `install.sh` that is inside the tarball, with
+  `YONDER_VERSION` and `YONDER_TARBALL` (the tarball in
+  `~/.config/yonder/update/`), so the installer downloads nothing, and it
+  shows no QR code. Its output goes to `bridge.log`. A release from
+  before the signatures has no `.sig`, so a rollback to such a version
+  does not install. The first install with `curl | bash` and
+  `yonder update` have no such check: they trust the download server. The installer restarts the service, and
   `KillMode=process` keeps the installer running to its end. A failed
   install tries again an hour later. An older version in the file does
   not replace a newer one, so a test install of a new build stays. Else

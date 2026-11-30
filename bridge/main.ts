@@ -17,6 +17,7 @@ import { pathToFileURL } from "node:url";
 import { dlopen } from "bun:ffi";
 import { clipboardFiles } from "./clipboard";
 import { findMedia, keepPages, keepShown, type Media, serve, shown, uncut } from "./media";
+import { signed as signedRelease } from "./signed";
 import { logApproval, MAX_BYTES, openCanvas, parseElapsed } from "./canvas";
 import { shot } from "./shot";
 import { applyPending, exportSetup, keepBefore, KEY_FILES, moveBroken, parseSetup, planImport, readSafe, writeFiles, writeSafe } from "./backup";
@@ -9234,12 +9235,15 @@ if (apps().includes(responsible(process.pid))) {
 
 // A Linux install updates itself. The Mac app does too, when its window is not in front (check_update in src-tauri/src/main.rs). Else a
 // server gets a fix only from `yonder update` over SSH. One minute after the start, and then
-// each hour, the bridge reads the version of the last release. For another version, and with no live call, it runs
-// the installer for that version. The installer restarts the service, and KillMode=process keeps the installer
+// each hour, the bridge reads the version of the last release. For another version, and with no live call, it gets
+// the archive of that version, checks the signature of the release key, and runs the installer of the archive. The installer restarts the service, and KillMode=process keeps the installer
 // running. Its output goes to bridge.log. A failed install tries again an hour later. Windows does the same with
 // windows/install.ps1, which stops the loop of `yonder serve` and this bridge, and starts them again.
 // rebuild_app calls it too, so the phone or an agent of another computer can update a download now. It gives the version that it installs, or undefined when the copy is up to date.
 let updating = false;
+// Where the versions and the archives come from. YONDER_DOWNLOADS names another server for a check of the update: the
+// archive still needs the signature of the release key.
+const DOWNLOADS = process.env.YONDER_DOWNLOADS ?? "https://download.yonder.so";
 // The random ID of this computer, which the update server hashes into a bucket for a slow rollout. The Mac app keeps
 // the same file.
 function installId() {
@@ -9259,25 +9263,52 @@ async function update(now = false) {
   const platform = WINDOWS ? "windows" : "linux";
   const answer =
     (await fetch(`${UPDATES.server}/${UPDATES.channel}/${platform}?id=${installId()}&v=${have}`).then((r) => (r.status === 204 ? "" : r.ok ? r.text() : undefined), () => undefined)) ??
-    (await fetch(`https://download.yonder.so/latest-${platform}.txt?${Date.now()}`).then((r) => (r.ok ? r.text() : undefined), () => undefined));
-  if (answer === undefined) throw new Error("download.yonder.so gave no version.");
+    (await fetch(`${DOWNLOADS}/latest-${platform}.txt?${Date.now()}`).then((r) => (r.ok ? r.text() : undefined), () => undefined));
+  if (answer === undefined) throw new Error(`${DOWNLOADS} gave no version.`);
   // Only a newer version, or an older one that the server marks as a rollback: a test install from $env:YONDER_ZIP
   // stays, and does not go back to the release a minute later.
   const latest = accept(answer, have);
   if (!latest) return;
   updating = true;
   console.log(`Updating Yonder ${have || "(no version)"} to ${latest}`);
+  // The archive of the version, which the release key signed (bridge/signed.ts), and the installer inside it. So the
+  // download server alone cannot run code on this computer. The folder is in the config folder of the user, where no
+  // other user can change a file between the check and the install.
+  const dir = join(CONFIG, "update");
+  const name = WINDOWS ? `yonder-windows-x64-${latest}.zip` : `yonder-linux-${process.arch === "arm64" ? "arm64" : "x64"}-${latest}.tar.gz`;
+  const installer = join(dir, "yonder", WINDOWS ? "install.ps1" : "install.sh");
+  try {
+    const get = async (file: string) => {
+      const r = await fetch(`${DOWNLOADS}/${file}`);
+      if (!r.ok) throw new Error(`${DOWNLOADS} gave ${r.status} for ${file}.`);
+      return new Uint8Array(await r.arrayBuffer());
+    };
+    const [archive, sig] = await Promise.all([get(name), get(`${name}.sig`)]);
+    if (!signedRelease(archive, new TextDecoder().decode(sig))) throw new Error(`The release key did not sign ${name}, so Yonder does not install it.`);
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, name), archive);
+    // The tar of Windows itself also reads a zip. The tar of Git for Windows, which can be first in PATH, does not.
+    const tar = Bun.spawnSync([WINDOWS ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar", "-xf", join(dir, name), "-C", dir, `yonder/${basename(installer)}`]);
+    if (tar.exitCode !== 0 || !existsSync(installer)) throw new Error(`${name} holds no installer.`);
+  } catch (e) {
+    updating = false;
+    console.error(`Yonder did not update to ${latest}: ${(e as Error).message}`);
+    throw e;
+  }
   // Windows: a detached PowerShell of an update runs nothing, with no word in bridge.log, because it has
   // no console. So a short PowerShell in the hidden console of the loop starts the installer with Start-Process, in a
   // hidden console of its own, which lives on when the installer stops this bridge. The output goes to update.log,
   // because the cmd of the loop holds bridge.log open.
-  const script = `$ProgressPreference = 'SilentlyContinue'; $env:YONDER_VERSION = '${latest}'; ` +
-    `irm 'https://download.yonder.so/install.ps1?${latest}' | iex *>&1 | Out-File -Append -Encoding utf8 "$HOME\\.config\\yonder\\update.log"`;
+  // A quote in the name of the user must not end the string of PowerShell.
+  const ps = (path: string) => `'${path.replaceAll("'", "''")}'`;
+  const script = `$ProgressPreference = 'SilentlyContinue'; $env:YONDER_VERSION = '${latest}'; $env:YONDER_ZIP = ${ps(join(dir, name))}; ` +
+    `& ${ps(installer)} *>&1 | Out-File -Append -Encoding utf8 "$HOME\\.config\\yonder\\update.log"`;
   const proc = Bun.spawn(WINDOWS
     ? ["powershell", "-NoProfile", "-Command",
       `Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', '${Buffer.from(script, "utf16le").toString("base64")}'`]
-    : ["bash", "-c", `curl -fsSL 'https://download.yonder.so/install.sh?${latest}' | bash`], {
-    env: { ...env, YONDER_VERSION: latest },
+    : ["bash", installer], {
+    env: { ...env, YONDER_VERSION: latest, YONDER_TARBALL: join(dir, name) },
     detached: !WINDOWS,
     stdio: ["ignore", "inherit", "inherit"],
   });
