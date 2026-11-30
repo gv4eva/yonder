@@ -2,7 +2,7 @@
 // `bun bridge/screens-e2e.ts`. It needs the network (relay.yonder.so) and Chrome for Testing, so GitHub does not run it. It
 // uses no credits: a test bridge with three fake agents, and a phone page in headless Chrome that pairs through the relay.
 // It does not touch the bridge on port 7787 or ~/.config/yonder. The screenshots of the phone go to the shots folder
-// that it prints.
+// that it prints. E2E_RELAY=ws://127.0.0.1:<port> uses another relay, such as `PORT=<port> bun relay/main.ts`.
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { randomBytes } from "node:crypto";
@@ -36,7 +36,8 @@ process.env.YONDER_PORT = String(PORT); // relay.ts takes the mark only with a t
 const json = (file: string) => JSON.parse(readFileSync(file, "utf8"));
 
 // Three agents that are done, for the rows of the screen. Group tool calls is on in config.json, so the switch shows the
-// value of the bridge (GET /settings), not the default of the schema in the build.
+// value of the bridge (GET /settings), not the default of the schema in the build. Outside sessions is off, so the real
+// Claude Code sessions of this computer do not join the three agents.
 const now = Date.now();
 const MICE = [
   [12, "Weather card", "weather"],
@@ -53,7 +54,7 @@ writeFileSync(
     }),
   }),
 );
-writeFileSync(join(CONFIG, "config.json"), JSON.stringify({ contextGroup: true, agentName: { one: "mouse", many: "mice" } }));
+writeFileSync(join(CONFIG, "config.json"), JSON.stringify({ contextGroup: true, outsideSessions: false, agentName: { one: "mouse", many: "mice" } }));
 
 // The screens folder: a page with a local style sheet and script, and a page with a script of about 1 MB. The bridge
 // makes version 1 of each in its first look, about 3 seconds after its start.
@@ -101,7 +102,7 @@ try {
     await Bun.sleep(200);
   }
   const { connectRelay } = await import(join(WT, "bridge/relay.ts"));
-  const relay = connectRelay("wss://relay.yonder.so", CONFIG, process.env.APNS_TEAM_ID ?? "", (req: Request) => {
+  const relay = connectRelay(process.env.E2E_RELAY ?? "wss://relay.yonder.so", CONFIG, process.env.APNS_TEAM_ID ?? "", (req: Request) => {
     const u = new URL(req.url);
     u.port = String(PORT);
     return fetch(new Request(u, req));
@@ -205,42 +206,32 @@ try {
   await until("document.readyState === 'complete' && !!document.querySelector('[role=tab]')", "the paired app shows");
   await Bun.sleep(1500);
 
-  // 1. General: the rows of the schema, with the values of config.json. A tap turns Summaries off through POST /settings.
+  // 1. The list of the sections, Environments with the Tunnel row, and Appearance with the rows of the Context tab, with
+  // the values of config.json. A tap turns Summaries off through POST /settings.
   await go("[aria-label=Settings]", "", `${rows}.length === 0 && !!document.querySelector('.row.nav')`, "the Settings open");
-  // The list of the sections comes from the files of bridge/settings/, in their order, with the word of the user for Agents.
+  // The list of the sections comes from the files of bridge/settings/, in their order. Usage has "home": false, so it is
+  // not in the list.
   const list = "[...document.querySelectorAll('.row.nav span')].map((e) => e.firstChild?.textContent?.trim())";
-  await until(`JSON.stringify(${list}.filter((t) => ['Environment', 'General', 'Mice', 'Schedules', 'Usage'].includes(t))) === JSON.stringify(['Environment', 'General', 'Mice', 'Schedules', 'Usage'])`, "the Settings list the sections of bridge/settings/ in order, with Mice for Agents");
+  await until(`JSON.stringify(${list}.filter((t) => ['Profiles', 'Environments', 'General', 'Appearance', 'Schedules', 'Usage'].includes(t))) === JSON.stringify(['Profiles', 'Environments', 'General', 'Appearance', 'Schedules'])`, "the Settings list the sections of bridge/settings/ in order");
   await shot("settings-list.png");
-  await go(".row.nav", "General", `${rows}.includes('Tunnel')`, "General opens");
-  await expect(`['Tunnel', 'Summaries'].every((l) => ${rows}.includes(l)) && !${rows}.includes('Chat')`, "General shows the rows Tunnel and Summaries, and no Chat row");
-  await expect(`${on("Summaries")} === 'true'`, "Summaries is on, as config.json of the test bridge says (GET /settings)");
+  await go(".row.nav", "Environments", `${rows}.includes('Tunnel')`, "Environments opens");
+  await expect(`${rows}.includes('Tunnel')`, "Environments shows the Tunnel row");
+  await shot("settings-environments.png");
+  await go(".page-back[aria-label='Back to Settings']", "", `${rows}.length === 0`, "the list of the sections shows again");
+
+  await go(".row.nav", "Appearance", "!!document.querySelector('.theme-row')", "Appearance opens");
+  await expect(`['Summaries', 'Detail', 'Group tool calls'].every((l) => ${rows}.includes(l)) && !${rows}.includes('Blue bubbles')`, "Appearance shows the rows Summaries, Detail and Group tool calls, and no Blue bubbles row");
+  await expect(`${on("Summaries")} === 'true'`, "Summaries is on, the default of the schema (GET /settings)");
+  await expect(`${on("Group tool calls")} === 'true'`, "Group tool calls is on, as config.json says (GET /settings)");
+  await page(`document.querySelector('.page [aria-label=Summaries]').scrollIntoView({ block: 'center' })`);
   await tap(".page [aria-label=Summaries]");
   await expect(() => json(join(CONFIG, "config.json")).sumUp === false && json(join(CONFIG, "config.json")).contextGroup === true, 'a tap on Summaries writes "sumUp": false to config.json (POST /settings)');
   await until(`${on("Summaries")} === 'false'`, "the switch of Summaries is off");
-  await shot("settings-general.png");
-
-  // 1b. General: the Context tab rows of the schema, under Summaries. Group tool calls is on, as config.json says, and a
-  // tap on Verbose writes "contextDetail": "verbose". The bubbles are part of the screen style, so no row.
-  await expect(`['Detail', 'Group tool calls'].every((l) => ${rows}.includes(l)) && !${rows}.includes('Blue bubbles')`, "General shows the rows Detail and Group tool calls, and no Blue bubbles row");
-  await expect(`${on("Group tool calls")} === 'true'`, "Group tool calls is on, as config.json says (GET /settings)");
   // Detail is a dropdown: a native <select> on the iPhone, which CDP cannot tap, so the page picks it.
   await page(`(() => { const s = [...document.querySelectorAll('.page .group .row')].find((r) => r.textContent.startsWith('Detail')).querySelector('select'); s.scrollIntoView({ block: 'center' }); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'verbose'); s.dispatchEvent(new Event('change', { bubbles: true })); return true })()`);
-  await expect(() => json(join(CONFIG, "config.json")).contextDetail === "verbose", 'a tap on Verbose writes "contextDetail": "verbose" to config.json (POST /settings)');
-  await shot("settings-general-context.png");
-  await page(`document.querySelector(".page-back[aria-label='Back to Settings']").scrollIntoView({ block: 'start' })`);
-
-  // 1c. Appearance has only the style choices: the theme, the color, the styles, the custom themes and the fonts.
-  await go(".page-back[aria-label='Back to Settings']", "", `${rows}.length === 0`, "the list of the sections shows again");
-  await go(".row.nav", "Appearance", "!!document.querySelector('.theme-row')", "Appearance opens");
-  await expect(`!['Detail', 'Blue bubbles', 'Group tool calls'].some((l) => ${rows}.includes(l)) && ![...document.querySelectorAll('.page .row')].some((e) => /mine$|default screen/.test(e.textContent))`, "Appearance has no toggles of the Context tab and no Make mine or Back to the default screen");
+  await expect(() => json(join(CONFIG, "config.json")).contextDetail === "verbose", 'a pick of Verbose writes "contextDetail": "verbose" to config.json (POST /settings)');
   await shot("settings-appearance.png");
   await page(`document.querySelector(".page-back[aria-label='Back to Settings']").scrollIntoView({ block: 'start' })`);
-
-  // 2. Usage: the Title bar row, a setting of the phone (phone.json).
-  await go(".page-back[aria-label='Back to Settings']", "", `${rows}.length === 0`, "the list of the sections shows again");
-  await go(".row.nav", "Usage", `${rows}.includes('Title bar')`, "Usage opens");
-  await expect(`${rows}.includes('Title bar')`, "Usage shows the Title bar row");
-  await shot("settings-usage.png");
   await go(".page-back[aria-label='Back to Settings']", "", `${rows}.length === 0`, "the list of the sections shows again");
   await go(".page-back[aria-label=Back]", "", "!document.querySelector('.row.nav')", "the Settings close");
 
@@ -269,13 +260,14 @@ try {
   await until(() => frame("getComputedStyle(document.querySelector('.title')).color === 'rgb(10, 132, 255)'"), "the title of the page is blue");
   assert((await page("window.__same")) === 1, "the phone shows the new color of app.css with no reload");
 
-  // 4. A page larger than 500 KB: /ui gzips it, and it passes the relay.
+  // 4. A page larger than 500 KB: /ui gzips it, and it passes the relay. A slow path to the relay passes it in 50
+  // seconds or more, so the wait for it is longer.
   await version("big-demo", 1);
   const raw = await fetch(`http://127.0.0.1:${PORT}/ui?name=big-demo`);
   const zipped = new Uint8Array(await raw.arrayBuffer());
   assert(raw.headers.get("content-type") === "application/gzip" && zipped.length < 1_000_000 && Bun.gunzipSync(zipped).length > 1_000_000, `/ui sends the large version gzipped (${zipped.length} bytes for ${Bun.gunzipSync(zipped).length})`);
   await customize({ action: "use", screen: "big-demo" });
-  await until("document.querySelector('iframe.own-screen')?.title === 'Large page'", "the phone shows the frame of Large page");
+  await until("document.querySelector('iframe.own-screen')?.title === 'Large page'", "the phone shows the frame of Large page", 120_000);
   await until(() => frame("document.getElementById('size')?.textContent === '1.0 MB of script'"), "the large page runs on the phone");
   assert((await page("document.querySelector('iframe.own-screen').srcdoc.length")) > 1_000_000, "the large page passes the relay whole");
   await shot("screen-large.png");
@@ -428,7 +420,8 @@ try {
       open: () =>
         when(async () => {
           await page("import('/src/api.ts').then((A) => (A.yonder.settings.open(), true))");
-          await go(".row.nav:not(.me)", "Mice", "!!document.querySelector('.page .group .select')", "the Mice section opens");
+          // The Default profile of General is a dropdown.
+          await go(".row.nav:not(.me)", "General", "!!document.querySelector('.page .group .select')", "General opens");
           await page("document.querySelector('.page .group .select').scrollIntoView({ block: 'center' })");
           await tap(".page .group .select");
           await until("!!document.querySelector('.select-menu[data-open] .menu-item')", "the list of the picker opens");
@@ -443,20 +436,20 @@ try {
           await go(".page-back[aria-label=Back]", "", "!document.querySelector('.row.nav')", "the Settings close");
         }),
     },
-    // The page of a CLI over the Agents section: Claude Code, then the first other CLI. Each CLI has
+    // The page of a CLI over the Profiles section: Claude Code, then the first other CLI. Each CLI has
     // its own page.
     ...[0, 1].map((n): Case => ({
       name: `Agent page ${n + 1}`,
       open: async () => {
         await page("import('/src/api.ts').then((A) => (A.yonder.settings.open(), true))");
-        await go(".row.nav:not(.me)", "Mice", "!!document.querySelector('.page .group .row.nav')", "the Mice section opens");
+        await go(".row.nav:not(.me)", "Profiles", "!!document.querySelector('.page .group .row.nav')", "the Profiles section opens");
         await page(`document.querySelectorAll('.page .page .group .row.nav')[${n}].scrollIntoView({ block: 'center' })`);
         await go(`.page .page .group .row.nav:nth-child(${n + 1})`, "", "document.querySelectorAll('.page .page .page .page-title').length === 1", "the page of a CLI opens");
         await Bun.sleep(300);
       },
       rows: ".page .page .page .group .row",
       close: async () => {
-        await go(".page-back[aria-label='Back to Mice']", "", "!document.querySelector('.page .page .page')", "the page of the CLI closes");
+        await go(".page-back[aria-label='Back to Profiles']", "", "!document.querySelector('.page .page .page')", "the page of the CLI closes");
         await page(`document.querySelector(".page-back[aria-label='Back to Settings']").scrollIntoView({ block: 'start' })`);
         await go(".page-back[aria-label='Back to Settings']", "", `${rows}.length === 0`, "the list of the sections shows again");
         await go(".page-back[aria-label=Back]", "", "!document.querySelector('.row.nav')", "the Settings close");
