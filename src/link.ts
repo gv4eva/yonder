@@ -118,7 +118,7 @@ function connect(p: Pairing, secret?: Bytes, lan?: string): Promise<Connection> 
     const ws = new WebSocket(
       lan
         ? `${lan}/phone?room=${encodeURIComponent(p.room)}`
-        : `${p.relay}/phone?room=${encodeURIComponent(p.room)}&device=${encodeURIComponent(device)}&app=${encodeURIComponent(APP)}&model=${encodeURIComponent(deviceName())}`,
+        : `${p.relay}/phone?room=${encodeURIComponent(p.room)}&device=${encodeURIComponent(device)}&app=${encodeURIComponent(APP)}`,
     );
     ws.binaryType = "arraybuffer";
     // A handshake that does not come in time is lost. An address of the local network that gives none in 1.5 seconds is

@@ -127,17 +127,12 @@
   `https://yonder.so/api/relay/events`. The token is
   `RELAY_STATS_TOKEN` in the `.env` of the site, with the same
   value as `STATS_TOKEN` of the relay.
-  The relay also sends the place of each socket from
-  the headers of Cloudflare: `cf-ipcountry`, and `cf-ipcity`,
-  `cf-iplatitude` and `cf-iplongitude` when the zone adds them. It
-  never sends the IP address. The backstage is in pages (Overview, Map,
-  Sessions, Drops, Accounts), and the Map page puts a dot on a world
-  map for each place. Without the city headers, the dot is at the
-  middle of the country. The Drops page tells what each close code
-  means. The "visitor location
-  headers" managed transform of yonder.so is off: the API token cannot
-  change it, so turn it on in the dashboard (Rules, Transform Rules,
-  Managed Transforms) to get the cities.
+  The relay also sends the country of each socket from
+  the header `cf-ipcountry` of Cloudflare. It never sends the IP
+  address, the city, a position or the model of the device. The
+  backstage is in pages (Overview, Map, Sessions, Drops, Accounts), and
+  the Map page puts a dot at the middle of each country. The Drops page
+  tells what each close code means.
   A planned stop of the bridge closes its relay socket
   with the code 4002: "The bridge restarts" (`restart_bridge`, and
   `rebuild_app` when `bridge/` changed) or "The bridge stopped" (SIGTERM

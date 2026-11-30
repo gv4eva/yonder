@@ -72,12 +72,12 @@ this document in the same commit.
 - On the same local network, the phone talks to the computer directly, and
   no message goes to the relay.
 - The relay sees the IP addresses, the room, the public keys, the size and
-  the time of each message, the app version and the device model. It keeps
+  the time of each message and the app version. It keeps
   them in memory only, and writes no log (`relay/main.ts`).
 - For each connection, the relay sends a record to yonder.so: the room, the
-  role, the device, the app version, the model, the times, the close
-  reason, and the country, city, latitude and longitude from Cloudflare. It
-  does not send the IP address. yonder.so deletes these records after 90
+  role, a short ID of the phone, the app version, the times, the close
+  reason, and the country from Cloudflare. It does not send the IP address,
+  the city or a position. yonder.so deletes these records after 90
   days. They have no link to an account.
 - The relay sends the records with a token. That token cannot read the
   stats of the records. Only staff of yonder.so can read them.

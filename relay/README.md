@@ -20,8 +20,8 @@ messages do not go through our server.
   the message.
 - **The token of your computer.** The room of your computer is a hash of it.
   A relay with the token can take the room, but it cannot read the messages.
-- **The app version and the model of each device, and a short ID of each
-  phone.** It uses them only for the statistics.
+- **The app version of each device, and a short ID of each phone.** It uses
+  them only for the statistics.
 - **The requests of a Claude connector.** The Claude app on the web, the
   phone or the desktop can use the tools of Yonder through an address such
   as `https://tunnel.yonder.so/<id>/mcp`. Claude's servers cannot encrypt
@@ -90,15 +90,15 @@ Each one sees only its own messages.
 ## Statistics
 
 With `STATS_URL` set, the relay sends the open and the close of each
-connection to that server: the room, the app version, the model and the short
-ID of the phone. `compose.yml` does not set it, so your relay sends nothing.
+connection to that server: the room, the app version and the short ID of the
+phone. `compose.yml` does not set it, so your relay sends nothing.
 
-Our relay sends these events to yonder.so, with the country, the city and its
-map position that Cloudflare finds from the IP address. The events never hold
-the IP address. We use them to count the usage and to find problems. See the
+Our relay sends these events to yonder.so, with the country that Cloudflare
+finds from the IP address. The events never hold the IP address, the city or a
+position. We use them to count the usage and to find problems. See the
 [privacy policy](https://yonder.so/privacy/).
 
-Behind Caddy, the relay gets no country or city. Only Cloudflare adds them.
+Behind Caddy, the relay gets no country. Only Cloudflare adds it.
 
 ## License
 
