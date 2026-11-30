@@ -96,7 +96,10 @@ type Tool = { name: string; description?: string; inputSchema: Record<string, un
 
 // The pin of the phone, for get_location: one fix while the app is in use, with no tracking. The phone asks the user
 // for the permission the first time. A fix of up to 15 seconds ago is good enough for "log this spot".
-export const locate = () =>
+// iOS can answer at once with kCLErrorLocationUnknown (POSITION_UNAVAILABLE), for example indoors or just after the
+// phone wakes, and Core Location keeps trying after it. So the app asks once more after 2 seconds, without GPS and
+// with a fix of up to 1 minute ago. accuracy_meters then shows how near the pin is (YONDER-1J).
+export const locate = (retry = true): Promise<string> =>
   new Promise<string>((done, fail) =>
     navigator.geolocation.getCurrentPosition(
       ({ coords: c, timestamp }) => {
@@ -104,10 +107,12 @@ export const locate = () =>
         done(JSON.stringify({ latitude: c.latitude, longitude: c.longitude, accuracy_meters: Math.round(c.accuracy), at: new Date(timestamp).toISOString(), map: `https://maps.apple.com/?ll=${pin}&q=${pin}` }));
       },
       (e) =>
-        fail(new Error(e.code === e.PERMISSION_DENIED
-          ? "The user did not allow the location. They can turn on Location for Yonder in the Settings of the phone."
-          : `The phone could not get its location (${e.message}). If its screen is locked, the user can unlock it with Yonder open and try again.`)),
-      { enableHighAccuracy: true, timeout: 20_000, maximumAge: 15_000 },
+        retry && e.code === e.POSITION_UNAVAILABLE
+          ? void setTimeout(() => locate(false).then(done, fail), 2000)
+          : fail(new Error(e.code === e.PERMISSION_DENIED
+            ? "The user did not allow the location. They can turn on Location for Yonder in the Settings of the phone."
+            : `The phone could not get its location (${e.message}). If its screen is locked, the user can unlock it with Yonder open and try again.`)),
+      retry ? { enableHighAccuracy: true, timeout: 20_000, maximumAge: 15_000 } : { enableHighAccuracy: false, timeout: 15_000, maximumAge: 60_000 },
     ),
   );
 // The pin with its place name and address from the bridge, which also writes the ask to location.log. An older
