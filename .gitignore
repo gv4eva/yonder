@@ -17,3 +17,5 @@ windows/out
 /.github/workflows/promote.yml
 /docs/open-source.md
 CLAUDE.local.md
+# Local notes of a maintainer: never committed or pushed (the maintainers' pre-push hook refuses them too).
+/docs/local/
