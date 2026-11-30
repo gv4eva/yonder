@@ -764,6 +764,14 @@
   loads them itself, through `--plugin-dir`. Each other CLI gets the
   list (`skills/INDEX.md`) in its prompt, and a skill name at the start
   of a prompt becomes the order to read the file of the skill.
+  Yonder's own skills are built in. The bridge writes them again at
+  each start, and it keeps the list of the files that it wrote in
+  `skills/.built-in.json`. A file of that list that the new bridge does
+  not have goes at the start, with its folder when that is empty, so an
+  update removes a skill. A file of the user stays. Each agent gets the
+  rule (`rule`) that it never changes a built-in skill: a change that the
+  user asks for is a new skill with a new name. `skills/INDEX.md` marks
+  each built-in skill.
   `GET /skills` gives the skills and the pointers. `POST /skills` with
   `{"cli","on"}` writes or removes the pointer of a CLI: one skill
   `yonder` in its skills folder, for the sessions that the user starts
