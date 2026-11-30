@@ -75,7 +75,7 @@ folder.
   (`bypassPermissions`, `auto` or `acceptEdits`), `sumUp` (the Summaries
   row), `contextDetail` (`"minimal"`, `"normal"` or `"verbose"`) and
   `contextGroup` (the Context tab rows of Appearance), `accent` (the
-  Color row of Appearance: `""` or a hex color), `steer` (the Steer row), `walkieTalkie` (`true` or `false`) and `speechModel` (a path, see Walkie-talkie), `cli` and `clis` (the Agents tab),
+  Color row of Appearance: `""` or a hex color), `steer` (the Steer row), `channel` (`production` or `staging`: Stable or Beta of the Updates row), `walkieTalkie` (`true` or `false`) and `speechModel` (a path, see Walkie-talkie), `cli` and `clis` (the Agents tab),
   `projectProfiles` (the default profile of each project in an older version, see Profiles),
   `workspaces` (see Workspaces),
   `defaultFolder`, `agentName`, `agentNaming`, `appDays` and `fileDays`,

@@ -750,10 +750,12 @@ These gates check each release before it uploads.
   files come from the bucket. The Mac JSON of the update server also
   links to GitHub. `promote.ts` makes the release a full release, so
   `releases/latest` on GitHub is the newest production version.
-- One build serves both channels. A copy follows `production`
-  (`channel.json`), or `staging` with `"channel": "staging"` in
-  `~/.config/yonder/config.json`, for a tester. The Mac updater and the
-  Linux and Windows bridge read it at each check. The APK always asks
+- One build serves both channels. Settings › General › Updates picks
+  Stable (`production`, the default of `channel.json`) or Beta
+  (`staging`, the newest builds first, which can have bugs). The row
+  writes `channel` to `~/.config/yonder/config.json`. The Mac updater and
+  the Linux and Windows bridge read it at each check, and Settings shows
+  the channel next to the version: "1362 · Beta · faacad2". The APK always asks
   `staging`, because production on Android is Google Play. A name of
   download.yonder.so with no version gives the newest production version
   of its platform, else the newest staging one (`resolve` in
@@ -836,6 +838,13 @@ These gates check each release before it uploads.
   all` gives the version before back to the Mac, Linux and Windows (after
   a tap on each copy). The stores and Android cannot go back: revert the
   pull request on `dev`, and run `bun run release` again.
+- GitHub Releases is the changelog. Each staging build makes its release
+  `v<version>` as a pre-release, with the notes that GitHub makes from
+  the titles of the merged pull requests (`github-release.ts`). The
+  promotion makes it a full release with the notes of all the pull
+  requests since the last stable release (`promote.ts`). "What's new" in
+  Settings › General and on yonder.so opens
+  https://github.com/heyyonder/yonder/releases.
 - No MCP tool releases, because a user of Yonder never releases Yonder.
   The maintainers keep a skill `release` outside this repository, which
   gives an agent the steps.

@@ -86,7 +86,12 @@ async function updateServer() {
   }
   const { REPO } = await import("./github-release");
   if (dry) console.log(`  would make the release v${version} of ${REPO} a full release`);
-  else execFileSync("gh", ["release", "edit", `v${version}`, "--repo", REPO, "--prerelease=false", "--latest"], { stdio: "inherit" });
+  else {
+    // The notes of the stable release: each merged pull request since the last stable release (GitHub's generated
+    // notes start from the latest full release), so the Releases page is the changelog.
+    const notes = JSON.parse(execFileSync("gh", ["api", `repos/${REPO}/releases/generate-notes`, "-f", `tag_name=v${version}`], { encoding: "utf8" })).body;
+    execFileSync("gh", ["release", "edit", `v${version}`, "--repo", REPO, "--prerelease=false", "--latest", "--notes", notes], { stdio: "inherit" });
+  }
 }
 
 async function appStore() {
