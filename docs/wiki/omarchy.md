@@ -14,8 +14,8 @@ has run it on a real Omarchy computer yet.
   (`omarchy/install.sh`, also for a server: see "Linux server"). It puts the bridge and `dist/` in
   `~/.local/share/yonder`, the `yonder` command in `~/.local/bin`, and
   the service in `~/.config/systemd/user`. It adds the launcher, the key
-  Super + Y in `~/.config/hypr/bindings.lua`, and a command module in the
-  bar (through `omarchy-shell-config`). Then it shows the QR code for the
+  Super + Y in `~/.config/hypr/bindings.lua`, and the bar widget (the
+  plugin `heyyonder/omarchy-yonder`, through `omarchy plugin add`). Then it shows the QR code for the
   phone. A second run updates it, and `yonder uninstall` removes it. The
   settings and the pairings stay in `~/.config/yonder`. The bridge also
   runs it by itself for each new version ("Updates itself" in "Linux
@@ -69,12 +69,30 @@ has run it on a real Omarchy computer yet.
   (Server-Sent Events, with the idle timeout of Bun off). With no window,
   `yonder call` opens one, waits until it listens, and sends the key
   again. On the Mac, Rust sends the same event (the key of the call).
-- **The bar:** a `command` module in `~/.config/omarchy/shell.json` runs
-  `yonder status` every 3 seconds (`GET /status`): the microphone glyph
-  of Omarchy (󰍬), then the running agents, `?` and the agents that wait
-  on the user, and `✓` and the new results. The class `active` lights it
-  during a call. A click starts or ends the call, a right click opens
-  the window, and a middle click shows the QR code in a terminal.
+- **The bar:** the widget is the Omarchy plugin `so.yonder.bar`, in its
+  own public repository `heyyonder/omarchy-yonder`, because
+  `omarchy plugin add` and the plugin store clone a whole repository and
+  read `manifest.json` at its root. The widget runs `yonder status`
+  every 3 seconds (`GET /status`): the microphone glyph of Omarchy (󰍬),
+  then the running agents, `?` and the agents that wait on the user, and
+  `✓` and the new results. The class `active` lights it during a call.
+  A click starts or ends the call, a right click opens the window, and a
+  middle click shows the QR code in a terminal. When Yonder is not
+  installed, the widget shows `!`, and a click opens a terminal that
+  shows the installer command and runs it after Enter. So
+  `omarchy plugin add` alone is enough to start.
+- **The widget and install.sh:** a first install adds the plugin
+  (`omarchy plugin add … --enable --yes`). An update from the bridge
+  adds it only in place of the old `command` module with the id
+  `yonder` in `~/.config/omarchy/shell.json` (the installers before the
+  plugin), and then removes that module, so the bar never shows two
+  Yonder items. A widget that the user removed stays removed. An SSH
+  session and the update of the bridge have no `OMARCHY_PATH`, and
+  `omarchy-shell-config` stops on it under `set -u`. So the installer
+  sets it: `/usr/share/omarchy` for the Omarchy package, else
+  `~/.local/share/omarchy`. Before this, the old module came only from
+  a run in an Omarchy terminal. `yonder uninstall` removes
+  the plugin and the old module.
 - **The call state:** the window pings `POST /awake` each minute during
   a call, as the phone does, and `/awake?end` at the end. The bridge then
   holds `systemd-inhibit --what=sleep` (not `idle`, so the screen still
@@ -165,6 +183,13 @@ KDE Plasma, Xfce and others. Same build, same `omarchy/install.sh`, same
   `bun run check-bridge` checks that the call key reaches only the
   newest window. Not checked: a real Linux desktop, the real
   `gsettings`, the browsers, the terminals and `wmctrl`.
+- **Checked on Omarchy 4.5.0** (aarch64, in a VM): the bar widget and
+  its install. A first install adds the plugin. An update as the bridge
+  runs it replaces the old module with the plugin. An update does not
+  add a widget that the user removed. `yonder uninstall` removes the
+  plugin. The widget shows the counts, its tooltip, red during a call,
+  and `!` when Yonder is missing. Each click runs its command, and the
+  install terminal installs Yonder after Enter.
 
 ## Linux server
 
@@ -185,7 +210,7 @@ only a Mac with a window.
   does not count), and no active `graphical-session.target` of the user.
   `YONDER_SERVER=1` forces it, and a second run keeps it ("Other Linux
   desktops"). In server mode the installer adds no launcher, no key and
-  no module of the bar.
+  no widget in the bar.
 - **The service on a server:** the installer writes `yonder.service`
   with `WantedBy=default.target` and without `graphical-session.target`,
   which never starts on a server. It puts the `PATH` of the install
