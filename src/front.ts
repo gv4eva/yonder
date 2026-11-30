@@ -104,10 +104,12 @@ const touched = new WeakSet<EventTarget>();
 addEventListener("input", (e) => e.target && touched.add(e.target), { capture: true, passive: true });
 // A field of a page of the Settings (.page) shows a saved value, so it counts only after the user typed in it. Else the
 // saved values there, such as the theme and the word for agents, hold each update of the Mac while the Settings are
-// open, and the user sees old Settings.
+// open, and the user sees old Settings. A hidden field, such as the text area that takes Cmd+V with no field in focus
+// (`pad` in src/App.tsx), holds no text of the user: letters that the user types after that Cmd+V stay in it, and they
+// held each new screen of the Mac until the app started again.
 export const typed = () =>
   [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("textarea, input")].some(
-    (el) => (el.tagName === "TEXTAREA" || TEXT.has(el.type)) && !!el.value.trim() && (!el.closest(".page") || touched.has(el)),
+    (el) => (el.tagName === "TEXTAREA" || TEXT.has(el.type)) && !!el.value.trim() && !el.closest("[aria-hidden=true]") && (!el.closest(".page") || touched.has(el)),
   );
 // True when a new load of the page shows the same screen. The app opens the same tab and agent again (`resume` in
 // App.tsx), but not the text of a box, a dialog, a menu, the settings, the talk view or the place of a list. A
