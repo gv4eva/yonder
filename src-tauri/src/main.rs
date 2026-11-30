@@ -865,6 +865,8 @@ fn stop_bridge() {
 /// restarts into it only after a click on Update: a native update never installs by itself. Check asks the update
 /// server, not the bridge: a copy for other Macs has no version of the source. The app of `install-app` gets its
 /// updates from this repository (`rebuild_app`), so it has no updater plugin and gets null.
+/// A check that finds another version than the one that downloads starts its download, and the old one stops. So a
+/// click installs the version of the last check, not the first version that the app saw, hours before.
 #[tauri::command]
 async fn check_update(app: AppHandle) -> Result<Option<String>, String> {
     if option_env!("YONDER_RELEASE").is_none() {
@@ -872,8 +874,13 @@ async fn check_update(app: AppHandle) -> Result<Option<String>, String> {
     }
     let update = updater(&app)?.check().await.map_err(|e| e.to_string())?;
     let version = update.as_ref().map(|u| u.version.clone());
-    if let Some(update) = update {
-        start_install(app, update);
+    // After a click, install_update chose the version, and the restart comes in a few seconds.
+    if !NOW.load(Ordering::SeqCst) {
+        match update {
+            Some(update) => start_install(app, update),
+            // No update now, such as after a pick of the installed version in Settings: the download stops.
+            None => STAGED.lock().unwrap().clear(),
+        }
     }
     Ok(version)
 }
@@ -884,18 +891,23 @@ async fn check_update(app: AppHandle) -> Result<Option<String>, String> {
 fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, String> {
     use tauri_plugin_updater::UpdaterExt;
     let channel: serde_json::Value = serde_json::from_str(include_str!("../../channel.json")).map_err(|e| e.to_string())?;
-    // A tester sets "channel": "staging" in ~/.config/yonder/config.json. One build serves both channels.
-    let tester = std::env::var_os("HOME")
+    let config = std::env::var_os("HOME")
         .and_then(|home| std::fs::read(Path::new(&home).join(".config/yonder/config.json")).ok())
         .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
-        .is_some_and(|config| config["channel"] == "staging");
+        .unwrap_or_default();
+    // A tester sets "channel": "staging" in ~/.config/yonder/config.json. One build serves both channels.
+    let tester = config["channel"] == "staging";
+    // "build": the version that the user picked in Settings, such as "1390". Empty is the newest. The server reads it.
+    let want = config["build"].as_str().filter(|v| !v.is_empty() && v.chars().all(|c| c.is_ascii_digit() || c == '.')).unwrap_or_default();
     let feed = format!(
-        "{}/{}/mac?id={}&v={{{{current_version}}}}",
+        "{}/{}/mac?id={}&v={{{{current_version}}}}&want={want}",
         channel["server"].as_str().unwrap_or_default(),
         if tester { "staging" } else { channel["channel"].as_str().unwrap_or_default() },
         install_id()
     );
-    let endpoints = [feed.as_str(), "https://download.yonder.so/latest.json"].iter().filter_map(|u| u.parse().ok()).collect();
+    // latest.json gives only the newest version, so a picked version asks only the server.
+    let fallback = if want.is_empty() { "https://download.yonder.so/latest.json" } else { "" };
+    let endpoints = [feed.as_str(), fallback].iter().filter_map(|u| u.parse().ok()).collect();
     app.updater_builder()
         .endpoints(endpoints)
         .map_err(|e| e.to_string())?
@@ -927,8 +939,9 @@ fn install_id() -> String {
     id
 }
 
-// An update downloads now, or waits for the restart (`install`). Two checks or clicks do not download it two times.
-static INSTALLING: AtomicBool = AtomicBool::new(false);
+// The version that downloads now or waits for the restart (`install`), or "" for none. Two checks or clicks do not
+// download one version two times, and a download of another version stops the old one.
+static STAGED: Mutex<String> = Mutex::new(String::new());
 // A click on Update: the only start of a restart into an update.
 static NOW: AtomicBool = AtomicBool::new(false);
 // The restart after an update (`reopen`): Some((behind the app in front, with the window hidden)).
@@ -936,27 +949,42 @@ static REOPEN: Mutex<Option<(bool, bool)>> = Mutex::new(None);
 
 /// A click on "Update available" restarts into the new version at once: the whole app, with the bridge and the front
 /// end. The update has the signature of the key in `plugins.updater` of tauri.conf.json, and release.ts makes it.
+/// The click asks the server again first, so it installs the version that the server gives now: a release after the
+/// download, or the version picked in Settings. NOW comes after the check, else the old download restarts first.
 #[tauri::command]
 async fn install_update(app: AppHandle) -> Result<(), String> {
-    NOW.store(true, Ordering::SeqCst);
-    if INSTALLING.load(Ordering::SeqCst) {
-        return Ok(());
+    match updater(&app)?.check().await {
+        Ok(Some(update)) => start_install(app, update),
+        Ok(None) => {
+            STAGED.lock().unwrap().clear();
+            return Ok(());
+        }
+        // No answer: the version that downloaded before still installs.
+        Err(e) if STAGED.lock().unwrap().is_empty() => return Err(e.to_string()),
+        Err(_) => {}
     }
-    let Some(update) = updater(&app)?.check().await.map_err(|e| e.to_string())? else { return Ok(()) };
-    start_install(app, update);
+    NOW.store(true, Ordering::SeqCst);
     Ok(())
 }
 
 fn start_install(app: AppHandle, update: tauri_plugin_updater::Update) {
-    if INSTALLING.swap(true, Ordering::SeqCst) {
-        return;
+    let version = update.version.clone();
+    {
+        let mut staged = STAGED.lock().unwrap();
+        if *staged == version {
+            return;
+        }
+        *staged = version.clone();
     }
     thread::spawn(move || {
         if let Err(e) = tauri::async_runtime::block_on(install(&app, update)) {
-            // The next check, 10 minutes later, tries again.
+            // The next check, a minute later, tries again.
             log(&format!("the update failed: {e}"));
-            NOW.store(false, Ordering::SeqCst);
-            INSTALLING.store(false, Ordering::SeqCst);
+            let mut staged = STAGED.lock().unwrap();
+            if *staged == version {
+                staged.clear();
+                NOW.store(false, Ordering::SeqCst);
+            }
         }
     });
 }
@@ -969,11 +997,16 @@ async fn install(app: &AppHandle, update: tauri_plugin_updater::Update) -> Resul
     let bytes = update.download(|_, _| {}, || {}).await?;
     let live = || WAKE.lock().map_or(false, |w| w.live);
     let window = || app.get_webview_window("main");
+    let old = || *STAGED.lock().unwrap() != update.version;
     loop {
+        if old() {
+            log(&format!("version {} is old, so it does not install", update.version));
+            return Ok(());
+        }
         if !live() && NOW.load(Ordering::SeqCst) {
             let _ = app.emit("updating", &update.version);
             thread::sleep(Duration::from_secs(3));
-            if !live() {
+            if !live() && !old() {
                 break;
             }
         }

@@ -21,8 +21,14 @@ Yonder to Applications?". Click **Move to Applications**: only there can
 Yonder update itself.
 
 The Mac app downloads each update by itself. It installs the update only
-after a click on **Update available**. The app installs only an update
-that the release key of Yonder signs.
+after a click on **Update available**. The click installs the newest
+version at that moment, so one click is enough. The app installs only an
+update that the release key of Yonder signs.
+
+To stay on one build, type its number in **Settings › General › Build**,
+such as 1390. Yonder then installs that build, also an older one, and
+keeps it. A number with no Mac release changes nothing. Clear the field
+to get each new build again.
 
 ## Permissions
 

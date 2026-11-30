@@ -49,6 +49,9 @@ Claude Code, Hermes or another CLI from the Agents tab of the phone.
   itself. **Settings › General** then says that the version is ready:
   click **Update** there, or run `yonder update`. The **Update** button
   installs only an update that the release key signed.
+- To stay on one build, type its number in **Settings › General ›
+  Build**, such as 1390. Clear the field to get each new build again.
+  `yonder update` always installs the newest version.
 - Dictation uses Voxtype. The installer installs it when it is missing.
 
 ## The `yonder` command

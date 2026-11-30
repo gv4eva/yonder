@@ -17,11 +17,18 @@ export function bucket(id?: string | null) {
   return h % 100;
 }
 
+// The version that the user picked in Settings ("build" in config.json) as "3.0.N", or undefined for the newest. The
+// user types the build number N, as Settings shows it, or the full version. Only this form goes into a key of the bucket.
+export const wanted = (v?: string | null) => (!v ? undefined : /^\d+$/.test(v) ? `3.0.${v}` : /^\d+\.\d+\.\d+$/.test(v) ? v : undefined);
+
 // The version for one install, and whether it is a rollback: older than the version of the install (`have`), which the
-// install takes only because of the mark. undefined: no update. An install under the minimum always gets the version
-// out now. A stopped rollout, and an install outside the percent, get the version before.
-export function pick(feed: Feed | undefined, id?: string | null, have?: string | null): { version: string; rollback: boolean } | undefined {
+// install takes only because of the mark. undefined: no update. A picked version (`want`) comes before the rollout, the
+// stop switch and the rollback, because the user chose it, but never one under the minimum: the minimum then moves the
+// install again, so it would go up and down. An install under the minimum always gets the version out now. A stopped
+// rollout, and an install outside the percent, get the version before.
+export function pick(feed: Feed | undefined, id?: string | null, have?: string | null, want?: string): { version: string; rollback: boolean } | undefined {
   if (!feed?.version) return;
+  if (want && !(feed.min && newer(feed.min, want))) return want === have ? undefined : { version: want, rollback: !!have && newer(have, want) };
   let version = feed.version;
   const below = !!have && !!feed.min && newer(feed.min, have);
   if (!below && (feed.halted || bucket(id) >= feed.percent)) {

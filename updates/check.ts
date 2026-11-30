@@ -1,5 +1,5 @@
 // The free check of the rules of the update server (pick.ts): `bun updates/check.ts`. No network.
-import { accept, bucket, pick, text, type Feed } from "./pick";
+import { accept, bucket, pick, text, wanted, type Feed } from "./pick";
 import { FIRST, link, resolve } from "./worker";
 
 let failed = 0;
@@ -26,6 +26,14 @@ ok(pick(feed({}), "x", "2.84.0")?.rollback === false, "an older version without 
 const back = pick(feed({ version: "2.82.425", previous: "2.83.430", rollback: true }), "x", "2.83.430");
 ok(back?.version === "2.82.425" && back.rollback, "rollback: an install of the bad version goes back");
 ok(pick(feed({ version: "2.82.425", rollback: true }), "x", "2.82.425")?.rollback === false, "rollback: an install of that version stays");
+
+// A version that the user picked in Settings ("build" in config.json).
+ok(wanted("1390") === "3.0.1390" && wanted("3.0.1390") === "3.0.1390" && wanted("") === undefined && wanted("../x") === undefined && wanted("3.0") === undefined, "a picked build: N or the full version, nothing else");
+ok(pick(feed({}), "x", "2.82.425", "2.82.420")?.version === "2.82.420" && pick(feed({}), "x", "2.82.425", "2.82.420")?.rollback === true, "a picked older version comes with the rollback mark");
+ok(pick(feed({ percent: 0, halted: true }), "x", "2.80.0", "2.83.500")?.version === "2.83.500", "a picked version comes before the percent and the stop switch");
+ok(pick(feed({}), "x", "2.82.420", "2.82.420") === undefined, "the picked version is installed: no update");
+ok(pick(feed({ min: "2.82.0" }), "x", "2.82.425", "2.81.0")?.version === "2.83.430", "a picked version under the minimum: the version out now");
+ok(accept(text(pick(feed({}), "x", "2.83.430", "2.82.400")!), "2.83.430") === "2.82.400", "Linux and Windows go back to a picked older version");
 
 ok(text({ version: "2.83.430", rollback: false }) === "2.83.430\n" && text({ version: "2.82.425", rollback: true }) === "2.82.425\nrollback\n", "the text answer");
 ok(accept("2.83.430\n", "2.82.425") === "2.83.430", "accept a newer version");
