@@ -10,7 +10,7 @@ import { loadPairing, loadPairings, pickMac, switchPairing } from "./link";
 // so they stay in the localStorage of each device and never go into phone.json, which all the phones and the Mac app of
 // a computer share. Else a change on one phone goes to every phone through phone.json, every phone can tell each
 // computer to forget the others, and other_computer then finds no computer.
-// `onboarded` is "on" when the questions of the first run (src/Setup.tsx) ended or were skipped, once for each computer.
+// `onboarded` is "on" when the Agent and the Look steps of the first run (src/Setup.tsx) ended or were skipped, once for each computer.
 // `push` is the Notifications switch of the iPhone (src/bridge.ts), so that an agent on the Mac can turn the pushes off.
 export const KEYS = ["ui", "theme", "chatFont", "chatSize", "summaryFont", "summarySize", "usageBar", "voiceProvider", "stt", "appsView", "onboarded", "push"];
 // phone.json at the last sync, to tell a change in the file from a change on this phone. Each computer has its own

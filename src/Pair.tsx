@@ -1,19 +1,16 @@
-// The first screen of the phone app, until it has a pairing: scan the QR code of the pair button
-// or File > Pair Phone on the Mac. A device with no camera, such as the simulator, can paste the link
+// The first screen of the phone app, until it has a pairing: the link of the computer app, and the scan of the QR code
+// of the Welcome screen or of File > Pair Phone on the Mac. A device with no camera, such as the simulator, can paste the link
 // of the code instead (bun run sim, bun run emu). See docs/wiki/phone.md.
 import { useState } from "react";
 import { onBackButtonPress } from "@tauri-apps/api/app";
-import { cancel, checkPermissions, Format, requestPermissions, scan } from "@tauri-apps/plugin-barcode-scanner";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { cancel, Format, requestPermissions, scan } from "@tauri-apps/plugin-barcode-scanner";
 import { android, isPaired, useReport } from "./bridge";
-import { Icon } from "./icons";
-import { Step } from "./Setup";
 import { pair, switchPairing } from "./link";
 import { word } from "./names";
 // ?inline puts the picture in the JS, as in src/Empty.tsx.
 import bird from "./empty/wave.svg?inline";
 
-const DOWNLOAD = "https://yonder.so/download";
+const DOWNLOAD = "yonder.so/download";
 
 // Stops the scan that runs: the X of the scan view, and the back gesture of Android.
 let stopScan = () => {};
@@ -51,7 +48,7 @@ export function Pair({ onCancel }: { onCancel?: () => void }) {
   const [paired, setPaired] = useState(false);
   const [error, setError] = useState("");
   useReport(error);
-  // The field for the link shows only after a scan fails, for example with no camera.
+  // The field for the link shows after a scan that gave no code: no camera, a refusal, or a close of the scanner.
   const [paste, setPaste] = useState(false);
   const [scanning, setScanning] = useState(false);
 
@@ -77,10 +74,8 @@ export function Pair({ onCancel }: { onCancel?: () => void }) {
     } catch (e) {
       const message = String((e as Error).message ?? e);
       // The X of the scan view is not an error.
-      if (message !== "cancelled") {
-        setError(message);
-        setPaste(true);
-      }
+      if (message !== "cancelled") setError(message);
+      setPaste(true);
       setBusy(false);
     }
   }
@@ -94,34 +89,18 @@ export function Pair({ onCancel }: { onCancel?: () => void }) {
     }
   }
 
-  // Before the camera alert of the system, one screen gives the reason, with only Continue (Apple's rule, src/Setup.tsx).
-  const [prime, setPrime] = useState(false);
   const [copied, setCopied] = useState(false);
-  const start = async () => {
-    const state = await checkPermissions().catch(() => "granted");
-    if (state === "prompt" || state === "prompt-with-rationale") setPrime(true);
-    else void run(scanAndConnect);
-  };
-  const copy = () => {
-    void navigator.clipboard?.writeText(DOWNLOAD).catch(() => {});
+  // The share sheet of the system sends the link to the computer. A web view with no share sheet, such as the one of
+  // Android, copies the link.
+  const share = () => {
+    if (navigator.share) return void navigator.share({ url: `https://${DOWNLOAD}` }).catch(() => {});
+    void navigator.clipboard?.writeText(`https://${DOWNLOAD}`).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
   };
-  if (prime)
-    return (
-      <Step
-        icon="camera"
-        title="Scan the code on your computer"
-        text="Yonder uses the camera to read the pairing code."
-        foot={
-          <button className="setup-main" onClick={() => (setPrime(false), void run(scanAndConnect))}>
-            Continue
-          </button>
-        }
-      />
-    );
 
-  // The camera of the scan shows through this view (see .scan-view in app.css).
+  // The camera of the scan shows through this view (see .scan-view in app.css). Android puts its own camera over the
+  // page, so this view shows on the iPhone only. The alert of the system gives the reason for the camera.
   if (scanning)
     return (
       <div className="scan-view">
@@ -129,6 +108,11 @@ export function Pair({ onCancel }: { onCancel?: () => void }) {
           <svg viewBox="0 0 24 24" aria-hidden>
             <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
           </svg>
+        </button>
+        <i className="scan-frame" />
+        <p>Point at the code on your computer</p>
+        <button className="scan-link" onClick={() => stopScan()}>
+          Enter the link
         </button>
       </div>
     );
@@ -139,36 +123,15 @@ export function Pair({ onCancel }: { onCancel?: () => void }) {
       <img className="logo" src={bird} alt="" draggable={false} />
       <h1>Yonder</h1>
       <p>Talk to your {word.many} from anywhere.</p>
-      {/* How it works, in three steps. The link is plain, to type it on the computer, and Copy, Text it and Email it
-          send it there. */}
-      <ol className="pair-steps">
-        <li>
-          <b>1</b>Install Yonder on your computer
-        </li>
-        <li className="pair-get">
-          <span className="pair-url">
-            <span>yonder.so/download</span>
-            <button onClick={copy}>{copied ? "Copied" : "Copy"}</button>
-          </span>
-          <span className="pair-send">
-            <button onClick={() => void openUrl(`sms:&body=${encodeURIComponent(DOWNLOAD)}`).catch(() => {})}>
-              <Icon name="message" size={17} />
-              Text it
-            </button>
-            <button onClick={() => void openUrl(`mailto:?subject=Install%20Yonder&body=${encodeURIComponent(DOWNLOAD)}`).catch(() => {})}>
-              <Icon name="mail" size={17} />
-              Email it
-            </button>
-          </span>
-        </li>
-        <li>
-          <b>2</b>Scan the code
-        </li>
-        <li>
-          <b>3</b>Connect your {word.one}
-        </li>
-      </ol>
-      <button className="scan" onClick={() => void start()} disabled={busy}>
+      {/* The computer comes first: its link is plain, to type it there, and Share sends it there. */}
+      <span className="pair-url">
+        <span>
+          <small>For your computer</small>
+          {DOWNLOAD}
+        </span>
+        <button onClick={share}>{copied ? "Copied" : "Share"}</button>
+      </span>
+      <button className="scan" onClick={() => void run(scanAndConnect)} disabled={busy}>
         {paired ? "Paired" : busy ? "Pairing…" : "Scan the code"}
       </button>
       {onCancel && (

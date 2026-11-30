@@ -1,63 +1,36 @@
-// The first run after the pairing (docs/wiki/mac-app.md, "The first run"): folder access on the Mac, the questions that pick a
-// built-in screen, the CLI and the permission mode, the summary "Your Yonder", the sign-in of the CLI, then the
-// permissions of the phone, each with its reason first. Each step that is done already is skipped.
+// The first run after the pairing (docs/wiki/mac-app.md, "The first run"): folder access on the Mac, the agent (the CLI
+// of new tasks, which Yonder finds on the computer), the look, the sign-in of the CLI, then the notifications of the
+// phone. Each step that is done already is skipped. The setup asks no question that the computer can answer.
+//
+// The phone asks for the microphone, the photos and the location at their first use, not here.
 //
 // Apple's rule for a screen before a system alert: one button, "Continue", and no other action (HIG, "Accessing
-// private data"). So the permission steps have no Skip. Each one goes on after Allow or Don't Allow.
+// private data"). So the notifications step has no Skip. It goes on after Allow or Don't Allow.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { invoke } from "@tauri-apps/api/core";
 import { yonder } from "./api";
-import { android, bridgeFetch, phone, pushOn, setPush, type Cli } from "./bridge";
+import { bridgeFetch, phone, pushOn, setPush, type Cli } from "./bridge";
 import { Icon, type IconName } from "./icons";
-import { pickScreen, SAMPLES } from "./look";
+import { DEFAULT, lookId, pickScreen, SAMPLES, useLook } from "./look";
 import { colorsOf, Swatch } from "./Looks";
 import { syncPhoneConfig } from "./phone-config";
-import { locate } from "./voice";
 
-type Opt = [label: string, icon: IconName];
-type Answers = Record<string, number>;
 // `agent`: the ID of the agent that sets up the rest, so the app opens its chat when the setup ends.
 export type Picked = { screen?: string; cli?: string; mode?: string; agent?: string };
 
-// The questions. Each answer picks the next question.
-const Q: Record<string, { t: string; o: (a: Answers) => Opt[] }> = {
-  q1: { t: "Have you used an AI agent?", o: () => [["No, never", "leaf"], ["A little", "trend"], ["Every day", "zap"]] },
-  pay: { t: "Do you pay for Claude or ChatGPT?", o: () => [["Claude", "message"], ["ChatGPT", "message"], ["Neither", "x"]] },
-  agent: { t: "Which agent do you use?", o: (a) => [["Claude Code", "terminal"], ["Codex", "terminal"], ["Another", "grid"], ...(a.q1 === 1 ? [["None yet", "x"] as Opt] : [])] },
-  which: { t: "Which one?", o: () => [["Gemini", "terminal"], ["Cursor", "terminal"], ["Copilot", "terminal"], ["OpenCode", "terminal"], ["Hermes", "terminal"], ["Grok", "terminal"]] },
-  goal: { t: "What do you want to do most?", o: () => [["Talk to an agent", "mic"], ["Get tasks done", "list"]] },
-  many: { t: "How many agents at once?", o: () => [["One or two", "user"], ["Many", "users"]] },
-};
-const CLI: Record<string, string> = { "Claude Code": "claude", Codex: "codex", Gemini: "antigravity", Cursor: "cursor", Copilot: "copilot", OpenCode: "opencode", Hermes: "hermes", Grok: "grok" };
-const nameOf = (cli: string) => Object.keys(CLI).find((k) => CLI[k] === cli) ?? cli;
-const label = (id: string, a: Answers) => Q[id].o(a)[a[id]]?.[0];
-function next(id: string, a: Answers) {
-  if (id === "q1") return a.q1 === 0 ? "pay" : "agent";
-  if (id === "agent" && label("agent", a) === "Another") return "which";
-  if (id === "agent" || id === "which") return a.q1 === 1 ? "goal" : "many";
-}
-// The answers give a built-in screen (Yonder is no change) and the CLI of new agents. An answer that names no agent
-// ("Neither", "None yet") gives no CLI: agentFor then picks one.
-export function picked(a: Answers): Picked & { plan: boolean } {
-  const screen = a.q1 === 0 ? "big" : a.q1 === 1 ? (a.goal === 0 ? "big" : undefined) : a.many === 1 ? "terminal" : undefined;
-  const name = a.q1 === 0 ? ["Claude Code", "Codex"][a.pay] : label("agent", a) === "Another" ? label("which", a) : label("agent", a);
-  return { screen, cli: CLI[name ?? ""], plan: a.q1 === 0 && a.pay === 2 };
-}
+// The CLIs that the Agent step offers when none is ready. More opens the list of all of them.
+const FIRST = ["claude", "codex", "hermes"];
+const NAMES: Record<string, string> = { claude: "Claude Code", codex: "Codex", hermes: "Hermes" };
+// The built-in styles of the Look step. The other screens are in Settings › Appearance.
+const LOOKS = ["yonder", "terminal", "playful", "big"];
 // A CLI that is installed and signed in on the computer.
 const ready = (c?: Cli) => !!c?.path && !c.error && !!c.account;
-// The agent of "Your Yonder": the pick of the user in the list, then the answer. With neither, the default of the
-// computer when it is ready, then the first CLI that is ready, so a computer with only Hermes gets Hermes. Claude Code
-// is only the proposal for a user who answered and has no CLI yet. After Skip with no CLI that is ready, there is no
-// agent, and Yonder installs nothing. The user can set any CLI in the first run.
-export function agentFor(chosen: string | undefined, answer: string | undefined, skipped: boolean, info?: { cli?: string; clis?: Cli[] }) {
-  const now = info?.clis?.find((c) => c.id === info.cli);
-  return chosen ?? answer ?? (ready(now) ? now!.id : info?.clis?.find(ready)?.id) ?? (skipped ? undefined : "claude");
-}
+// A request of the setup never holds a step for more than 15 s: the step then goes on with what it has.
+const soon = <T,>(p: Promise<T>, ms = 15_000) => Promise.race([p, new Promise<undefined>((r) => setTimeout(r, ms))]);
 
 const post = (path: string, body: object) => bridgeFetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 // One step: an icon, a title, one line, and the buttons at the bottom.
-export function Step({ icon, title, text, children, foot, top }: { icon?: IconName; title: string; text?: ReactNode; children?: ReactNode; foot: ReactNode; top?: ReactNode }) {
+export function Step({ icon, title, text, children, foot, top, sheet }: { icon?: IconName; title: string; text?: ReactNode; children?: ReactNode; foot: ReactNode; top?: ReactNode; sheet?: ReactNode }) {
   return (
     <main className="setup">
       {top}
@@ -72,6 +45,8 @@ export function Step({ icon, title, text, children, foot, top }: { icon?: IconNa
         {children}
       </div>
       <div className="setup-foot">{foot}</div>
+      {/* Outside the body: the body moves in with a transform, which would hold the sheet inside it, under the buttons. */}
+      {sheet}
     </main>
   );
 }
@@ -86,43 +61,65 @@ const Bar = ({ done, onBack }: { done: number; onBack?: () => void }) => (
     <span className="setup-back" />
   </div>
 );
+// The setup reads what the computer has: no step yet.
+const Wait = () => (
+  <main className="setup">
+    <div className="setup-body">
+      <span className="setup-spin" />
+    </div>
+  </main>
+);
 
-// ask: the questions run (the computer has no `onboarded` yet). connect: the cards of the sign-ins (Logins of App.tsx).
-export function Setup({ ask, connect, onDone }: { ask: boolean; connect: ReactNode; onDone: (p: Picked) => void }) {
+// ask: the Agent and the Look steps run (the computer has no `onboarded` yet). connect: the cards of the sign-ins
+// (Logins of App.tsx). theme: light, dark or system, the choice of App.tsx.
+export function Setup({ ask, connect, theme, setTheme, onDone }: { ask: boolean; connect: ReactNode; theme: string; setTheme: (t: string) => void; onDone: (p: Picked) => void }) {
   const [steps, setSteps] = useState<string[]>();
   const [at, setAt] = useState(0);
-  const [a, setA] = useState<Answers>({});
-  const [trail, setTrail] = useState<string[]>([]);
-  const [q, setQ] = useState("q1");
-  const [skipped, setSkipped] = useState(false);
-  const [screen, setScreen] = useState<string>();
-  const [choose, setChoose] = useState<"screen" | "agent">();
-  // The CLIs of the computer, for the Agent row. `chosen` is the pick of the user in its list.
+  // The CLIs of the computer. `chosen` is the CLI of new tasks: the one that is ready, or the pick of the user. `all`
+  // opens the list of each CLI.
   const [info, setInfo] = useState<{ cli?: string; clis?: Cli[] }>();
   const [chosen, setChosen] = useState<string>();
-  const cliName = (id: string) => info?.clis?.find((c) => c.id === id)?.name ?? nameOf(id);
+  const [all, setAll] = useState(false);
   const [busy, setBusy] = useState("");
   const result = useRef<Picked>({});
+  // The screen before the setup, so the Mac sends its screen only after a change.
+  const before = useRef(lookId());
+  useLook();
 
-  // The steps of this device: folder access when the Mac has none, the questions, the sign-in when a card waits, and
-  // the permissions of a phone that paired in the first run (`permsWait` of src/Pair.tsx, a value of this device).
+  // The steps of this device: folder access when the Mac has none, the agent and the look, the sign-in when a card
+  // waits, and the notifications of a phone that paired in the first run (`permsWait` of src/Pair.tsx, a value of this
+  // device).
   useEffect(() => {
     void (async () => {
-      const disk = await bridgeFetch("/access").then((r) => r.json(), () => ({})).then((r: { disk?: boolean | null }) => r.disk === false);
-      const signIn = await yonder.logins.list().then((l: unknown[]) => l.length > 0, () => false);
-      // ?setup=all in the dev server shows the steps of the phone in the browser too, for a check.
-      // A list that fails is empty, so Continue of "Your Yonder" still works.
-      if (ask) void yonder.settings.clis(undefined, true).then(setInfo, () => setInfo({}));
+      const disk = !phone && (await soon(bridgeFetch("/access").then((r) => r.json(), () => ({}))))?.disk === false;
+      const signIn = !!(await soon(yonder.logins.list().then((l: unknown[]) => l.length > 0, () => false)));
+      // A list that fails or is late is empty: the Agent step then offers the three CLIs.
+      if (ask) void soon(yonder.settings.clis(undefined, true).catch(() => undefined)).then((d) => setInfo(d ?? {}));
+      // ?setup=all in the dev server shows the step of the phone in the browser too, for a check.
       const perms = (phone && !!localStorage.getItem("permsWait")) || (import.meta.env.DEV && new URLSearchParams(location.search).get("setup") === "all");
-      const list = [disk && "folder", ask && "questions", ask && "summary", signIn && "connect", perms && "mic", perms && "notify", perms && "media", ask && "agent"].filter(Boolean) as string[];
+      const list = [disk && "folder", ask && "agent", ask && "look", signIn && "connect", perms && "notify", ask && "helper"].filter(Boolean) as string[];
       list.length ? setSteps(list) : onDone({});
     })();
   }, []);
+  // The agent with no pick: the default of the computer when it is ready, then the first CLI that is ready. So a
+  // computer with only Hermes gets Hermes. With no CLI that is ready, the user picks, and Yonder installs nothing else.
+  useEffect(() => {
+    const ok = info?.clis?.filter(ready) ?? [];
+    setChosen((c) => c ?? (ok.find((x) => x.id === info?.cli) ?? ok[0])?.id);
+  }, [info]);
+  const cliName = (id: string) => info?.clis?.find((c) => c.id === id)?.name ?? NAMES[id] ?? id;
   const step = steps?.[at];
   const go = () => (at + 1 < (steps?.length ?? 0) ? setAt(at + 1) : finish());
   // The end gives the push token to the Mac in any case: connectPhone held it while the setup ran (src/bridge.ts).
   const finish = () => (localStorage.getItem("permsWait") && (localStorage.removeItem("permsWait"), pushOn() && setPush(true)), onDone(result.current));
   const done = steps ? (at + 0.5) / steps.length : 0;
+  // The Agent and the Look steps count as done for the computer, also after Later. The Mac never syncs phone.json by
+  // itself (syncPhoneConfig is for the phone), so it sends its values.
+  const save = (values: object = {}) => {
+    localStorage.setItem("onboarded", "on");
+    if (phone) syncPhoneConfig();
+    else void post("/phone-config", { onboarded: "on", ...values }).catch(() => {});
+  };
 
   // The folder step waits for the grant: the bridge reads a protected file again each 2 s.
   useEffect(() => {
@@ -138,51 +135,54 @@ export function Setup({ ask, connect, onDone }: { ask: boolean; connect: ReactNo
   }, [step]);
 
   // The last step: the agent of the user sets up the rest (POST /setup-agent, bridge/setup-guide.md). It shows only
-  // when the CLI of the first run, or the default of the computer after Skip, is installed and signed in.
+  // when the CLI of the first run, or the default of the computer after Later, is installed and signed in.
   const [helper, setHelper] = useState<string>();
   useEffect(() => {
-    if (step !== "agent") return;
-    void yonder.settings.clis(undefined, true).then((d: { cli?: string; clis?: Cli[] }) => {
-      const c = d.clis?.find((x) => x.id === (result.current.cli ?? d.cli));
+    if (step !== "helper") return;
+    void soon(yonder.settings.clis(undefined, true).catch(() => undefined)).then((d: { cli?: string; clis?: Cli[] } | undefined) => {
+      const c = d?.clis?.find((x) => x.id === (result.current.cli ?? d.cli));
       ready(c) ? setHelper(c!.name) : go();
-    }, go);
+    });
   }, [step]);
 
-  // The answers count when the questions end, also for a phone that pairs while the Mac still shows a later step.
-  async function apply(p: Picked) {
-    result.current = p;
-    localStorage.setItem("onboarded", "on");
-    if (p.screen) await pickScreen(p.screen).catch(() => {});
-    if (p.screen === "big") localStorage.setItem("usageBar", "off");
-    if (p.cli) await post("/clis", { cli: p.cli }).catch(() => {});
-    if (p.mode) void post("/mode", { mode: p.mode }).catch(() => {});
-    // The Mac never syncs phone.json by itself (syncPhoneConfig is for the phone), so it sends the flag and the screen.
-    if (phone) syncPhoneConfig();
-    else void post("/phone-config", { onboarded: "on", ...(p.screen && { ui: p.screen }), ...(p.screen === "big" && { usageBar: "off" }) }).catch(() => {});
-    // The CLI of the answers installs and signs in only now, after the user saw it in the summary: Yonder installs no CLI
-    // that the user did not pick, also not Claude Code. True: the Connect step comes next.
-    const now = p.cli ? ((await yonder.settings.clis(undefined, true).catch(() => undefined)) as { clis?: Cli[] } | undefined) : undefined;
-    const c = now?.clis?.find((x) => x.id === p.cli);
+  // The CLI of new tasks. A CLI that is not ready installs and signs in only now, after the user picked it: Yonder
+  // installs no CLI that the user did not pick, also not Claude Code. Its card shows in the Connect step.
+  async function applyAgent(cli: string) {
+    const c = info?.clis?.find((x) => x.id === cli);
+    // Auto mode for a new user of Claude Code: its classifier lets the safe actions run, and a risky one shows the card
+    // "Allow Bash?". The other CLIs keep Bypass, because Yonder has no card for them yet (bridge/acp-host.ts).
+    const mode = cli === "claude" && !ready(c) ? "auto" : undefined;
+    result.current = { ...result.current, cli, mode };
+    save();
+    await post("/clis", { cli }).catch(() => {});
+    if (mode) void post("/mode", { mode }).catch(() => {});
     // The bridge starts the sign-in of Claude Code for a computer with no default yet. A user who picked another CLI does
     // not get that card, and a Connect step with no card goes.
     if (c && (c.base ?? c.id) !== "claude") await post("/logins", { id: "claude", action: "cancel" }).catch(() => {});
     if (!c || ready(c)) {
-      if (steps!.includes("connect") && !(await yonder.logins.list().then((l: unknown[]) => l.length, () => 1))) setSteps(steps!.filter((x) => x !== "connect"));
-      return false;
+      if (steps!.includes("connect") && !(await yonder.logins.list().then((l: unknown[]) => l.length, () => 1))) setSteps((s) => s!.filter((x) => x !== "connect"));
+      return;
     }
     await yonder.logins.run(c.id, "login").catch(() => {});
-    if (!steps?.includes("connect")) setSteps([...steps!.slice(0, at + 1), "connect", ...steps!.slice(at + 1)]);
-    return true;
+    // After the Look step, so the install runs while the user picks a look.
+    setSteps((s) => (s!.includes("connect") ? s : [...s!.slice(0, s!.indexOf("look") + 1), "connect", ...s!.slice(s!.indexOf("look") + 1)]));
+  }
+  // The look is on the screen already (pickScreen). Big button has no Weekly pill.
+  function applyLook() {
+    const id = lookId();
+    result.current = { ...result.current, screen: id === DEFAULT ? undefined : id };
+    if (id === "big") localStorage.setItem("usageBar", "off");
+    save({ ...(id !== before.current && { ui: id === DEFAULT ? null : id }), ...(id === "big" && { usageBar: "off" }) });
   }
   // Each call asks the system once. A refusal, or a computer with no such permission, goes on.
-  // A call that gets no answer, such as a location with no fix, goes on after 10 s.
+  // A call that gets no answer goes on after 10 s.
   const ask1 = async (f: () => unknown) => {
     try {
-      await Promise.race([f(), new Promise((r) => setTimeout(r, 10_000))]);
+      await soon(Promise.resolve(f()), 10_000);
     } catch {}
   };
 
-  if (!step) return <main className="setup" />;
+  if (!step) return <Wait />;
   if (step === "folder")
     return (
       <Step
@@ -192,7 +192,7 @@ export function Setup({ ask, connect, onDone }: { ask: boolean; connect: ReactNo
         foot={
           <>
             <button className="setup-main" disabled={!!busy} onClick={() => (setBusy("wait"), void post("/access", {}).catch(() => {}))}>
-              {busy ? "Waiting for your Mac" : phone ? "Open on my Mac" : "Open System Settings"}
+              {busy ? "Waiting for your Mac" : "Open System Settings"}
             </button>
             <button className="setup-text" onClick={() => (setBusy(""), go())}>
               Later
@@ -203,127 +203,154 @@ export function Setup({ ask, connect, onDone }: { ask: boolean; connect: ReactNo
         {busy && <span className="setup-spin" />}
       </Step>
     );
-  if (step === "questions") {
-    const opts = Q[q].o(a);
-    const pick = (j: number) => {
-      const b = { ...a, [q]: j };
-      setA(b);
-      const n = next(q, b);
-      setTimeout(() => (n ? (setTrail([...trail, q]), setQ(n)) : (setScreen(picked(b).screen), go())), 230);
+  if (step === "agent") {
+    const top = <Bar done={done} />;
+    if (!info)
+      return (
+        <Step title="Your agent" top={top} foot={null}>
+          <span className="setup-spin" />
+        </Step>
+      );
+    const clis = info.clis ?? [];
+    const ok = clis.filter(ready);
+    const pick = clis.find((c) => c.id === chosen);
+    // One CLI is ready and in use: no choice to make.
+    const found = ok.length === 1 && chosen === ok[0].id;
+    // The rows: the CLIs that are ready, else the three that Yonder offers, and a pick from the list of all.
+    const ids = ok.length ? ok.map((c) => c.id) : FIRST;
+    const rows = chosen && !ids.includes(chosen) ? [...ids, chosen] : ids;
+    const next = () => {
+      setBusy("agent");
+      void soon(applyAgent(chosen!)).finally(() => (setBusy(""), go()));
     };
+    // The list of each CLI that Yonder knows, also an agent that the user added. The CLIs that are ready come first.
+    const sheet = all && (
+      <div className="setup-scrim" onClick={(e) => e.target === e.currentTarget && setAll(false)}>
+        <div className="setup-sheet">
+          <h2>Agent</h2>
+          <div className="setup-rows">
+            {[...clis].sort((x, y) => Number(ready(y)) - Number(ready(x))).map((c) => (
+              <button key={c.id} onClick={() => (setChosen(c.id), setAll(false))}>
+                <i className="setup-ic">
+                  <Icon name="terminal" size={18} />
+                </i>
+                <span>
+                  {c.name}
+                  {ready(c) && <small>{c.account}</small>}
+                </span>
+                {c.id === chosen && <Icon name="tick" size={18} />}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+    const main = (
+      <button className="setup-main" disabled={!chosen || !!busy} onClick={next}>
+        {busy ? <span className="setup-spin small" /> : "Continue"}
+      </button>
+    );
+    if (found)
+      return (
+        <Step
+          key="found"
+          icon="check"
+          title={`Found ${pick!.name}`}
+          text={pick!.account}
+          top={top}
+          sheet={sheet}
+          foot={
+            <>
+              {main}
+              <button className="setup-text" disabled={!!busy} onClick={() => setAll(true)}>
+                Use another agent
+              </button>
+            </>
+          }
+        />
+      );
     return (
       <Step
-        key={q}
-        title={Q[q].t}
-        top={<Bar done={done} onBack={trail.length ? () => (setQ(trail.at(-1)!), setTrail(trail.slice(0, -1))) : undefined} />}
+        key="pick"
+        title="Pick your agent"
+        text={ok.length ? undefined : "Yonder installs it on your computer."}
+        top={top}
+        sheet={sheet}
         foot={
-          <button className="setup-text" onClick={() => (setSkipped(true), setScreen(undefined), go())}>
-            Skip
-          </button>
+          <>
+            {main}
+            {/* Later installs nothing, and the user sets a CLI in the settings. */}
+            {!ok.length && (
+              <button className="setup-text" disabled={!!busy} onClick={() => (save(), go())}>
+                Later
+              </button>
+            )}
+          </>
         }
       >
         <div className="setup-opts">
-          {opts.map(([o, icon], j) => (
-            <button key={o} className={a[q] === j ? "on" : undefined} onClick={() => pick(j)}>
-              <Icon name={icon} size={22} />
-              <span>{o}</span>
+          {rows.map((id) => (
+            <button key={id} className={chosen === id ? "on" : undefined} onClick={() => setChosen(id)}>
+              <Icon name="terminal" size={22} />
+              <span>{cliName(id)}</span>
               <Icon name="check" size={20} />
             </button>
           ))}
+          <button onClick={() => setAll(true)}>
+            <Icon name="grid" size={22} />
+            <span>More</span>
+            <Icon name="check" size={20} />
+          </button>
         </div>
-      </Step>
-    );
-  }
-  if (step === "summary") {
-    const ans = skipped ? undefined : picked(a);
-    const cli = agentFor(chosen, ans?.cli, skipped, info);
-    // Auto mode for a beginner with Claude Code: its classifier lets the safe actions run, and a risky one shows the card
-    // "Allow Bash?". The other CLIs keep Bypass, because Yonder has no card for them yet (bridge/acp-host.ts).
-    const p: Picked & { plan?: boolean } = { screen: ans && screen, cli, mode: ans && a.q1 < 2 && cli === "claude" ? "auto" : undefined, plan: ans?.plan && cli === "claude" };
-    const id = p.screen ?? "yonder";
-    // The CLIs that are ready come first in the list of the Agent row.
-    const agents = [...(info?.clis ?? [])].sort((x, y) => Number(ready(y)) - Number(ready(x)));
-    return (
-      <Step
-        title="Your Yonder"
-        text="Made from your answers."
-        top={<Bar done={done} onBack={() => (setSkipped(false), setAt(at - 1))} />}
-        foot={
-          // Continue waits for the list of the CLIs: with no list, a fast Skip gave no agent, and the bridge kept Claude Code.
-          <button className="setup-main" disabled={!info} onClick={() => void apply(p).then((connect) => (connect ? setAt(at + 1) : go()))}>
-            Continue
-          </button>
-        }
-      >
-        <div className="setup-rows">
-          <button onClick={() => setChoose("screen")}>
-            <Swatch colors={colorsOf(SAMPLES[id])} dark={document.documentElement.dataset.theme === "dark"} />
-            <span>
-              <small>Screen</small>
-              {SAMPLES[id].name}
-            </span>
-            <Icon name="forward" size={16} />
-          </button>
-          <button onClick={() => setChoose("agent")}>
-            <i className="setup-ic">
-              <Icon name="terminal" size={18} />
-            </i>
-            <span>
-              <small>Agent</small>
-              {cli ? cliName(cli) : "None"}
-            </span>
-            <Icon name="forward" size={16} />
-          </button>
-          <div>
-            <i className="setup-ic">
-              <Icon name="shield" size={18} />
-            </i>
-            <span>
-              <small>Permissions</small>
-              {p.mode === "auto" ? "Auto mode" : "Bypass"}
-            </span>
-          </div>
-        </div>
-        {p.plan && (
+        {chosen === "claude" && !ready(pick) && (
           <p className="setup-note">
             Claude Code needs Claude Pro or Max. <a href="https://claude.ai/upgrade">Get it</a>
           </p>
         )}
-        <p className="setup-note">Change them any time in Settings.</p>
-        {/* The same list as Settings › Appearance › Screen (src/Looks.tsx): the built-in styles. */}
-        {choose && (
-          <div className="setup-scrim" onClick={(e) => e.target === e.currentTarget && setChoose(undefined)}>
-            <div className="setup-sheet">
-              <h2>{choose === "agent" ? "Agent" : "Screen"}</h2>
-              <div className="setup-rows">
-                {/* Each CLI that Yonder knows, also an agent that the user added. A row with a plan is ready. */}
-                {choose === "agent" &&
-                  agents.map((c) => (
-                    <button key={c.id} onClick={() => (setChosen(c.id), setChoose(undefined))}>
-                      <i className="setup-ic">
-                        <Icon name="terminal" size={18} />
-                      </i>
-                      <span>
-                        {c.name}
-                        {ready(c) && <small>{c.account}</small>}
-                      </span>
-                      {c.id === cli && <Icon name="tick" size={18} />}
-                    </button>
-                  ))}
-                {choose === "screen" && Object.entries(SAMPLES).map(([sid, look]) => (
-                  <button key={sid} onClick={() => (setScreen(sid === "yonder" ? undefined : sid), setSkipped(false), setChoose(undefined))}>
-                    <Swatch colors={colorsOf(look)} dark={document.documentElement.dataset.theme === "dark"} />
-                    <span>
-                      {look.name}
-                      <small>{look.about}</small>
-                    </span>
-                    {sid === id && <Icon name="tick" size={18} />}
-                  </button>
-                ))}
-              </div>
+      </Step>
+    );
+  }
+  if (step === "look") {
+    const id = lookId().split("@")[0];
+    const dark = document.documentElement.dataset.theme === "dark";
+    return (
+      <Step
+        key="look"
+        title="Pick a look"
+        top={<Bar done={done} onBack={steps![at - 1] === "agent" ? () => setAt(at - 1) : undefined} />}
+        foot={
+          <button className="setup-main" onClick={() => (applyLook(), go())}>
+            Continue
+          </button>
+        }
+      >
+        {/* Three sample tasks in the colors of the look, so each pick shows at once. */}
+        <div className="setup-sample" aria-hidden>
+          {[["live", "Landing hero", "Edits Hero.tsx"], ["amber", "App Store release", "Needs your answer"], ["muted", "October invoice", "Done"]].map(([dot, name, state]) => (
+            <div key={name}>
+              <i style={{ background: `var(--${dot})` }} />
+              <span>
+                {name}
+                <small>{state}</small>
+              </span>
             </div>
-          </div>
-        )}
+          ))}
+        </div>
+        <div className="setup-looks">
+          {LOOKS.map((l) => (
+            <button key={l} className={id === l ? "on" : undefined} onClick={() => void pickScreen(l).catch(() => {})}>
+              <Swatch colors={colorsOf(SAMPLES[l])} dark={dark} />
+              {SAMPLES[l].name}
+            </button>
+          ))}
+        </div>
+        <div className="seg">
+          {["light", "dark", "system"].map((t) => (
+            <button key={t} className={theme === t ? "on" : undefined} onClick={() => setTheme(t)}>
+              {t === "light" ? "Light" : t === "dark" ? "Dark" : "System"}
+            </button>
+          ))}
+        </div>
       </Step>
     );
   }
@@ -343,7 +370,7 @@ export function Setup({ ask, connect, onDone }: { ask: boolean; connect: ReactNo
         <div className="setup-connect">{connect}</div>
       </Step>
     );
-  if (step === "agent")
+  if (step === "helper")
     return helper ? (
       <Step
         icon="terminal"
@@ -371,59 +398,17 @@ export function Setup({ ask, connect, onDone }: { ask: boolean; connect: ReactNo
         }
       />
     ) : (
-      <main className="setup" />
+      <Wait />
     );
-  if (step === "mic")
-    return (
-      <Step
-        icon="mic"
-        title="Talk to your agents"
-        text="Yonder listens only during a call or when you dictate."
-        top={<Bar done={done} />}
-        foot={
-          <button
-            className="setup-main"
-            onClick={async () => {
-              await ask1(() => navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => s.getTracks().forEach((t) => t.stop())));
-              // The speech recognizer of iOS asks for its own permission at its start (Dictate.swift).
-              if (!android) await ask1(() => invoke("dictation", { op: "start" }).then(() => invoke("dictation", { op: "stop" })));
-              go();
-            }}
-          >
-            Continue
-          </button>
-        }
-      />
-    );
-  if (step === "notify")
-    return (
-      <Step
-        icon="smartphone"
-        title="Know when a task is done"
-        text="Yonder tells you when an agent finishes or needs your answer."
-        top={<Bar done={done} />}
-        foot={
-          <button className="setup-main" onClick={() => (setPush(true), go())}>
-            Continue
-          </button>
-        }
-      />
-    );
+  // The system alert comes over this step, and the step goes on after its answer.
   return (
     <Step
-      icon="image"
-      title="Share photos and places"
-      text="Send a photo or your location to an agent when you ask."
+      icon="smartphone"
+      title="Know when a task is done"
+      text="Yonder tells you when an agent finishes or needs your answer."
       top={<Bar done={done} />}
       foot={
-        <button
-          className="setup-main"
-          onClick={async () => {
-            if (!android) await ask1(() => yonder.native.recentPhotos({ count: 1 }));
-            await ask1(locate);
-            go();
-          }}
-        >
+        <button className="setup-main" disabled={!!busy} onClick={() => (setBusy("notify"), void ask1(() => setPush(true)).then(() => (setBusy(""), go())))}>
           Continue
         </button>
       }
