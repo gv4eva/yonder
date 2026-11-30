@@ -19,8 +19,9 @@ are at the end.
   `--autoplay-policy=no-user-gesture-required`. A call from the key
   starts with no click in the page, and Chromium keeps its sound off
   without the flag.
-- The bar is a `command` module in `shell.json`, which `install.sh` adds
-  through `omarchy-shell-config`. A plugin for the store is not built.
+- The bar is the plugin `so.yonder.bar` (`heyyonder/omarchy-yonder`),
+  which `install.sh` adds with `omarchy plugin add`. It replaces the
+  first `command` module in `shell.json`.
 - Dictation was not free. Voxtype types only into a field that has the
   focus, the New agent view has no text field, and the phone sends its
   sound to the computer. So the bridge sends the sound to

@@ -19,6 +19,15 @@ screen that you reach over SSH. The installer needs systemd.
 5. On a desktop, open Yonder from the list of apps, or run `yonder open`.
    The window is the page of the bridge in a Chromium browser.
 
+On Omarchy, the installer also adds the Yonder widget to the bar. You can
+also start from the widget:
+
+```sh
+omarchy plugin add https://github.com/heyyonder/omarchy-yonder --enable
+```
+
+Then click the widget, and press Enter to install Yonder.
+
 On a server, the installer installs no agent. After the pairing, install
 Claude Code, Hermes or another CLI from the Agents tab of the phone.
 
@@ -39,7 +48,7 @@ Claude Code, Hermes or another CLI from the Agents tab of the phone.
 | `yonder update` | Installs the newest version now. |
 | `yonder restart` | Restarts the bridge. |
 | `yonder logs` | Shows the log of the bridge. |
-| `yonder uninstall` | Removes Yonder. Voxtype stays. |
+| `yonder uninstall` | Removes Yonder and its bar widget. Voxtype stays. |
 
 ## Build from the source
 

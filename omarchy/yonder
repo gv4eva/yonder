@@ -159,6 +159,10 @@ uninstall)
     fi
   done
   hyprctl reload >/dev/null 2>&1 || true
+  # The widget of the bar (the plugin of install.sh), and the old module of the installers before it.
+  [[ -n ${OMARCHY_PATH:-} ]] || if [[ -d /usr/share/omarchy ]]; then export OMARCHY_PATH=/usr/share/omarchy; else export OMARCHY_PATH=$HOME/.local/share/omarchy; fi
+  PATH=$OMARCHY_PATH/bin:$PATH
+  if [[ -e $HOME/.config/omarchy/plugins/so.yonder.bar ]]; then omarchy-plugin-remove so.yonder.bar --yes || true; fi
   if command -v omarchy-shell-config >/dev/null; then
     (
       # shellcheck disable=SC1091

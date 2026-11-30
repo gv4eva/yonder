@@ -192,19 +192,28 @@ EOF
   fi
   hyprctl reload >/dev/null 2>&1 || true
 
-  # The module of the bar (Omarchy 4): the agents that run and wait, lit during a call. A click starts or ends the
-  # call, a right click opens Yonder, and a middle click pairs a phone. omarchy-shell-config writes shell.json and
-  # reloads the bar. Without it (Omarchy 3), Yonder has no module.
-  module=$(jq -cn '{id: "yonder", type: "command", exec: "~/.local/bin/yonder status", interval: 3, tooltip: "Yonder",
-    onClick: "~/.local/bin/yonder call", onRightClick: "~/.local/bin/yonder open",
-    onMiddleClick: "xdg-terminal-exec ~/.local/bin/yonder pair --hold"}')
-  if command -v omarchy-shell-config >/dev/null; then
+  # The widget of the bar (Omarchy 4): the plugin heyyonder/omarchy-yonder. It shows the agents that run and wait, lit
+  # during a call. A click starts or ends the call, a right click opens Yonder, and a middle click pairs a phone. A first
+  # install adds it. An update adds it only in place of the old module of the bar (a "command" module with the id
+  # "yonder", from the installers before 1.1.0 of the plugin), so a widget that the user removed stays removed. Without
+  # the plugin commands (Omarchy 3), no widget. omarchy-shell-config stops on an empty OMARCHY_PATH under set -u, and an
+  # SSH session or the update of the bridge has none: the Omarchy package is in /usr/share/omarchy, a git install in
+  # ~/.local/share/omarchy.
+  [[ -n ${OMARCHY_PATH:-} ]] || if [[ -d /usr/share/omarchy ]]; then export OMARCHY_PATH=/usr/share/omarchy; else export OMARCHY_PATH=$HOME/.local/share/omarchy; fi
+  PATH=$OMARCHY_PATH/bin:$PATH
+  plugin=$HOME/.config/omarchy/plugins/so.yonder.bar
+  old=""
+  if jq -e 'any(.bar.layout[]?[]?; .id? == "yonder")' "$HOME/.config/omarchy/shell.json" >/dev/null 2>&1; then old=1; fi
+  if [[ ! -e $plugin ]] && [[ -z ${YONDER_VERSION:-} || -n $old ]] && command -v omarchy-plugin-add >/dev/null; then
+    omarchy-plugin-add https://github.com/heyyonder/omarchy-yonder --enable --yes >/dev/null ||
+      echo "Yonder could not add its widget to the bar. Run: omarchy plugin add https://github.com/heyyonder/omarchy-yonder --enable"
+  fi
+  if [[ -e $plugin && -n $old ]] && command -v omarchy-shell-config >/dev/null; then
     (
       # shellcheck disable=SC1091
       source omarchy-shell-config
-      commit "$NORMALIZE | if any(.bar.layout[][]; .id == \"yonder\") then . else .bar.layout.right = [\$module] + .bar.layout.right end" \
-        --argjson module "$module"
-    ) || echo "Yonder could not add its module to the bar."
+      commit "$NORMALIZE | .bar.layout |= map_values(map(select(.id != \"yonder\")))"
+    ) || echo "Yonder could not remove its old module from the bar."
   fi
 fi
 
