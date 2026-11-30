@@ -24,13 +24,23 @@ Do not open a public issue for a security problem.
 
 ## How Yonder protects you
 
-- The bridge listens only on `127.0.0.1`. It refuses requests from web
-  pages other than the Yonder window.
+- The MCP server and the HTTP endpoints of the bridge listen only on
+  `127.0.0.1`. They refuse requests from web pages other than the Yonder
+  window.
 - A request passes only from a program of the same OS user, or with the
   secret `token` of `~/.config/yonder/config.json`.
-- The relay forwards only encrypted frames. Each frame is AES-256-GCM, with
-  keys from an ECDH handshake that only your own devices can make.
-- The Mac app installs only an update that the release key of Yonder signs.
+- Each message between a phone and a computer is end to end encrypted:
+  the chats, the pictures, the files and the voice notes. Each frame is
+  AES-256-GCM, with keys from an ECDH handshake that only your own devices
+  can make. The relay forwards these frames and cannot read them.
+- On the same local network, the phone talks to the computer directly, on
+  port `7786`. That port takes only private network addresses, and it uses
+  the same pairing keys and the same encryption as the relay. A device that
+  is not paired gets no answer.
+- The text of a push notification is encrypted with a key of the phone.
+  The relay and Apple cannot read it.
+- The apps install only an update that the release key of Yonder signs:
+  the Mac app, and the update of Yonder on Linux and Windows.
 
 ## Known limits
 
@@ -42,7 +52,24 @@ Do not open a public issue for a security problem.
   are planned.
 - On a Mac, each new pairing code needs Touch ID. Linux and Windows have
   no such prompt, so any program of the user can make a code there. Each
-  new pairing sends a push to the phones that were paired before.
+  new pairing sends a push notification to the iPhones that were paired
+  before. An Android phone gets no push yet.
+- The Claude app connector and the webhooks of a trigger are encrypted in
+  transit only (HTTPS), not end to end. Another company sends them, and
+  its servers have no key of your devices. So the relay and Cloudflare can
+  read the tool calls, their results and the webhook bodies. Both are off
+  until you turn them on. A connector needs a one-time code and then a
+  token, and a webhook can need the signature of its service.
+- An upload from the Claude app is encrypted to your computer, but its key
+  comes through the same connector. So a relay that only forwards cannot
+  read the file, and a relay that changes the upload script can.
+- The first install on Linux and Windows (`curl | bash`, `irm | iex`) and
+  `yonder update` trust the download server over HTTPS. Only the update
+  that the bridge starts checks the signature.
+- The approvals do not hold against a program of your own OS user, such as
+  an agent that runs with no permission prompts. It can read the key files
+  of Yonder and give a yes itself. See "What it protects, and what it does
+  not" in [Agent secrets](docs/secrets.md).
 - Each program of your OS user can read the token of the bridge, so the
   bridge cannot tell such a program from the Yonder window or an agent.
 

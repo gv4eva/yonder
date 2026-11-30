@@ -85,7 +85,10 @@ this document in the same commit.
   end encrypted. The relay and Cloudflare can read the tool calls, the
   results and the webhook bodies. The relay keeps nothing. Both are off
   until the user turns them on.
-- Uploads are encrypted to the computer. The relay sees only the file name.
+- An upload from the Claude app is encrypted to the computer. A relay that
+  only forwards sees the file name and not the file. The key of the upload
+  comes through the connector, so a relay that changes the upload script can
+  read the file (`bridge/upload.ts`).
 
 ## Push notifications (Apple)
 
