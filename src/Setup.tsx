@@ -61,7 +61,7 @@ const Bar = ({ done, onBack }: { done: number; onBack?: () => void }) => (
   </div>
 );
 // The setup reads what the computer has: no step yet.
-const Wait = () => (
+export const Wait = () => (
   <main className="setup">
     <div className="setup-body">
       <span className="setup-spin" />
