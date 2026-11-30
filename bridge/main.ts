@@ -7759,7 +7759,7 @@ const local = (req: Request) => {
 };
 const joinRelay = (url: string) =>
   !TEST
-    ? connectRelay(url, CONFIG, dotenv("APNS_TEAM_ID") ?? "C5338FSGXJ", local, hostInfo(), (req, id) => {
+    ? connectRelay(url, CONFIG, dotenv("APNS_TEAM_ID") ?? "", local, hostInfo(), (req, id) => {
         const path = new URL(req.url).pathname;
         return path.startsWith(`/${id}/upload/`) ? uploadAt(req, `/${id}/upload/`) : path.startsWith(`/${id}/hook/`) ? hookAt(req, `/${id}/hook/`) : connector.handleAt(req, id);
         // When another user of this computer has LAN_PORT, any free port: the phone gets it through /lan.
