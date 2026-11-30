@@ -2,6 +2,8 @@
 
 This guide tells how Yonder works, part by part, with all the setup steps
 and diagrams. For the short version, read the [README](../README.md).
+The name means that the agents go out "over yonder" to do the work, and
+then report back.
 
 To use Yonder, read the docs at <https://yonder.so/docs/>. This guide is
 for the people who read, build or change the source.
@@ -739,8 +741,7 @@ source.
 
 More setup for the phones is in [`docs/mobile.md`](mobile.md). The
 wiki in [`docs/wiki/`](wiki/index.md) tells how each part works, and
-why. The voice agent reads it through `about_yonder`, so update the wiki in
-the same commit as a change to what Yonder does.
+why. The rules for a change are in [CLAUDE.md](../CLAUDE.md).
 
 ### Run the bridge
 
@@ -766,9 +767,9 @@ commits, so each version is higher than the one before.
 
 ```mermaid
 flowchart LR
-  commit["Commit on main"] --> staging["Staging<br/>testers"]
-  staging --> checks{"Checks pass?"}
-  checks -->|"yes"| prod["Production<br/>the stores"]
+  commit["Merge into dev"] --> checks{"Checks pass?"}
+  checks -->|"yes"| staging["Staging<br/>testers"]
+  staging -->|"main moves to that version"| prod["Production<br/>the stores"]
   updates["Update server"] -.->|"rollout, halt, rollback"| staging
   updates -.-> prod
 ```

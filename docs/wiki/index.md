@@ -1,6 +1,6 @@
 # The wiki of Yonder
 
-What Yonder does, how each part works, and why. The rules for agents are in `CLAUDE.md`.
+What Yonder does, how each part works, and why. The rules for work on the code are in [CLAUDE.md](../../CLAUDE.md).
 
 The wiki has one file for each part. The name of the file without `.md` is the topic of the part for the
 `about_yonder` tool of the bridge.

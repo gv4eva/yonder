@@ -403,7 +403,7 @@ restarts.
   in the default order of `canvas`. The artifact frame in a chat, the
   full-screen viewer, and the approval sheet of the page with Face ID
   for all the kinds, also `pay` and `secret`.
-- The landing demo shows the Canvas tab, as `CLAUDE.md` asks. The wiki
+- The landing demo shows the Canvas tab. The wiki
   gets a Canvas section.
 - The tests: a call that asks for an artifact (headless Chrome with two
   computers), a `pay` and a `secret` approval with Face

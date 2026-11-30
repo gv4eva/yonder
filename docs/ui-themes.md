@@ -379,7 +379,7 @@ No native build. It goes over the air.
   `customize`.
 - The Screen list in Settings › Appearance, the preview bar, the
   Versions list, and the shake for a screen change.
-- The landing demo shows the gallery, as `CLAUDE.md` asks.
+- The landing demo shows the gallery.
 
 ### Phase 2: own screens and Build your own
 

@@ -16,6 +16,8 @@ how to use the app, read the [user docs](https://yonder.so/docs/).
   each provider.
 - [Contributing](../CONTRIBUTING.md): set up the source, run the checks and
   send a pull request.
+- [CLAUDE.md](../CLAUDE.md): the rules for work on the code, for people and
+  agents.
 
 ## The parts of Yonder
 
