@@ -31,7 +31,7 @@ export const haptic = (style: ImpactFeedbackStyle = "light") => phone && impactF
 // A short run of taps, one each `gap` ms: three rising taps start a call, three falling taps end it, and two taps close
 // an agent.
 export const haptics = (styles: ImpactFeedbackStyle[], gap = 110) => styles.forEach((s, i) => setTimeout(() => haptic(s), i * gap));
-// The sounds of the app, from public/: the Drip sound of TickTick when the user marks an agent as done, and a soft
+// The sounds of the app, from public/: a soft water drip (our own, made in code) when the user marks an agent as done, and a soft
 // swish (Mixkit sound 3220, softened) when a new agent or a voice note leaves. The notch of the Mac plays the same whoosh
 // (src-tauri/wake/main.swift). The app decodes each sound once at the start and
 // plays it from memory, so it starts at the tap: an <audio> element was late. drip.wav has no silence at its start.
