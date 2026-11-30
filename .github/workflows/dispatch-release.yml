@@ -11,7 +11,6 @@ on:
 
 jobs:
   dispatch:
-    # Until the cut this file is also in the release repository, where release.yml starts from the push itself.
     if: github.repository == 'heyyonder/yonder' && vars.RELEASE_REPO != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
