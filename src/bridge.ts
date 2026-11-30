@@ -314,7 +314,7 @@ export type Worker = {
   startedAt: number; // The start of the last turn.
   createdAt?: number; // The start of the first turn.
   updatedAt: number;
-  kind?: "terminal" | "background"; // A Claude Code session that Yonder did not start.
+  kind?: "terminal" | "background" | "herdr"; // A session that Yonder did not start. herdr: a terminal of herdr-core.
   cli?: string; // The CLI of the agent, such as "codex". None: Claude Code.
   profile?: string; // The profile of the agent. The list gives its name. None: the CLI itself.
   context?: { used: number; window?: number };

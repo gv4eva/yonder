@@ -38,6 +38,7 @@ import { hostTools, installTool, toolsInfo } from "./tools";
 import { answer, install as installRun, loginOf, logins, type SignIn, signedOut, signIn, stopLogin } from "./runtimes/logins";
 import { type Added, BUILT_IN, install, registry } from "./runtimes/acp/registry";
 import { acpHost } from "./runtimes/acp/client";
+import * as Herdr from "./runtimes/herdr";
 import { type Agent, CLAUDE, CLAUDE_INSTALL, CLAUDE_SIGN_IN, control as claudeControl, fetchUsage, OWN_FLAGS, sessionsIn, SIGNED_OUT_CLAUDE, storedLogin } from "./runtimes/claude";
 import { designPrompt, eventPrompt, fullWake, nextRun, outputLines, remindAt, retryOf, signed, timingText, type Timing } from "./schedule";
 import { keepOpen } from "./keep-open";
@@ -277,8 +278,12 @@ type Worker = {
   createdAt?: number; // The start of the first turn: the app shows how long ago the agent started.
   updatedAt: number;
   // Set for a Claude Code session that Yonder did not start. Yonder can read
-  // it, but it cannot send it messages or stop it.
-  kind?: "terminal" | "background";
+  // it, but it cannot send it messages or stop it. "herdr": a terminal of herdr-core whose program reports its state,
+  // a Claude Code session in it too. A message goes into that terminal.
+  kind?: "terminal" | "background" | "herdr";
+  // The address of its terminal in herdr-core, such as "t7". An agent with no transcript of Claude Code has the session
+  // ID "hc:<address>", and its conversation is the screen of the terminal (screenOnly).
+  hc?: string;
   // Tokens in the context now, and the size of the window when Claude Code reports it.
   context?: { used: number; window?: number };
   pid?: number; // The process of a terminal session, of a turn in another CLI, or of a worker of an older bridge, so that Yonder can end it.
@@ -1547,19 +1552,20 @@ async function targets(ref?: string, tab?: (typeof TABS)[number], project?: stri
   const group = people();
   const mine = (w: Worker) => !person || !People.shared(group) || People.ownerOf(group, w.owner) === person;
   return (await allSessions()).filter(
-    (w) => (!path || w.path === path || groupOf(w, ps) === path) && w.kind !== "terminal" && tabOf(w) === tab && mine(w),
+    (w) => (!path || w.path === path || groupOf(w, ps) === path) && w.kind !== "terminal" && w.kind !== "herdr" && tabOf(w) === tab && mine(w),
   );
 }
 
 // Yonder starts and messages only its own workers.
 function own(w: Worker) {
+  if (w.kind === "herdr") throw new Error(`Agent ${w.num} runs in a terminal of herdr-core. Yonder can read it and send it messages. Stop or close it in herdr.`);
   if (w.kind) throw new Error(`${w.project} (${w.id}) is a Claude Code session in a ${w.kind}. Yonder can read it, but it cannot send it messages or stop it.`);
   return w;
 }
 // A session that Yonder did not start becomes a worker, with the same number: a message to a background session, a
 // close, and a lost start of this bridge (startOf), which gets its start ID back. It continues under the same session ID.
 function adopt(s: Worker, startId?: string) {
-  const { kind, pid, ...rest } = s;
+  const { kind, pid, hc, ...rest } = s;
   const w: Worker = { ...rest, id: s.sessionId.slice(0, 6), name: state.names[s.sessionId] ?? s.name, unread: false, ...(startId && { startId }) };
   delete state.numbers[s.sessionId];
   delete state.names[s.sessionId];
@@ -1786,8 +1792,16 @@ async function runTurns(w: Worker, count: number, bytes = 512_000) {
   }
   return out.reverse().slice(-count);
 }
+// An agent in herdr-core with no transcript: the end of its screen. herdr-core never reads a state from the screen, and
+// Yonder does not either. The phone only shows the text.
+const screenOnly = (w: Worker) => w.sessionId.startsWith("hc:");
+async function screenTurns(w: Worker): Promise<Turn[]> {
+  const text = (await Herdr.read(w.hc!).catch((e) => `(${(e as Error).message})`)).replace(/[ \t]+$/gm, "").trim().split("\n").slice(-80).join("\n");
+  return text ? [{ who: "assistant", text: `\`\`\`\n${text}\n\`\`\`` }] : [];
+}
 async function turns(w: Worker, count: number, bytes?: number, full = false) {
   if (w.cli) return runTurns(w, count, bytes);
+  if (screenOnly(w)) return screenTurns(w);
   const out: Turn[] = [];
   // The result of a tool call comes after the call, so it comes first here, newest first.
   const diffs = new Map<string, Hunk[]>();
@@ -1927,7 +1941,8 @@ async function refresh() {
     await (w.cli ? followRun(w) : follow(w, listed(w))).catch((e) => console.error(`Cannot follow worker ${w.id}:`, e));
     sendQueued(w);
   }
-  const found = await readSessions(list);
+  Herdr.sync(blockedInHerdr);
+  const found = await readSessions(list, await Herdr.list());
   // A live background session that this bridge started, but whose agent it lost, becomes that agent again. A restart of
   // the bridge between `claude --bg` and its answer (send) drops the agent at the start, and else its session shows as a
   // background session that Yonder did not start.
@@ -2330,14 +2345,31 @@ function nextTurn(queue: string[]): [string, string[]] {
   return [queue.slice(0, n).join("\n\n"), queue.slice(n)];
 }
 
-async function readSessions(all: Agent[]): Promise<Worker[]> {
+// The words of OSC 7501 as a status of Yonder. done and idle both wait for the next message.
+const herdrStatus = (state: string): Status => (state === "blocked" ? "waiting" : state === "working" ? "running" : state === "error" ? "failed" : "done");
+// A program in herdr-core that changes to blocked needs the user, so the phone gets a push, as for a worker that waits.
+function blockedInHerdr(t: Herdr.Terminal) {
+  if (config().outsideSessions === false) return;
+  const w = sessions.find((s) => s.hc === t.address);
+  push(w ? pushTitle(w) : t.name || t.title || t.address, `Waits for you: ${Herdr.asks(t)}`);
+}
+async function readSessions(all: Agent[], terminals: Herdr.Terminal[] = []): Promise<Worker[]> {
   const ours = new Set(state.workers.map((w) => w.sessionId.toLowerCase()));
   // A session without a pid has ended.
   const list = all.filter((s) => s.sessionId && s.cwd && s.pid && !ours.has(s.sessionId.toLowerCase()) && !checkRun(s.cwd));
+  // A Claude Code session in a terminal of herdr-core shows once: as its session, with the state and the send of herdr.
+  // Its pid is the pid of the terminal, or of the foreground process when a shell in the terminal started it. A
+  // terminal of a worker of Yonder does not show.
+  const termOf = (a: Agent) => terminals.find((t) => a.pid && (a.pid === t.pid || a.pid === t.foreground?.pid));
+  const inHerdr = new Map(all.flatMap((a) => { const t = termOf(a); return t ? [[t.address, a] as const] : []; }));
+  const screens = terminals.filter((t) => !inHerdr.has(t.address));
   // A session that ended gives its number back.
+  // While the connection to herdr-core starts, such as after a restart of the bridge, its agents keep their numbers.
+  const kept = Herdr.starting() ? Object.keys(state.numbers).filter((k) => k.startsWith("hc:")) : [];
+  const keys = [...list.map((s) => s.sessionId), ...screens.map((t) => `hc:${t.address}`), ...kept];
   const before = JSON.stringify(state.numbers);
-  state.numbers = Object.fromEntries(list.filter((s) => state.numbers[s.sessionId]).map((s) => [s.sessionId, state.numbers[s.sessionId]]));
-  for (const s of list) state.numbers[s.sessionId] ||= freeNum();
+  state.numbers = Object.fromEntries(keys.filter((k) => state.numbers[k]).map((k) => [k, state.numbers[k]]));
+  for (const k of keys) state.numbers[k] ||= freeNum();
   if (JSON.stringify(state.numbers) !== before) save();
   // A session belongs to the deepest project that holds its folder, as on the screen: an agent in
   // ~/Sites/yonder/app is in the project "yonder".
@@ -2351,11 +2383,31 @@ async function readSessions(all: Agent[]): Promise<Worker[]> {
   }
   const known = projects();
   const projectOf = (cwd: string) => deepestOf(cwd, known)?.name ?? basename(cwd);
-  return Promise.all(
-    list.map(async (s): Promise<Worker> => {
+  // A program in herdr-core with no transcript: its state and words come from its 7501 reports, its conversation from
+  // its screen.
+  const fromHerdr = (t: Herdr.Terminal): Worker => {
+    const key = `hc:${t.address}`;
+    const s = t.status!;
+    const status: Status = herdrStatus(s.state);
+    const path = t.foreground?.cwd || t.cwd;
+    return {
+      id: `hc-${t.address}`, num: state.numbers[key], sessionId: key, hc: t.address,
+      name: state.names[key] ?? (t.name || t.title || s.app || basename(t.argv[0] ?? "") || t.address),
+      project: projectOf(path), workspace: deepestOf(path, known)?.id, path, task: "", status,
+      activity: status === "running" ? (s.msg ?? "") : "", result: status === "waiting" ? Herdr.asks(t) : [s.title, s.msg].filter(Boolean).join(": "),
+      unread: false, startedAt: t.created_ms, createdAt: t.created_ms, updatedAt: t.status_ms ?? t.created_ms,
+      kind: "herdr", avatar: state.avatars[key],
+    };
+  };
+  return Promise.all([
+    ...screens.map(async (t) => fromHerdr(t)),
+    ...list.map(async (s): Promise<Worker> => {
       const last = await lastTurn(s.cwd, s.sessionId);
       // A background session gives the state of the agent view. A terminal session gives only busy or idle.
-      const status: Status = stuck(s, last.ended, Math.max(last.at, s.startedAt ?? 0)) ? "done" : fromState(s.state) ?? (s.status === "busy" ? "running" : "done");
+      const t = termOf(s);
+      // A terminal session gives only busy or idle, so the "blocked" of herdr-core makes it wait for the user.
+      const blocked = t?.status?.state === "blocked";
+      const status: Status = blocked ? "waiting" : stuck(s, last.ended, Math.max(last.at, s.startedAt ?? 0)) ? "done" : fromState(s.state) ?? (s.status === "busy" ? "running" : "done");
       // Claude Code calls a session "yonder-92" until the user names it. The AI title says more.
       const folder = basename(s.cwd);
       const project = projectOf(s.cwd);
@@ -2365,9 +2417,10 @@ async function readSessions(all: Agent[]): Promise<Worker[]> {
       // session, also after it moves to a copy, so a session ID of 6 characters can be the same.
       return {
         id: s.sessionId.slice(0, 8).toLowerCase(), num: state.numbers[s.sessionId], sessionId: s.sessionId, name, project, workspace: deepestOf(s.cwd, known)?.id, path: s.cwd,
-        task: last.prompt, status, activity: status === "running" ? last.activity : "", monitoring: monitoringOf(status, last), result: last.text, unread: false,
+        task: last.prompt, status, activity: status === "running" ? last.activity : "", monitoring: monitoringOf(status, last), result: blocked ? Herdr.asks(t) : last.text, unread: false,
         startedAt: s.startedAt ?? Date.now(), createdAt: s.startedAt, updatedAt: last.at || s.startedAt || Date.now(),
-        kind: s.kind === "background" ? "background" : "terminal",
+        kind: t ? "herdr" : s.kind === "background" ? "background" : "terminal",
+        hc: t?.address,
         context: last.used ? { used: last.used, window: state.windows[last.model] } : undefined,
         pid: s.pid,
         // The profile whose folder lists the session, so that a stop or a resume reaches its daemon. Else
@@ -2379,7 +2432,7 @@ async function readSessions(all: Agent[]): Promise<Worker[]> {
         cwd: last.cwd && last.cwd !== s.cwd ? last.cwd : undefined,
       };
     }),
-  );
+  ]);
 }
 
 // The last thing that a session said or did, from the end of its transcript.
@@ -2916,7 +2969,8 @@ function preload(list: Worker[]) {
   if (!state.sumUp) return;
   for (const w of [...list].sort((a, b) => b.updatedAt - a.updatedAt)) {
     if (summarizing.size >= 3) return;
-    if (!w.sessionId || !["done", "failed", "waiting"].includes(w.status) || state.summaries[w.sessionId]?.key === answerKey(w)) continue;
+    // The screen of a program in herdr-core changes all the time, so it gets no summary.
+    if (!w.sessionId || screenOnly(w) || !["done", "failed", "waiting"].includes(w.status) || state.summaries[w.sessionId]?.key === answerKey(w)) continue;
     if (!summarizing.has(w.sessionId)) summary(w, 300_000);
   }
 }
@@ -5366,6 +5420,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         "It does not stop, the conversation does not keep the question, and the result has the answer. " +
         "For a terminal session, it starts a copy of that session as a new worker, with the same context, " +
         "and the session itself does not change. A later message goes to the same copy. " +
+        "For a herdr session (kind herdr), the message goes into its own terminal in herdr-core. While it waits for the user, it refuses the message: the user answers in herdr. " +
         'With closeWhenDone, Yonder closes the worker when the work of this message is done. To only close a running worker when it is done, send "." with closeWhenDone: it gets no new message.',
       inputSchema: {
         worker: workerOrSub,
@@ -5399,7 +5454,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         const side = /^\/btw(?:\s|$)/.test(words.trim()) ? words.trim().slice(4).trim() : undefined;
         if (side !== undefined) {
           if (!side) throw new Error("Write the question after /btw.");
-          if (found.parent || found.cli || !found.sessionId) throw new Error(`Agent ${found.num} cannot answer /btw. Only a Claude Code agent with a conversation can.`);
+          if (found.parent || found.cli || !found.sessionId || screenOnly(found)) throw new Error(`Agent ${found.num} cannot answer /btw. Only a Claude Code agent with a conversation can.`);
           return { num: found.num, answer: await sideQuestion(found, side) };
         }
         if (found.parent) {
@@ -5427,6 +5482,11 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         logSent(call, out.num, message);
         return out;
         async function deliver() {
+          // An agent in herdr-core gets the message in its own terminal, as if the user typed it there.
+          if (found.hc) {
+            await Herdr.send(found.hc, message);
+            return { ...brief(found), note: "The message went into its terminal in herdr-core." };
+          }
           const fork = found.kind === "terminal" ? forks.get(found.sessionId) : undefined;
           let w = fork && state.workers.includes(fork) ? fork : found;
           // A background session that Yonder did not start becomes a worker (adopt). Only a terminal session gets a
@@ -5612,6 +5672,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         "Status is running (on the Agents tab), waiting (it needs an answer from the user to go on, on the Done tab), done or failed (on the Done tab), or closed (on the Closed tab: the user closed it or marked it as done). " +
         "An agent with saved true is not closed, and is on the Saved tab, also while it runs: the user saved it for later. " +
         "It also lists the other Claude Code sessions on this Mac, with kind terminal or background. A message to a background session continues it as a worker. A message to a terminal session starts a copy. " +
+        "Kind herdr is a program in a terminal of herdr-core, such as Claude Code or Codex, that reports its state. " +
         "With query, it searches the agents of all the workspaces, also the done and closed ones, and gives the best matches first. " +
         "Use it before start_worker when the user asks about earlier work or an agent by its work (\"the landing page push\"). " +
         "With full set to true, it gives the whole record of each agent, as the app needs it: that is too long for a voice call.",
@@ -5877,7 +5938,13 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
     },
     ({ worker }) =>
       reply(async () => {
-        const w = own(await findWorker(worker));
+        const found = await findWorker(worker);
+        // An agent in herdr-core opens its own terminal, with `hc attach`. There the user answers its question.
+        if (found.hc) {
+          await inTerminal(found.path, [Bun.which("hc") ?? join(HOME, ".local", "bin", "hc"), "attach", found.hc], `${found.num} · ${found.name}`);
+          return { opened: found.id, name: found.name };
+        }
+        const w = own(found);
         // An agent in another CLI opens with the resume of its CLI, between its turns: during a turn its headless
         // process owns the session.
         if (w.cli) {
@@ -6624,7 +6691,9 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         for (let w of await targets(worker, tab, project, me)) {
           // A session that Yonder did not start ends, then becomes a worker (adopt), so it shows on the Closed tab. Else
           // such a close stops nothing, says "done" with no error, and the agent stays on the Done tab.
-          if (w.kind === "terminal") process.kill(w.pid!, "SIGTERM");
+          // A program in herdr-core that is not Claude Code belongs to its terminal there.
+          if (w.kind === "herdr" && !w.pid) own(w);
+          if (w.kind === "terminal" || w.kind === "herdr") process.kill(w.pid!, "SIGTERM");
           else if (w.kind === "background" && (await control("stop", w)) && inRoster(w.sessionId))
             throw new Error(`Claude Code cannot stop ${w.project} (${w.id}), so it stays open.`);
           if (w.kind) w = adopt(w);
@@ -6671,7 +6740,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         const removed = await targets(worker, tab, project, me);
         last = { tool: "remove_worker", to: "", before: removed.map((w) => ({ w, was: { ...w } })) };
         await Promise.all(removed.map(async (w) => {
-          if (w.kind === "terminal") throw new Error(`${w.project} (${w.id}) is a terminal session, so Yonder cannot remove it. Close it instead.`);
+          if (w.kind === "terminal" || w.kind === "herdr") throw new Error(`${w.project} (${w.id}) is a terminal session, so Yonder cannot remove it. Close it instead.`);
           if (w.kind) await control("stop", w);
           else await halt(w);
           // The CLI keeps its own sessions. Yonder deletes its logs of the turns.
