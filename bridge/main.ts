@@ -248,6 +248,7 @@ type Worker = {
   // A running agent that waits on its background tasks (monitoringOf): "only" when its turn ended, "also" when its turn
   // runs beside them. No value: the turn runs with no background task, or the agent does not run.
   monitoring?: "only" | "also";
+  compacting?: number; // The time when Claude Code started to compact the conversation (POST /compact). No value: it does not compact.
   result: string;
   unread: boolean; // The user has not read the last result: the blue dot.
   attention?: boolean; // Clef says that the result needs the user: the purple dot. It stays after a read.
@@ -2074,7 +2075,7 @@ async function workedIn(w: Worker): Promise<Project | undefined> {
 
 // The end of a follow: the new status and result, the dots, a push to the phones, and the next turn of the queue.
 // `failure` is the result of a failed turn.
-async function settle(w: Worker, status: Status, last: { text: string; activity: string; used: number; model: string; cwd: string; prompt: string; apiError?: boolean; monitoring?: Worker["monitoring"] }, failure = "") {
+async function settle(w: Worker, status: Status, last: { text: string; activity: string; used: number; model: string; cwd: string; prompt: string; apiError?: boolean; monitoring?: Worker["monitoring"]; compactedAt?: number }, failure = "") {
   const before = JSON.stringify(w);
   // A run of a schedule whose session died is a failed run, not a close: it gets a retry and a push (below). A session can
   // die with its daemon (freeDaemon), and else the run shows as closed, with no push. Each
@@ -2088,7 +2089,10 @@ async function settle(w: Worker, status: Status, last: { text: string; activity:
   // An alias such as "fable" becomes the full name of the model.
   if (last.model) w.model = last.model;
   w.cwd = last.cwd && last.cwd !== w.path ? last.cwd : undefined;
-  if (status === "running") w.activity = last.activity || w.activity;
+  // A compaction ends with its marker in the transcript. A compaction of an earlier turn, such as one that the user
+  // stopped, has no marker, so a new turn or the end of the turn also ends it.
+  if (w.compacting && (status !== "running" || w.compacting < w.startedAt || (last.compactedAt ?? 0) >= w.compacting)) delete w.compacting;
+  if (status === "running") w.activity = w.compacting ? "Compacting…" : last.activity || w.activity;
   w.monitoring = status === "running" ? last.monitoring : undefined;
   // A turn that ended because its CLI is signed out shows the card of that CLI (lostLogin), and a good turn hides it. A
   // profile with its own folder signs in on its own page.
@@ -2443,7 +2447,7 @@ const INTERRUPTED = /^\[Request interrupted by user/;
 const interruptedBy = (content: unknown) =>
   typeof content === "string" ? INTERRUPTED.test(content) : Array.isArray(content) && content.some((b) => b.type === "text" && INTERRUPTED.test(b.text ?? ""));
 async function lastTurn(cwd: string, sessionId: string) {
-  const turn = { text: "", activity: "", at: 0, used: 0, model: "", effort: "", title: "", prompt: "", ended: false, endedAt: 0, watching: 0, cwd: "", stopped: 0, apiError: false };
+  const turn = { text: "", activity: "", at: 0, used: 0, model: "", effort: "", title: "", prompt: "", ended: false, endedAt: 0, watching: 0, cwd: "", stopped: 0, apiError: false, compactedAt: 0 };
   const events = await transcript(cwd, sessionId);
   // An agent that moved into a git worktree works there now, and its dev server runs there.
   turn.cwd = events.find((e) => e.cwd)?.cwd ?? "";
@@ -2468,6 +2472,8 @@ async function lastTurn(cwd: string, sessionId: string) {
   }
   // Escape in Claude Code, or stop_worker, ends the turn with this marker, the time of the stop.
   if (latest?.type === "user" && interruptedBy(latest.message?.content)) turn.stopped = Date.parse(latest.timestamp) || 0;
+  // Claude Code writes this marker when a compaction ends.
+  turn.compactedAt = Date.parse(events.find((e) => e.subtype === "compact_boundary")?.timestamp) || 0;
   turn.title = events.find((e) => e.type === "ai-title")?.aiTitle ?? "";
   turn.prompt = events.find((e) => e.type === "last-prompt")?.lastPrompt ?? "";
   const flagged = classified(events);
@@ -2556,6 +2562,10 @@ const ASK = JSON.stringify({
   hooks: {
     PermissionRequest: [{ hooks: [{ type: "command", timeout: 86400,
       command: `in=$(cat); while :; do printf '%s' "$in" | curl -sf -H 'content-type: application/json' -H "x-yonder-token: \${YONDER_TOKEN:-}" --data-binary @- http://127.0.0.1:${PORT}/ask && exit 0; sleep 2; done` }] }],
+    // The start of a compaction goes to the bridge (POST /compact), so the app says "Compacting…". The transcript has
+    // nothing until the compaction ends, which takes a minute or more. The hook never blocks or fails the compaction.
+    PreCompact: [{ hooks: [{ type: "command", timeout: 10,
+      command: `curl -sf -m 5 -H 'content-type: application/json' -H "x-yonder-token: \${YONDER_TOKEN:-}" --data-binary @- http://127.0.0.1:${PORT}/compact >/dev/null 2>&1; exit 0` }] }],
   },
 });
 
@@ -8823,6 +8833,15 @@ Bun.serve({
       }
       const model = state.defaultModel !== "auto" ? state.defaultModel : state.models[0] === state.models[1] ? state.models[0] : "auto";
       res = Response.json({ model, defaultModel: state.defaultModel, models: state.models, efforts: state.efforts });
+    } else if (url.pathname === "/compact" && req.method === "POST") {
+      // The PreCompact hook of a worker (ASK): Claude Code starts to compact the conversation. settle ends it.
+      const q = await req.json().catch(() => ({}));
+      const w = state.workers.find((x) => x.sessionId === q.session_id && x.status === "running");
+      if (w) {
+        Object.assign(w, { compacting: Date.now(), activity: "Compacting…", updatedAt: Date.now() });
+        save();
+      }
+      res = Response.json({});
     } else if (url.pathname === "/ask" && req.method === "POST") {
       // The PermissionRequest hook of a worker (ASK). It waits, with no time limit, until the user taps Allow or Deny.
       http.timeout(req, 0);

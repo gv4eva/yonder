@@ -5971,10 +5971,10 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
         {/* While the agent works, a shiny "Yondering…" shows at the end, as the spinner of Claude Code. The shine is the
             ShinyText of React Bits, as "Listening" in the talk view, with no bird in front of it. While the agent waits
             on a background task, such as a wait or a Monitor, it says "Monitoring…", and both words show when the turn
-            runs beside such a task. */}
+            runs beside such a task. While Claude Code compacts the conversation, it says "Compacting…". */}
         {w.status === "running" && (
           <li className="yondering" aria-label={`The ${word.one} ${w.monitoring === "only" ? "monitors" : w.monitoring ? "works and monitors" : "works"}`}>
-            <span className="shiny">{[w.monitoring !== "only" && "Yondering…", w.monitoring && "Monitoring…"].filter(Boolean).join(" · ")}</span>
+            <span className="shiny">{[w.monitoring !== "only" && (w.compacting ? "Compacting…" : "Yondering…"), w.monitoring && "Monitoring…"].filter(Boolean).join(" · ")}</span>
           </li>
         )}
         {side?.id === w.id && (
