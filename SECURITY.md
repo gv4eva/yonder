@@ -37,8 +37,10 @@ Do not open a public issue for a security problem.
   port `7786`. That port takes only private network addresses, and it uses
   the same pairing keys and the same encryption as the relay. A device that
   is not paired gets no answer.
-- The text of a push notification is encrypted with a key of the phone.
-  The relay and Apple cannot read it.
+- The text of a push notification is encrypted with a key of the phone,
+  so the relay and Apple cannot read it. One exception: a computer with its
+  own Apple push key sends clear text to Apple for an app from before the
+  push key.
 - The apps install only an update that the release key of Yonder signs:
   the Mac app, and the update of Yonder on Linux and Windows.
 
