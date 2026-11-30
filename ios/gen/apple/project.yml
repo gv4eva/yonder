@@ -71,6 +71,9 @@ targets:
         aps-environment: development
         # Sign in with Apple (AppleSignIn.swift). The App ID has the capability, and the profile of the App Store has it.
         com.apple.developer.applesignin: [Default]
+        # The first group is the default group of the app, as before. The second one holds the push key, which
+        # YonderNotify reads (CarStore.pushKey).
+        keychain-access-groups: [$(AppIdentifierPrefix)com.vladartym.yonder, $(AppIdentifierPrefix)com.vladartym.yonder.shared]
     scheme:
       environmentVariables:
         RUST_BACKTRACE: full
@@ -195,9 +198,9 @@ targets:
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
     entitlements:
       path: YonderNotify/YonderNotify.entitlements
-      # The Keychain group of the app, where CarStore keeps the push key.
+      # The Keychain group where CarStore keeps the push key, and the group of the app.
       properties:
-        keychain-access-groups: [$(AppIdentifierPrefix)com.vladartym.yonder]
+        keychain-access-groups: [$(AppIdentifierPrefix)com.vladartym.yonder.shared, $(AppIdentifierPrefix)com.vladartym.yonder]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vladartym.yonder.notify

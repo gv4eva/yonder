@@ -1780,8 +1780,12 @@
   1. At start, if Notifications is on, the phone asks for notifications.
      It gives its APNs device token and its push key to the bridge
      (`POST /push`, in `src/bridge.ts`). The push key is 32 random
-     bytes, which the app makes once and keeps in the Keychain
-     (`CarStore.pushKey()`, the `push_key` command).
+     bytes, which the app makes once and keeps in the Keychain group
+     `<team>.com.vladartym.yonder.shared` (`CarStore.pushKey()`, the
+     `push_key` command). The entitlements of the app and of
+     `YonderNotify` both name that group. In the default group of the
+     app, the extension could not read the key on a device. The
+     simulator does not check the groups, so only a device shows it.
   2. The bridge keeps the token and the key with the phone in
      `relay.json`, so Revoke in the Paired phones dialog also stops the
      pushes.
@@ -1798,7 +1802,9 @@
   5. On the phone, the notification service extension
      (`ios/gen/apple/YonderNotify`) reads the push key from the Keychain,
      opens the blob, and shows the real title and text. If it cannot open
-     the blob, iOS shows the fixed text.
+     the blob, iOS shows the fixed text with a code: "(1)" when the
+     extension finds no push key, "(2)" when the key does not open the
+     blob.
   6. A debug build has a token of the sandbox, and a TestFlight build has
      a token of production. The sender tries production first, and the
      sandbox after "BadDeviceToken".
