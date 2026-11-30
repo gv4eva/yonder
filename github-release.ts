@@ -3,7 +3,7 @@
 // each download there (updates/worker.ts). GH_TOKEN must be a token with write access to the contents of the
 // repository (PUBLIC_REPO_TOKEN in release.yml), so the release never carries the login of this computer.
 import { $ } from "bun";
-import { mkdtempSync, readFileSync, symlinkSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, symlinkSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -20,8 +20,15 @@ export async function sign(file: string) {
       .filter((line) => /^TAURI_SIGNING_[A-Z_]+=/.test(line))
       .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1).replace(/^"(.*)"$/, "$1")]),
   );
-  if (!env.TAURI_SIGNING_PRIVATE_KEY && !env.TAURI_SIGNING_PRIVATE_KEY_PATH) throw new Error("The key of the updates is missing in ~/.config/yonder/release.env.");
-  await $`bun tauri signer sign ${file}`.cwd(import.meta.dir).env({ ...process.env, ...env }).quiet();
+  const all: Record<string, string | undefined> = { ...process.env, ...env };
+  if (!all.TAURI_SIGNING_PRIVATE_KEY && !all.TAURI_SIGNING_PRIVATE_KEY_PATH) throw new Error("The key of the updates is missing in ~/.config/yonder/release.env.");
+  // `tauri build` takes the key or the path of its file in TAURI_SIGNING_PRIVATE_KEY. `tauri signer sign` takes only the
+  // key there, and the path in TAURI_SIGNING_PRIVATE_KEY_PATH.
+  if (all.TAURI_SIGNING_PRIVATE_KEY && existsSync(all.TAURI_SIGNING_PRIVATE_KEY)) {
+    all.TAURI_SIGNING_PRIVATE_KEY_PATH = all.TAURI_SIGNING_PRIVATE_KEY;
+    delete all.TAURI_SIGNING_PRIVATE_KEY;
+  }
+  await $`bun tauri signer sign ${file}`.cwd(import.meta.dir).env(all).quiet();
   return `${file}.sig`;
 }
 
