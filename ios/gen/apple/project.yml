@@ -170,9 +170,9 @@ targets:
               NSExtensionActivationSupportsFileWithMaxCount: 10
     entitlements:
       path: YonderShare/YonderShare.entitlements
-      # The Keychain group of the app, where CarStore keeps the pairing and the key.
+      # The Keychain group where CarStore keeps the pairing and the key, and the group of the app.
       properties:
-        keychain-access-groups: [$(AppIdentifierPrefix)com.vladartym.yonder]
+        keychain-access-groups: [$(AppIdentifierPrefix)com.vladartym.yonder.shared, $(AppIdentifierPrefix)com.vladartym.yonder]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vladartym.yonder.share

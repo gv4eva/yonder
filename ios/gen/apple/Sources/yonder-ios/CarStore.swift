@@ -6,6 +6,9 @@ import Security
 
 // "After first unlock", so that the car can start a call while the iPhone is locked. "This device only", so that the
 // key never leaves the device.
+// On the iPhone, each item goes in the Keychain group <team>.com.vladartym.yonder.shared, which the entitlements of the
+// app, YonderShare and YonderNotify all name. On a device, the extensions could not read the default group of the app.
+// The simulator does not check the groups, so only a device shows this. The watch has no such group.
 enum CarStore {
   private static let service = "com.vladartym.yonder.car"
 
@@ -26,49 +29,67 @@ enum CarStore {
   }
 
   // The AES key that seals each push to this phone (bridge/push.ts). It is made the first time. The notification
-  // extension (YonderNotify/NotificationService.swift) reads it, so it goes in the Keychain group that both entitlements
-  // name. On a device, the extension could not read it in the default group of the app, which is the group of the
-  // share extension too. The simulator does not check the groups, so only a device shows this.
+  // extension (YonderNotify/NotificationService.swift) reads it to open a push.
   static func pushKey() -> Data {
-    let group = shared()
-    if let raw = read("push", group), raw.count == 32 { return raw }
+    if let raw = read("push"), raw.count == 32 { return raw }
     let raw = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
-    write("push", raw, group)
+    write("push", raw)
     return raw
   }
 
+  #if os(iOS)
+  private static let group = shared()
+  #else
+  private static let group: String? = nil
+  #endif
+
   // "<team>.com.vladartym.yonder.shared". Swift has no build setting for the team, so it comes from the group of an item
-  // of this app. nil keeps the default group.
+  // of this process. nil keeps the default group.
   private static func shared() -> String? {
-    if read("probe") == nil { write("probe", Data([1])) }
+    if find("probe", nil) == nil { add("probe", Data([1]), nil) }
     var item: CFTypeRef?
-    var q = query("probe")
+    var q = query("probe", nil)
     q[kSecReturnAttributes] = true
     guard SecItemCopyMatching(q as CFDictionary, &item) == errSecSuccess,
-          let group = (item as? [String: Any])?[kSecAttrAccessGroup as String] as? String,
-          let team = group.split(separator: ".").first else { return nil }
+          let found = (item as? [String: Any])?[kSecAttrAccessGroup as String] as? String,
+          let team = found.split(separator: ".").first else { return nil }
     return "\(team).com.vladartym.yonder.shared"
   }
 
-  private static func query(_ name: String) -> [CFString: Any] {
-    [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: name]
+  // An item that an older app kept in the default group moves to the shared group the first time the app reads it,
+  // with the same value, so the car key that the Mac knows stays the same.
+  private static func read(_ name: String) -> Data? {
+    if let group, let data = find(name, group) { return data }
+    guard let data = find(name, nil) else { return nil }
+    if group != nil { write(name, data) }
+    return data
   }
 
-  private static func read(_ name: String, _ group: String? = nil) -> Data? {
-    var item: CFTypeRef?
-    var q = query(name)
-    q[kSecReturnData] = true
+  // The delete has no group, so it also removes a copy in another group. If the shared group fails, the item goes in the
+  // default group, as before.
+  private static func write(_ name: String, _ data: Data) {
+    SecItemDelete(query(name, nil) as CFDictionary)
+    if group == nil || add(name, data, group) != errSecSuccess { add(name, data, nil) }
+  }
+
+  private static func query(_ name: String, _ group: String?) -> [CFString: Any] {
+    var q: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: name]
     if let group { q[kSecAttrAccessGroup] = group }
+    return q
+  }
+
+  private static func find(_ name: String, _ group: String?) -> Data? {
+    var item: CFTypeRef?
+    var q = query(name, group)
+    q[kSecReturnData] = true
     return SecItemCopyMatching(q as CFDictionary, &item) == errSecSuccess ? item as? Data : nil
   }
 
-  // The delete has no group, so it also removes a copy in another group.
-  private static func write(_ name: String, _ data: Data, _ group: String? = nil) {
-    SecItemDelete(query(name) as CFDictionary)
-    var q = query(name)
+  @discardableResult
+  private static func add(_ name: String, _ data: Data, _ group: String?) -> OSStatus {
+    var q = query(name, group)
     q[kSecValueData] = data
-    if let group { q[kSecAttrAccessGroup] = group }
     q[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-    SecItemAdd(q as CFDictionary, nil)
+    return SecItemAdd(q as CFDictionary, nil)
   }
 }
