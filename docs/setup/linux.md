@@ -36,7 +36,8 @@ Claude Code, Hermes or another CLI from the Agents tab of the phone.
 - The bridge runs as the user service `yonder.service`. On a server, it
   starts at boot and keeps running after you log out
   (`loginctl enable-linger`).
-- Yonder updates itself each hour when no call is live.
+- Yonder updates itself each hour when no call is live. It installs only an
+  update that the release key signed.
 - Dictation uses Voxtype. The installer installs it when it is missing.
 
 ## The `yonder` command

@@ -55,9 +55,11 @@ on a real Windows PC (see the test below).
   it. A code that fits 30 lines needs a shorter link, so a change in the
   phone apps.
 - **Updates itself:** as on Linux. The bridge reads
-  `latest-windows.txt` each hour, and with no live call it runs the
-  installer with `YONDER_VERSION`. The installer gets
-  `yonder-windows-x64-<version>.zip` and shows no QR code. A short
+  `latest-windows.txt` each hour, and with no live call it gets
+  `yonder-windows-x64-<version>.zip` and its `.sig`, checks the
+  signature of the release key (`bridge/signed.ts`), and runs the
+  `install.ps1` that is inside the zip, with `YONDER_VERSION` and
+  `YONDER_ZIP`. The installer shows no QR code. A short
   PowerShell starts the installer with `Start-Process`, in a hidden
   console of its own, and the output goes to
   `~\.config\yonder\update.log`. A child of the bridge that is not

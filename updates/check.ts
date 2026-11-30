@@ -43,6 +43,7 @@ ok(r("Yonder.dmg") === JSON.stringify({ version: "2.150.1400", asset: "Yonder-2.
 ok(r("Yonder-2.1.5.app.tar.gz") === JSON.stringify({ version: "2.1.5", asset: "Yonder-2.1.5.app.tar.gz" }), "a versioned name keeps its version");
 ok(r("Yonder.apk") === JSON.stringify({ version: "2.149.1390", asset: "Yonder-2.149.1390.apk" }), "Yonder.apk is the newest APK");
 ok(r("yonder-linux-arm64.tar.gz") === JSON.stringify({ version: "2.150.1399", asset: "yonder-linux-arm64-2.150.1399.tar.gz" }), "the Linux archive, also during a slow rollout");
+ok(r("yonder-linux-x64-2.150.1399.tar.gz.sig") === JSON.stringify({ version: "2.150.1399", asset: "yonder-linux-x64-2.150.1399.tar.gz.sig" }) && r("yonder-windows-x64-2.1.5.zip.sig") === JSON.stringify({ version: "2.1.5", asset: "yonder-windows-x64-2.1.5.zip.sig" }), "the signature of an archive, for the update of the bridge");
 ok(r("omarchy.sh") === JSON.stringify({ version: "2.150.1399", asset: "install.sh" }), "omarchy.sh is install.sh");
 ok(r("latest-linux.txt") === JSON.stringify({ text: "2.150.1399\n" }) && r("latest.json") === JSON.stringify({ mac: "2.150.1400" }), "the latest files come from the state");
 ok(resolve("install.ps1", state) === undefined && resolve("updates/state.json", state) === undefined, "no Windows release or another file: the bucket");

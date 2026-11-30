@@ -3,11 +3,27 @@
 // each download there (updates/worker.ts). GH_TOKEN must be a token with write access to the contents of the
 // repository (PUBLIC_REPO_TOKEN in release.yml), so the release never carries the login of this computer.
 import { $ } from "bun";
-import { mkdtempSync, symlinkSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdtempSync, readFileSync, symlinkSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
 export const REPO = "heyyonder/yonder";
+
+// Signs an archive of Linux or Windows with the key of the updates (TAURI_SIGNING_PRIVATE_KEY and its password in
+// ~/.config/yonder/release.env), as Tauri signs the update of the Mac app. The bridge installs an update only with this
+// signature (bridge/signed.ts). It gives the path of the .sig file, and throws with no key, so no archive goes up
+// without a signature.
+export async function sign(file: string) {
+  const env = Object.fromEntries(
+    readFileSync(join(homedir(), ".config/yonder/release.env"), "utf8")
+      .split("\n")
+      .filter((line) => /^TAURI_SIGNING_[A-Z_]+=/.test(line))
+      .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1).replace(/^"(.*)"$/, "$1")]),
+  );
+  if (!env.TAURI_SIGNING_PRIVATE_KEY && !env.TAURI_SIGNING_PRIVATE_KEY_PATH) throw new Error("The key of the updates is missing in ~/.config/yonder/release.env.");
+  await $`bun tauri signer sign ${file}`.cwd(import.meta.dir).env({ ...process.env, ...env }).quiet();
+  return `${file}.sig`;
+}
 
 // files: [local path, public name]. GitHub names an asset by its file name, so each file gets a link with its public name.
 export async function upload(version: string, files: [string, string][]) {
