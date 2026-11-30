@@ -884,10 +884,15 @@ async fn check_update(app: AppHandle) -> Result<Option<String>, String> {
 fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, String> {
     use tauri_plugin_updater::UpdaterExt;
     let channel: serde_json::Value = serde_json::from_str(include_str!("../../channel.json")).map_err(|e| e.to_string())?;
+    // A tester sets "channel": "staging" in ~/.config/yonder/config.json. One build serves both channels.
+    let tester = std::env::var_os("HOME")
+        .and_then(|home| std::fs::read(Path::new(&home).join(".config/yonder/config.json")).ok())
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+        .is_some_and(|config| config["channel"] == "staging");
     let feed = format!(
         "{}/{}/mac?id={}&v={{{{current_version}}}}",
         channel["server"].as_str().unwrap_or_default(),
-        channel["channel"].as_str().unwrap_or_default(),
+        if tester { "staging" } else { channel["channel"].as_str().unwrap_or_default() },
         install_id()
     );
     let endpoints = [feed.as_str(), "https://download.yonder.so/latest.json"].iter().filter_map(|u| u.parse().ok()).collect();

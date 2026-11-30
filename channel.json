@@ -1,1 +1,1 @@
-{ "channel": "staging", "server": "https://updates.yonder.so" }
+{ "channel": "production", "server": "https://updates.yonder.so" }

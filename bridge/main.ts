@@ -591,6 +591,9 @@ const fitsSetting = (s: Setting, v: any) => {
     : !s.type && !!SETTINGS[s.key]?.ok(v);
   return typed && (!SETTINGS[s.key] || SETTINGS[s.key].ok(v));
 };
+// The update channel of this copy: production, or staging with `"channel": "staging"` in config.json, for a tester. One
+// build serves both channels, so the same version goes from staging to production with no new build.
+const updateChannel = (): string => (config().channel === "staging" ? "staging" : UPDATES.channel);
 let configCache = { mtime: -1, text: "", data: {} as Record<string, any>, bad: false };
 function config(): Record<string, any> & { defaultFolder?: string } {
   let mtime = 0;
@@ -9177,7 +9180,7 @@ Bun.serve({
         const config = existsSync(join(CONFIG, "phone.json")) ? statSync(join(CONFIG, "phone.json")).mtimeMs : 0;
         // `channel`: where this environment comes from, dev for a bridge that runs from the source folder, else the
         // channel of its install (channel.json). Settings shows it next to the version.
-        res = Response.json({ build, needs, code, css, testflight, config, channel: SOURCE ? "dev" : UPDATES.channel, shell: shellChanged(), platform: process.platform, ghostty: hasGhostty(), building: rebuild?.exitCode === null || updating });
+        res = Response.json({ build, needs, code, css, testflight, config, channel: SOURCE ? "dev" : updateChannel(), shell: shellChanged(), platform: process.platform, ghostty: hasGhostty(), building: rebuild?.exitCode === null || updating });
       } else {
         const html = readFileSync(join(dist, "index.html"), "utf8");
         const asset = (re: RegExp) => readFileSync(join(dist, re.exec(html)![1]), "utf8");
@@ -9262,7 +9265,7 @@ async function update(now = false) {
   // the cache of Cloudflare.
   const platform = WINDOWS ? "windows" : "linux";
   const answer =
-    (await fetch(`${UPDATES.server}/${UPDATES.channel}/${platform}?id=${installId()}&v=${have}`).then((r) => (r.status === 204 ? "" : r.ok ? r.text() : undefined), () => undefined)) ??
+    (await fetch(`${UPDATES.server}/${updateChannel()}/${platform}?id=${installId()}&v=${have}`).then((r) => (r.status === 204 ? "" : r.ok ? r.text() : undefined), () => undefined)) ??
     (await fetch(`${DOWNLOADS}/latest-${platform}.txt?${Date.now()}`).then((r) => (r.ok ? r.text() : undefined), () => undefined));
   if (answer === undefined) throw new Error(`${DOWNLOADS} gave no version.`);
   // Only a newer version, or an older one that the server marks as a rollback: a test install from $env:YONDER_ZIP
