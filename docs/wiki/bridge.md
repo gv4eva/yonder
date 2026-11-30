@@ -69,6 +69,26 @@ screen and each agent are its MCP clients. The code: `bridge/main.ts` (each `reg
   (`~/.local/share/claude/versions/<version>`) stops at the next update. The launcher of the bridge
   (`CLAUDE_CODE_PROCESS_WRAPPER`) runs Claude Code from that app, else macOS lists a new entry at each update.
 
+## The terminal
+
+The code: `bridge/terminal.ts`. The Terminal setting in General picks the terminal. Default follows the system.
+
+- **Default on the Mac: the default terminal of macOS, else Ghostty, else Terminal.** macOS has no setting for a
+  default terminal. "Make default terminal" in iTerm or Warp sets the handler of `public.unix-executable` in Launch
+  Services, so the bridge reads that handler. Most Macs have no such handler. Then Ghostty comes first, because Yonder
+  used Ghostty before the setting.
+- **Only a terminal from the list counts as the default of the Mac.** The handler for all roles can be an editor.
+- **Ghostty and Terminal open through AppleScript.** Ghostty then gets a new tab with the title of the agent.
+- **iTerm and Warp open an executable script that deletes itself** (`open -b`). Each one opens
+  `public.unix-executable` as a shell, and neither one has a flag that runs a command in a new window.
+- **WezTerm, kitty and Alacritty start as a new copy (`open -na`) with their own flags.** The copy
+  starts through Launch Services, so it does not depend on the process of the bridge.
+- **Default on Windows: Windows Terminal (`wt`), else a console window (`start`).** Windows Terminal is the default
+  terminal app of Windows 11. `wt` hands the tab to the app of Windows Terminal, so the tab stays open when the bridge
+  restarts. A console window of `start` is a child of the bridge, which can end with the bridge (windows.md).
+- **Default on Linux: `xdg-terminal-exec`, else the first terminal of a short list.** Nobody has tried the flags of
+  each terminal on each desktop.
+
 ## Security
 
 - **The bridge listens only on 127.0.0.1.** No program on another computer can connect. A paired phone comes only

@@ -22,8 +22,9 @@ export { count };
 export let platform = "";
 // The channel of the environment in use (/front of its bridge): dev, staging or production. A bridge from before has none.
 export let channel = "";
-// False when the computer of the bridge has no Ghostty: the terminal button then shows a terminal icon.
-export let ghostty = true;
+// The name of the terminal that "Open in" uses on the computer of the bridge (the Terminal setting), or "" when only
+// the system knows it. Ghostty shows its icon, each other terminal a terminal icon.
+export let terminal = "Ghostty";
 // The words for Grok also use the word of the user for an agent, such as "bot" (`swap` in src/names.ts).
 export const forHost = (text: string) =>
   swap(platform && platform !== "darwin" ? text.replace(/\bMac\b/g, "computer").replace(/\bFinder\b/g, "the file manager") : text);
@@ -456,12 +457,13 @@ export function useFront(online: boolean, live: boolean) {
       location.reload();
     };
     const check = async () => {
-      const front: { build: string; needs?: Needs; code?: string; css?: string; testflight?: string; config?: number; shell: boolean; platform?: string; channel?: string; ghostty?: boolean; building?: boolean; ready?: string } | undefined =
+      const front: { build: string; needs?: Needs; code?: string; css?: string; testflight?: string; config?: number; shell: boolean; platform?: string; channel?: string; terminal?: string; ghostty?: boolean; building?: boolean; ready?: string } | undefined =
         await bridgeFetch("/front").then((r) => r.json(), () => undefined);
       if (front?.platform) {
         platform = front.platform;
         channel = front.channel ?? "";
-        ghostty = front.platform === "darwin" && front.ghostty !== false;
+        // A bridge from before the setting sends only `ghostty`.
+        terminal = front.terminal ?? (front.platform === "darwin" && front.ghostty !== false ? "Ghostty" : "");
       }
       // A change of phone.json on the computer (the look, the tabs, the settings) syncs at once, not only when the app
       // comes to the front (src/phone-config.ts), so the Mac shapes the phone in seconds.
