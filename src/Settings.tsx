@@ -887,7 +887,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
     setTools((list) => list.map((x) => (x.id === t.id ? { ...x, busy: true, error: undefined } : x)));
     await yonder.tools.install(t.id).then(setTools, loadTools);
   };
-  // Add an agent: any agent of the ACP registry (bridge/registry.ts). The bridge downloads it and runs it, so the user
+  // Add an agent: any agent of the ACP registry (bridge/runtimes/acp/registry.ts). The bridge downloads it and runs it, so the user
   // confirms first, and its row shows at once.
   const [registry, setRegistry] = useState<{ id: string; name: string; description: string; added: boolean }[]>([]);
   const [joining, setJoining] = useState<string[]>([]);

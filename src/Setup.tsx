@@ -158,7 +158,7 @@ export function Setup({ ask, connect, theme, setTheme, onDone }: { ask: boolean;
   async function applyAgent(cli: string) {
     const c = info?.clis?.find((x) => x.id === cli);
     // Auto mode for a new user of Claude Code: its classifier lets the safe actions run, and a risky one shows the card
-    // "Allow Bash?". The other CLIs keep Bypass, because Yonder has no card for them yet (bridge/acp-host.ts).
+    // "Allow Bash?". The other CLIs keep Bypass, because Yonder has no card for them yet (bridge/runtimes/acp/host.ts).
     const mode = cli === "claude" && !ready(c) ? "auto" : undefined;
     result.current = { ...result.current, cli, mode };
     save();

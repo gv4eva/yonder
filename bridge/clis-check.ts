@@ -1,4 +1,4 @@
-// Check the agents in other CLIs (clis.ts): `bun run check-clis`. It uses no network and no credits.
+// Check the agents in other CLIs (runtimes/): `bun run check-clis`. It uses no network and no credits.
 // Part one sends the recorded stream of each CLI in bridge/fixtures/ through its parser, and a log of the ACP host
 // through the parser of the ACP CLIs.
 // Part two starts a bridge on a free port with an empty home folder and a fake Codex (fixtures/fake-cli.ts) and a fake
@@ -10,8 +10,8 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CLIS, sessionOf, steps } from "./clis";
-import { install } from "./registry";
+import { CLIS, sessionOf, steps } from "./runtimes";
+import { install } from "./runtimes/acp/registry";
 
 function assert(ok: unknown, what: string) {
   if (!ok) throw new Error(`FAIL: ${what}`);
@@ -211,7 +211,7 @@ try {
   const failed = await call("start_worker", { project, task: "Fix it", name: "Fix it", cli: "cursor" }).then(() => "", (e) => (e as Error).message);
   assert(/Authentication required/.test(failed) && !(await call("list_workers", { full: true })).some((w: { cli?: string }) => w.cli === "cursor"), "a Cursor that is not signed in fails the start with its error");
 
-  // The cards of the sign-ins (bridge/logins.ts): the failed start shows the card of Cursor. A tap starts its sign-in in a
+  // The cards of the sign-ins (bridge/runtimes/logins.ts): the failed start shows the card of Cursor. A tap starts its sign-in in a
   // pseudo-terminal, the card gets the link, and it goes when the sign-in ends and the check finds Cursor signed in.
   const cards = async () => (await fetch(`${BASE}/logins`).then((r) => r.json())) as { id: string; step: string; url?: string; code?: string }[];
   const gone = async (id: string) => {

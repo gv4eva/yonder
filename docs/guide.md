@@ -81,7 +81,7 @@ now, and its code.
 
 | Part | For users | How it works | Code |
 |---|---|---|---|
-| Agents and CLIs | [Agents](manual/agents.md) | [workers](wiki/workers.md) | [`bridge/main.ts`](../bridge/main.ts), [`bridge/clis.ts`](../bridge/clis.ts) |
+| Agents and CLIs | [Agents](manual/agents.md) | [workers](wiki/workers.md) | [`bridge/main.ts`](../bridge/main.ts), [`bridge/runtimes/`](../bridge/runtimes/) |
 | Workspaces | [Workspaces](manual/workspaces.md) | [workspaces](wiki/workspaces.md) | [`bridge/main.ts`](../bridge/main.ts) |
 | Profiles | [Profiles](manual/profiles.md) | [workers](wiki/workers.md) | [`bridge/main.ts`](../bridge/main.ts) |
 | Environments and people | [Computers](manual/computers.md), [People](manual/people.md) | [phone](wiki/phone.md), [workers](wiki/workers.md) | [`src/elsewhere.ts`](../src/elsewhere.ts), [`bridge/people.ts`](../bridge/people.ts) |

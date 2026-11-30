@@ -1,4 +1,4 @@
-// The bridge side of the ACP host (acp-host.ts): it starts the host when it does not answer, and sends it the turns of
+// The bridge side of the ACP host (host.ts): it starts the host when it does not answer, and sends it the turns of
 // the agents in an ACP CLI. The host runs detached, so its agents keep running when the bridge or the app restarts.
 // A host of an older version takes the place of nothing until its turns end: then the bridge starts the new one.
 import { createHash } from "node:crypto";
@@ -21,12 +21,12 @@ export type AcpTurn = {
 };
 
 // `config` is the folder of the bridge, so a check bridge on another port gets its own host. `source` is false in the
-// compiled bridge of a downloaded app, which starts the host as itself with --acp-host (entry.ts).
+// compiled bridge of a downloaded app, which starts the host as itself with --acp-host (bridge/entry.ts).
 export function acpHost(config: string, source: boolean, env: Record<string, string | undefined>) {
   // macOS takes a socket path of at most 104 bytes, so a long folder, such as the temporary home of a check, gets a
   // socket in /tmp. shortcut: macOS deletes files in /tmp after 3 days, so a host there lives only for a check.
   const socket = join(config, "acp.sock").length < 100 ? join(config, "acp.sock") : join("/tmp", `yonder-acp-${createHash("sha1").update(config).digest("hex").slice(0, 10)}.sock`);
-  const file = join(import.meta.dir, "acp-host.ts");
+  const file = join(import.meta.dir, "host.ts");
   const version = source && existsSync(file) ? createHash("sha1").update(readFileSync(file)).digest("hex").slice(0, 12) : process.execPath;
   const call = async (path: string, body?: unknown) => {
     const res = await fetch(`http://acp${path}`, { unix: socket, method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined });

@@ -5,7 +5,7 @@
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { locate } from "./clis";
+import { locate } from "./runtimes";
 // @ts-ignore: a text import, which tsc does not type.
 import KOKORO_MD from "../plugins/kokoro/skills/kokoro/SKILL.md" with { type: "text" };
 
