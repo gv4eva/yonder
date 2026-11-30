@@ -46,7 +46,10 @@
     settings page shows a saved value, so it holds an update only after
     the user typed in it (`typed` in `src/front.ts`). Else the theme and
     the word for agents in the Settings hold each update of the Mac, and
-    the user sees old Settings. On the iPhone in front, only the native
+    the user sees old Settings. A hidden field never holds an update: the
+    hidden text area that takes Cmd+V with no field in focus keeps the
+    letters that the user types after it, and that held each new screen
+    of the Mac until the app started again. On the iPhone in front, only the native
     cover (version 5 of the native chrome, `native_cover`, from
     TestFlight 2.93.519) lets a new screen load: after 3 seconds with no
     touch, a picture of the screen covers the web view during the load.
