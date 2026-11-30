@@ -9,7 +9,7 @@ import { connectorOf, connectRelay, deviceId, qrCode, qrText, roomOf } from "../
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { serveRelay } from "./main";
-import { b64, channel, guard, guardedPost, linkFetch, newKeys, pair, rawKey, unb64, type Pairing } from "../src/link";
+import { b64, channel, guard, guardedPost, linkFetch, newKeys, pack, pair, rawKey, unb64, unpack, type Pairing } from "../src/link";
 
 function assert(ok: unknown, what: string) {
   if (!ok) throw new Error(`FAIL: ${what}`);
@@ -387,6 +387,20 @@ delete (globalThis as { localStorage?: unknown }).localStorage;
 
 mac.remove(phone.pub);
 await fails(call(`${bridge}/version`), "a removed phone gets no answer");
+// The phone forgets the pairing only on an encrypted frame of the Mac (src/link.ts), so read that frame here.
+{
+  const ws = new WebSocket(`${url}/phone?room=${phone.room}`);
+  ws.binaryType = "arraybuffer";
+  const ephemeral = await newKeys();
+  const epub = await rawKey(ephemeral.publicKey);
+  const got: Uint8Array<ArrayBuffer>[] = [];
+  ws.onmessage = (m) => void (typeof m.data !== "string" && got.push(new Uint8Array(m.data as ArrayBuffer)));
+  ws.onopen = () => ws.send(pack({ v: 1, pub: phone.pub, epub: b64(epub) }));
+  await until(() => got.length === 2, "a removed phone that connects again gets two frames");
+  const ch = await channel({ key: phone.key.privateKey, pub: unb64(phone.pub), ephemeral, epub }, { pub: unb64(phone.mac), epub: unb64(unpack(got[0]).head.epub) }, true);
+  assert(unpack(await ch.open(got[1])).head.removed === true, "the Mac tells a removed phone in an encrypted frame to forget the pairing");
+  ws.close();
+}
 // A planned stop of the bridge (an update, a restart, a quit) closes with 4002, so the statistics do not count a drop.
 const events: { event: string; role: string; code?: number }[] = [];
 if (local) {
