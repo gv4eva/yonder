@@ -73,10 +73,15 @@ async function call(token: string, method: string, url: string, body?: unknown, 
 }
 
 async function updateServer() {
-  const { register, s3 } = await import("./updates/state");
-  if (!(await s3.file(`updates/mac/${version}.json`).exists())) throw new Error(`The update server has no Mac signature of ${version}.`);
+  const { register, read } = await import("./updates/state");
+  // Production gets only the build that staging runs: a staging build that failed on one platform has a tag (the first
+  // upload makes it), but that platform has no files of the version.
+  const staging = (await read()).staging ?? {};
+  const ready = (["mac", "linux", "windows"] as const).filter((p) => staging[p]?.version === version);
+  if (!ready.length) throw new Error(`Staging runs no build of ${version} on mac, linux or windows.`);
   for (const p of ["mac", "linux", "windows"] as const) {
-    if (dry) console.log(`  would set production ${p} to ${version}`);
+    if (!ready.includes(p)) console.log(`  skipped ${p}: staging runs ${staging[p]?.version ?? "nothing"} there, not ${version}`);
+    else if (dry) console.log(`  would set production ${p} to ${version}`);
     else await register(p, version, "production", 100);
   }
   const { REPO } = await import("./github-release");
