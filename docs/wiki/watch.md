@@ -84,8 +84,8 @@ on the wrist: a Talk button, the call, and the list of the agents.
   _yonder_shrink_video".
 - Checks: the watch app compiles for watchOS (arm64 and
   arm64_32) and for the watch simulator. `bun run ios build` makes an IPA
-  with `Yonder.app/Watch/YonderWatch.app`, signed with the team
-  `C5338FSGXJ`, and the simulator build has the watch app too. A Mac with
+  with `Yonder.app/Watch/YonderWatch.app`, signed with the team of
+  the app, and the simulator build has the watch app too. A Mac with
   no watchOS simulator runtime cannot run it there, and the simulator always allows
   WebSockets, so only a real watch can test the call. Test it with Wi-Fi
   and Bluetooth of the iPhone off in Settings (not in Control Center), and

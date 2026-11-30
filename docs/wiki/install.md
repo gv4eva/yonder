@@ -340,7 +340,7 @@ The rules for a rebuild and for `install-app` are in `CLAUDE.md`.
   download page and the footer of
   yonder.so link to `https://download.yonder.so/Yonder.dmg` (`MAC_URL` of
   the landing page repository).
-- The Developer ID Application certificate (team C5338FSGXJ, G2 Sub-CA,
+- The Developer ID Application certificate (the team of the app, G2 Sub-CA,
   valid until 2031-09-16) comes from a request of
   `openssl`. Its key, the certificate and a `.p12` copy are in
   `~/.config/yonder/developer-id/` (mode 600), and the `.p12` password is

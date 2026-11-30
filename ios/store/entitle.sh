@@ -9,7 +9,9 @@ cd "$(dirname "$0")/../gen/apple"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 # codesign does not expand the build settings of Xcode. The export sets aps-environment from the profile.
-expand() { sed 's/$(AppIdentifierPrefix)/C5338FSGXJ./g' "$1" > "$tmp/$(basename "$1")" && echo "$tmp/$(basename "$1")"; }
+team=$(awk '/DEVELOPMENT_TEAM:/ { print $2; exit }' project.yml)
+[ -n "$team" ] || { echo "entitle.sh: no DEVELOPMENT_TEAM in project.yml" >&2; exit 1; }
+expand() { sed "s/\$(AppIdentifierPrefix)/$team./g" "$1" > "$tmp/$(basename "$1")" && echo "$tmp/$(basename "$1")"; }
 # An outer bundle can be signed only when each bundle in it is signed.
 codesign -f -s - --deep "$app"
 codesign -f -s - --entitlements "$(expand YonderShare/YonderShare.entitlements)" "$app/PlugIns/YonderShare.appex"

@@ -1781,8 +1781,9 @@
      `node:http2`, because the fetch of Bun has no HTTP/2.
   4. It signs with the APNs key `~/.config/yonder/AuthKey_<key id>.p8`.
      Make the key on the Apple Developer site, under Keys, with Apple
-     Push Notifications service, for the sandbox and production. The team is `C5338FSGXJ`, or
-     `APNS_TEAM_ID` in `.env`. Without the key, the bridge sends nothing.
+     Push Notifications service, for the sandbox and production. Put the ID of
+     the team of the app in `APNS_TEAM_ID` in `.env`. Without the key and the
+     team, the bridge sends nothing.
      On the Apple site, select the team of the app.
   5. A debug build has a token of the sandbox, and a TestFlight build has
      a token of production. The bridge tries production first, and the
