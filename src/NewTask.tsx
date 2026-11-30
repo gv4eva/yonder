@@ -3,7 +3,10 @@
 // not signed, so its card does not say Verified. Any web page can open such a link, so the page only gives it to the
 // bridge, which checks the signature, the time, the nonce and the folder, and answers with what the card shows. A link
 // that the bridge refuses shows a short notice and no card. The card shows the full prompt as plain text. Cancel is the default, the card closes
-// by itself after 10 minutes, and a link that comes while a card is open is dropped. Start asks for Face ID or Touch ID,
+// by itself after 10 minutes, and a link that comes while a card is open is dropped. The page does not know the kinds
+// of task links: it gives each link that it does not handle itself to the bridge, which answers 404 for a link that is no
+// task link. So a screen that is older than the bridge still opens a new kind of link, such as the first issue link:
+// the Mac keeps an older screen while a box has text. Start asks for Face ID or Touch ID,
 // with the passcode of the device as the fallback, and then the bridge checks the link again and starts the task with
 // the permission mode and the model of the Settings. It is the card of the other approvals (Approval in
 // src/Canvas.tsx), from the bottom, on the phone and on the Mac, because an approval of Yonder is never a modal dialog
@@ -28,7 +31,8 @@ const early: Opened[] = [];
 let take = (o: Opened) => void early.push(o);
 addEventListener("yonder:opened", (e) => {
   const { detail, app } = e as CustomEvent<string[]> & { app?: string };
-  for (const url of detail ?? []) if (typeof url === "string" && /^yonder:\/\/(new|issue)\?/.test(url)) take({ url, app });
+  // Not the links of the page itself: an agent link (src/App.tsx), and a pairing link, which holds a secret.
+  for (const url of detail ?? []) if (typeof url === "string" && /^yonder:\/\/(?!agent\?|pair\?)/.test(url)) take({ url, app });
 });
 
 // Face ID on the phone, Touch ID on the Mac. An app with neither, or an older Mac app, gives false. macOS puts the reason
@@ -47,9 +51,14 @@ export function NewTaskHost({ notice, label }: { notice: (text: string) => void;
     take = (o) => {
       if (open.current) return;
       open.current = true;
+      // The bridge refused a task link (403): the page says so. 404 is a link that is no task link, and no answer at all
+      // is no judgement: then the page says so only for a kind that it knows, because each other link comes here too.
       post("/link", o.url)
-        .then(async (res) => (res.ok ? setSheet({ ...o, ...(await res.json()), until: Date.now() + LIFE }) : Promise.reject()))
-        .catch(() => (close(), notice(BLOCKED)));
+        .then(async (res) => (res.ok ? setSheet({ ...o, ...(await res.json()), until: Date.now() + LIFE }) : Promise.reject(res.status)))
+        .catch((status) => {
+          close();
+          if (typeof status === "number" ? status !== 404 : /^yonder:\/\/(new|issue)\?/.test(o.url)) notice(BLOCKED);
+        });
     };
     early.splice(0).forEach((o) => take(o));
   }, []);
