@@ -429,7 +429,7 @@ export function App() {
     localStorage.setItem("view", JSON.stringify({ tab, opened }));
   }, [tab, opened]);
   const callRef = useRef<Call | null>(null);
-  // The version "2.B.N" of the source (version.ts). The app is behind when the source has more commits than its build.
+  // The version "3.0.N" of the source (version.ts). The app is behind when the source has more commits than its build.
   const [source, setSource] = useState("");
   // The real spend from the xAI billing records. It needs XAI_MANAGEMENT_KEY in the .env of the bridge.
   const [xai, setXai] = useState<XaiUsage>({});

@@ -1,26 +1,22 @@
-// The version of Yonder: "2.B.N". N counts the commits, so each commit gives a higher version, and an update of the
-// screen over the air (src/front.ts) needs no new build. B is the build number: one more for each commit that changes a
-// native shell (src-tauri/, ios/, android/), because only these need a new build for the Mac, TestFlight or Android.
-// The 2 makes each version higher than each old version "1.N.0" and "1.B.N", for the Mac updater, App Store Connect and
-// the Android version code. A B or an N above 999 is no problem (docs/wiki/install.md, "Versions").
+// The version of Yonder: "3.0.N". N counts the commits, so each commit gives a higher version: the build number that
+// Settings shows, with the channel and the commit. The same commit gives the same N on dev (staging) and on main
+// (production). The "3.0" never changes: it only makes each version higher than each "2.B.N" and "1.N.0" before it, for
+// the Mac updater, App Store Connect and the Android version code (3000000 + N). See "Versions" in docs/wiki/install.md.
 // `bun version.ts` prints it, for the scripts of package.json.
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 
-// The last version before the first commit of this repository. The count goes on from it, so each version stays higher
-// than the versions in the stores and on the update server. ios and android are the N of the last change to each phone
-// app before the first commit (see needs).
-export const PRIOR = { b: 139, n: 1309, ios: 1302, android: 1203 };
+// The last N before the first commit of this repository. The count goes on from it. ios and android are the N of the
+// last change to each phone app before the first commit (see needs).
+export const PRIOR = { n: 1309, ios: 1302, android: 1203 };
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd }).toString().trim();
 const root = (cwd: string) => git(cwd, "rev-list", "--max-parents=0", "HEAD");
 
 export function version(cwd = HERE) {
-  const count = (...paths: string[]) => Number(git(cwd, "rev-list", "--count", "HEAD", "--", ...paths));
-  // The first commit counts as a change of each native shell, so its B is PRIOR.b + 1.
-  return `2.${PRIOR.b + count("src-tauri", "ios", "android", ":!ios/store", ":!android/store")}.${PRIOR.n + count()}`;
+  return `3.0.${PRIOR.n + Number(git(cwd, "rev-list", "--count", "HEAD"))}`;
 }
 
 // The commit of the version with this N, or "" for a version from before this repository.

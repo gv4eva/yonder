@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { needs, version } from "./version";
 
-// The build ID is the version "2.B.N" of version.ts, so that each commit gives a new ID.
+// The build ID is the version "3.0.N" of version.ts, so that each commit gives a new ID.
 // The tooltip gives the commit hash and the local build time.
 let commit = "nogit";
 let buildId = "1.0.0";
@@ -76,7 +76,7 @@ export default defineConfig({
     },
   ],
   build: { sourcemap: "hidden" },
-  define: { __BUILD_ID__: JSON.stringify(buildId), __BUILD_INFO__: JSON.stringify(buildInfo), __SENTRY_DSN__: JSON.stringify(sentryDsn) },
+  define: { __BUILD_ID__: JSON.stringify(buildId), __COMMIT__: JSON.stringify(commit.slice(0, 7)), __BUILD_INFO__: JSON.stringify(buildInfo), __SENTRY_DSN__: JSON.stringify(sentryDsn) },
   clearScreen: false,
   server: { port: 1420, strictPort: true },
 });

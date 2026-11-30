@@ -7218,7 +7218,7 @@ if (SOURCE && PORT === 7787 && MAC) {
 }
 
 // True when src-tauri/ changed after the build of the installed Mac app, so that an update needs a full rebuild.
-// install-app gives the app the version "2.B.N" (version.ts), so commit N after BASE is its source. An app
+// install-app gives the app the version "3.0.N" (version.ts), so commit N after BASE is its source. An app
 // of an older install has the version "1.N.0", and commit N of all the history is its source.
 // shortcut: the count finds the commit only on a linear main. A miss gives true, a full rebuild.
 let shell = { at: 0, changed: true };
@@ -7229,8 +7229,8 @@ function shellChanged() {
   const git = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: ROOT });
   const [major, b, last] = Bun.spawnSync(["plutil", "-extract", "CFBundleShortVersionString", "raw", "/Applications/Yonder.app/Contents/Info.plist"]).stdout.toString().trim().split(".");
   const n = Number(last) || Number(b);
-  // A version "1.N.0" finds no commit, so it gets a full rebuild.
-  const commit = major === "2" ? commitOf(n, ROOT) : "";
+  // A version "1.N.0" finds no commit, so it gets a full rebuild. "2.B.N" and "3.0.N" both end with N.
+  const commit = Number(major) >= 2 ? commitOf(n, ROOT) : "";
   shell = { at: Date.now(), changed: !commit || !git("diff", "--quiet", commit, "HEAD", "--", "src-tauri").success };
   return shell.changed;
 }
@@ -9100,7 +9100,7 @@ Bun.serve({
         res = Response.json({ error: (e as Error).message }, { status: 400 });
       }
     } else if (url.pathname === "/version") {
-      // The version of the source, so that the app can tell how many commits it is behind. `full` gives "2.B.N"
+      // The version of the source, so that the app can tell how many commits it is behind. `full` gives "3.0.N"
       // (version.ts), and no `full` gives the commit count N, for an older screen.
       const full = SOURCE ? version(ROOT) : "";
       res = Response.json(url.searchParams.has("full") ? full : Number(full.split(".")[2]) || 0);

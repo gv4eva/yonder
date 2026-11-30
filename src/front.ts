@@ -345,12 +345,12 @@ export async function startFront(render: () => void) {
 
 
 // The page of a newer phone app, or "". The screen updates over the air, but a native change needs a new install: the
-// APK of download.yonder.so (android/release.ts writes latest-android.txt) or Google Play, or the App Store on the iPhone. Only the
-// major number and the build number B of "2.B.N" count, because the native app changes only with B. A debug build is
-// "0.1.0", so it gets no notice. The notice tells the user to update an old APK, which can crash, such as at each scan.
+// APK of download.yonder.so (android/release.ts writes latest-android.txt) or Google Play, or the App Store on the iPhone. A phone
+// app builds only when its native code changes, so a newer app has a higher N of "3.0.N". In an older "2.B.N" only B counted.
+// A debug build is "0.1.0", so it gets no notice. The notice tells the user to update an old APK, which can crash, such as at each scan.
 const native = (v = "") => {
-  const [major, b] = v.split(".").map(Number);
-  return (major || 0) * 1_000_000 + (b || 0);
+  const [major, b, n] = v.split(".").map(Number);
+  return (major || 0) * 10_000_000 + ((major >= 3 ? n : b) || 0);
 };
 // A copy from Google Play opens its page in Play, which has the Update button. Play can show the new version some hours
 // after the APK, when its review ends. The iPhone opens the public link of TestFlight, which opens
@@ -363,7 +363,7 @@ const storeUrl = (version = "") =>
       : `https://download.yonder.so/Yonder${version && `-${version}`}.apk`;
 async function storeUpdate(): Promise<{ url: string; version: string } | undefined> {
   const own = await getVersion().catch(() => "0");
-  if (native(own) < 1_000_000) return;
+  if (native(own) < 10_000_000) return;
   if (android) {
     // The update server (channel.json, "Update server" in docs/wiki/install.md) answers for this install, so a slow rollout and a
     // stop reach the phone; 204 is no update. With no answer, the static file. The link names the version that the
