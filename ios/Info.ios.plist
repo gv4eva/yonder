@@ -84,7 +84,7 @@
     </dict>
   </dict>
   <!-- Export compliance: the app uses only the encryption of iOS (HTTPS, and the WebCrypto of WebKit for the end-to-end
-       layer of src/link.ts), so it is exempt, and TestFlight does not ask at each build. See ios/store/listing.md. -->
+       layer of src/link.ts), so it is exempt, and TestFlight does not ask at each build. -->
   <key>ITSAppUsesNonExemptEncryption</key>
   <false/>
 </dict>

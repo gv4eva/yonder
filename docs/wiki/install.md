@@ -842,8 +842,8 @@ These gates check each release before it uploads.
   Play Console. A wider Google Play rollout is a change in the Play
   Console too.
 - No MCP tool releases, because a user of Yonder never releases Yonder.
-  The skill `release` (`.claude/skills/release/SKILL.md`) gives an agent
-  the steps: `bun run ship-staging`, `gh workflow run promote.yml`,
+  The maintainers keep a skill `release` outside this repository, which
+  gives an agent the steps: `bun run ship-staging`, `gh workflow run promote.yml`,
   `bun run halt`, `bun run resume` and `bun run release-status`.
 
 ## Crash reports
