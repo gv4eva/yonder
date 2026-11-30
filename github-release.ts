@@ -39,7 +39,7 @@ export async function upload(version: string, files: [string, string][]) {
   // The tag goes on this commit, not on the newest commit of main.
   if ((await $`gh release view ${tag} --repo ${REPO}`.quiet().nothrow()).exitCode !== 0) {
     const sha = (await $`git rev-parse HEAD`.text()).trim();
-    await $`gh release create ${tag} --repo ${REPO} --target ${sha} --prerelease --title ${tag} --notes ${""}`;
+    await $`gh release create ${tag} --repo ${REPO} --target ${sha} --prerelease --title ${tag} --generate-notes`;
   }
   const dir = mkdtempSync(join(tmpdir(), "yonder-release-"));
   const paths = files.map(([file, name]) => (symlinkSync(file, join(dir, name)), join(dir, name)));

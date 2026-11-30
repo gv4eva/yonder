@@ -144,8 +144,12 @@ const macApp = !phone && "__TAURI_INTERNALS__" in window;
 function Avatar({ account }: { account: Account }) {
   return account.avatar ? <img className="avatar" src={account.avatar} alt="" draggable={false} /> : <i className="avatar">{account.email[0].toUpperCase()}</i>;
 }
-// A version "3.0.N" as its build number N, with the channel and the commit: "1348 · Staging · 77f6f10".
-const versionText = (v: string, c = "", commit = "") => [v.split(".")[2] ?? v, c && c[0].toUpperCase() + c.slice(1), commit].filter(Boolean).join(" · ");
+// A version "3.0.N" as its build number N, with the channel and the commit: "1348 · Beta · 77f6f10". The update channels
+// are Stable (production) and Beta (staging) on the screen.
+const CHANNEL_NAMES: Record<string, string> = { production: "Stable", staging: "Beta" };
+const versionText = (v: string, c = "", commit = "") => [v.split(".")[2] ?? v, c && (CHANNEL_NAMES[c] ?? c[0].toUpperCase() + c.slice(1)), commit].filter(Boolean).join(" · ");
+// The changelog: the notes of each release on GitHub, from the titles of its pull requests.
+const RELEASES = "https://github.com/heyyonder/yonder/releases";
 export function OnOff({ value, onChange, label, title }: { value: boolean; onChange: (on: boolean) => void; label: string; title?: string }) {
   // A theme other than the default draws its own switch. useLook draws it again when the theme changes.
   useLook();
@@ -1292,6 +1296,9 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                     <span className="value">{versionText(app, appChannel)}</span>
                   </button>
                 )}
+                <button className="row nav" onClick={() => openLink(RELEASES)}>
+                  <span>What's new</span>
+                </button>
                 <div className="row">
                   <span className={ready ? undefined : "dim"}>
                     {update.updating
