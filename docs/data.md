@@ -35,6 +35,8 @@ this document in the same commit.
 | Settings backup | yonder.so, readable by the server | after sign-in | on after sign-in |
 | Computer name, relay key | yonder.so, public DNS | after sign-in | on after sign-in |
 | Feedback, screenshot, call transcript | yonder.so | when the user sends feedback | user choice |
+| Feedback, screenshot, call transcript, once | OpenRouter, then Google or Amazon (Claude Haiku), with zero data retention | when the user sends feedback | user choice |
+| An issue with no personal data, written from feedback | GitHub, public | after the triage of the feedback | user choice |
 | Call audio, prompts, tool results | xAI | each voice call | on |
 | Agent summaries for "Listen" | xAI, or yonder.so for staff | when the user listens | user choice |
 | Location | OpenStreetMap, xAI | when the user asks | user choice |
@@ -140,7 +142,10 @@ The backend keeps:
 - The computer name and the relay key of each computer, for the preview
   tunnel. The name is in a public DNS record, `tunnel-<name>.yonder.so`.
 - The feedback that a user sends from the app: the message, a screenshot
-  and one call transcript, each when the user adds it.
+  and one call transcript, each when the user adds it. A small model
+  (Claude Haiku through OpenRouter, on endpoints that keep no data)
+  reads each report once, and can write a public GitHub issue from it
+  with no personal data. The report itself stays private.
 - The ideas and votes of the feedback board, and the questions of the FAQ
   box. The FAQ questions go to OpenRouter for the answer.
 - The emails of the old waitlist.

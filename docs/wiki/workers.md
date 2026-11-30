@@ -1466,6 +1466,21 @@ What changes with two people or more:
   bridge, with the header `x-yonder-token` (the token of
   `config.json`).
 
+
+## Send feedback
+
+- `send_feedback` lets an agent send feedback about Yonder: a bug, a
+  problem or an idea. It takes `text` (5000 characters at most) and
+  posts it to `POST /api/app/feedback` of yonder.so, as the Feedback
+  section of the app does, with `source: "agent"`. It sends no
+  screenshot and no call.
+- The agent sends only when the user asks, or after the user says yes.
+  The text must have no private data: no names, emails, paths, project
+  or computer names, keys or file contents.
+- yonder.so keeps the report private. Its triage can write a public
+  GitHub issue in heyyonder/yonder from it, with no personal data. The
+  sign-in of the sync links the report to the account.
+
 ## Triggers
 
 - A trigger starts an agent when something happens, as a schedule

@@ -5334,6 +5334,39 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         return sent ? { sent } : { sent, note: "No phone got it: no phone is paired with push on, or the phone app is too old for the encrypted pushes." };
       }),
   );
+  // Feedback about Yonder from an agent, to the same endpoint as the Feedback section of the app (POST
+  // /api/app/feedback of yonder.so). It sends text only. yonder.so keeps it private, and its triage can write a public
+  // GitHub issue from it with no personal data. The sign-in of the sync (sync.json) links it to the account, for a reply.
+  mcp.registerTool(
+    "send_feedback",
+    {
+      description:
+        "Send feedback about Yonder to the Yonder team: a bug, a problem or an idea. " +
+        "Use it only when the user asks, or after the user says yes to your offer to send it. " +
+        "The text goes privately to yonder.so, and the team can turn it into a public GitHub issue. " +
+        "Never put private data in it: no names, emails, file paths, project or repository names, computer or host names, IP addresses, keys, tokens, file contents, screenshots or call text. " +
+        "Describe what Yonder did, what you expected, and the steps.",
+      inputSchema: {
+        text: z.string().min(1).describe("The feedback, 5000 characters at most, with no private data."),
+      },
+    },
+    ({ text }) =>
+      reply(async () => {
+        let token: string | undefined;
+        try {
+          token = JSON.parse(readFileSync(join(CONFIG, "sync.json"), "utf8")).token;
+        } catch {}
+        const res = await fetch(`${process.env.YONDER_SITE || "https://yonder.so"}/api/app/feedback`, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...(token && { authorization: `Bearer ${token}` }) },
+          body: JSON.stringify({ message: text.trim().slice(0, 5000), source: "agent", public_ok: true, version, platform: process.platform }),
+          signal: AbortSignal.timeout(30_000),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error ?? `yonder.so answered with status ${res.status}.`);
+        return { sent: true };
+      }),
+  );
   mcp.registerTool(
     "message_worker",
     {
