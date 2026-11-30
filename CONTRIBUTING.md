@@ -38,11 +38,14 @@ change, so that they never tell an old story.
 | The change | The doc to update |
 |---|---|
 | What a user sees or does | The page in [`docs/manual/`](docs/manual/README.md), [`docs/setup/`](docs/setup/README.md) or [`docs/voice/`](docs/voice/README.md) |
-| How a part works | Its file in [`docs/wiki/`](docs/wiki/index.md) |
+| A decision or a limit of a part | Its file in [`docs/wiki/`](docs/wiki/index.md), with the reason |
 | What leaves the computer of a user | [`docs/data.md`](docs/data.md) |
 | A new or changed MCP tool | Its description in `bridge/main.ts`. [`docs/mcp.md`](docs/mcp.md) links to the code. |
 
 - Do not copy a detail of the code into a doc. Link to the file.
+- The voice agent answers from the pages of `docs/manual/` (the tool
+  `about_yonder`). A new page needs a row in `docs/manual/README.md` and a
+  line in `bridge/manual.ts`.
 - Do not put a plan, research or an open point in `docs/`. Put it in the
   issue or the pull request.
 - `bun run check-docs` fails when a link or a path in the docs points at a

@@ -40,7 +40,7 @@ if (apple.RELEASE_KEYCHAIN) await $`security unlock-keychain -p ${apple.RELEASE_
 const root = join(import.meta.dir, "..");
 const version = appVersion(root);
 
-// The bridge goes into the bundle as one binary (Contents/MacOS/yonder-bridge), with CLAUDE.md and the wiki in it,
+// The bridge goes into the bundle as one binary (Contents/MacOS/yonder-bridge), with the README and the user manual in it,
 // so another Mac needs no Bun and no repository. YONDER_RELEASE makes the app start it in place of bridge/main.ts.
 // The app is Universal, so that it runs on Apple Silicon and on Intel Macs. Cargo builds each chip with the bridge of
 // that chip, and the bundle gets the two merged by lipo. build.rs merges the Swift helpers the same way.
@@ -76,7 +76,7 @@ await $`bunx tauri build --target universal-apple-darwin --bundles app --config 
 await $`xcrun stapler validate ${app}`;
 // The copy must not need this repository, and it is public. The strings of the binaries name no folder of it, and
 // they do not carry the wiki or the legal name of the owner (PRIVATE_NAME in release.env). The bridge carries only
-// the README. The signature holds the name of the signing identity, so PRIVATE_NAME must not be part of it.
+// the README, the FAQ and the user manual. The signature holds the name of the signing identity, so PRIVATE_NAME must not be part of it.
 const bins = ["yonder", ...helpers.map((h) => basename(h))].map((b) => `${app}/Contents/MacOS/${b}`);
 const names = apple.PRIVATE_NAME ? ["-e", apple.PRIVATE_NAME] : [];
 const leaks = await $`strings ${bins} | grep -F -e ${root} -e ${"# The wiki of Yonder"} ${names}`.nothrow().text();

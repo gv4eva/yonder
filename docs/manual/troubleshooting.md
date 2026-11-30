@@ -6,6 +6,8 @@
 - Keep a Mac on the charger, or keep its lid open. A closed lid on battery
   puts the Mac to sleep.
 - On Linux and Windows, run `yonder restart`.
+- A message that you send while the computer is offline waits on the
+  phone. It goes when the computer is back.
 
 ## Right ⌘ does nothing on the Mac
 
@@ -18,6 +20,29 @@ says "listening for the keys" when the keys work.
 - Open **Settings › Profiles**, and make sure that the CLI is installed
   and signed in.
 - Read the end of `~/.config/yonder/bridge.log`.
+- If the sign-in of Codex says that the device code is not enabled, turn
+  it on in ChatGPT, **Settings › Security**.
+
+## The phone shows a black screen after an update
+
+Close the phone app, and open it again. The app then uses the screen
+that came with it, until a newer screen comes.
+
+## Settings says "needs a newer app"
+
+The new screen of the computer needs a newer phone app, and the phone
+keeps its screen. Update the phone app when the store has the new one.
+
+## A computer lost its phones after a copy of `~/.config/yonder`
+
+Two computers with one `relay.json` cannot both connect, so one makes a
+new identity with no phones. Pair the phones again, or stop Yonder and
+copy `relay.json.bak` over `relay.json`.
+
+## You cannot interrupt the voice in a call
+
+On the speaker of some phones, Yonder closes the microphone while the
+voice talks. With headphones, you can interrupt the voice.
 
 ## The logs
 

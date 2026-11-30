@@ -13,6 +13,7 @@ Code.
   to choose who does the work. See [Profiles](profiles.md).
 - Attach files with the paper clip. A video also gets its key frames and
   the words of its sound.
+- On the Mac, ⌘V or a drop anywhere in the window attaches a file too.
 
 When you name no model and no effort, Yonder picks them from the task: a
 small model for a question, and the strongest model for a large change.
@@ -36,12 +37,21 @@ result that you did not read yet.
   chat.
 - When an agent needs your yes, an **approval** card comes up from the
   bottom of the screen. Approve or deny it there.
+- A sub-agent shows as the number of its agent and a letter, such as
+  21B. A message to 21B goes through agent 21.
 
 ## Send a message
 
 Type in the chat of the agent. A message to a running agent waits in a
 queue until the agent finishes its turn. You can take a message back
 before it goes.
+
+- Tap a queued message to stop the turn and send it now. A long press or
+  a right-click gives **Send now**, **Edit** and **Delete**.
+- Type `/` to list the skills and the commands of the agent.
+- `/btw <question>` asks a Claude Code agent a side question, also while
+  it runs. The agent does not stop, and the chat does not keep it.
+- The word "ultrathink" asks Claude Code for deeper reasoning on a turn.
 
 A new model, effort or profile for an agent starts a copy of its session
 with the same conversation.
@@ -55,14 +65,20 @@ with the same conversation.
 | **Mark as done** | Closes the agent as completed. |
 | **Remove** | Stops the agent and takes it off all the lists. |
 
+By voice, you can name a group, such as "close the completed ones" or
+"delete the done ones". "Undo that" brings back the last close or
+complete, and a shake of the iPhone asks for the same.
+
 ## Organize your agents
 
 - **Star** an agent to show it first in its tab.
-- **Rename** an agent. A Claude Code agent shows its own title until you
-  rename it.
-- **Move** an agent to another workspace. It keeps its conversation, and
-  works in the new folder from its next message.
+- **Rename** an agent with a double click on its name. A Claude Code
+  agent shows its own title until you rename it.
+- **Move** an agent to another workspace. Use **Move to** in the menu of
+  its row, or drag the row onto a workspace on the Mac. It keeps its
+  conversation, and works in the new folder from its next message.
 - **Save** an agent for later, so that it stays on the Saved tab.
+- **Copy Link** in its menu gives a link that opens the agent in Yonder.
 
 ## Continue in a terminal
 
@@ -76,3 +92,12 @@ claude attach <short id>
 The agent view of Claude Code (`claude agents`) also lists the agents of
 Yonder. Your other Claude Code sessions show in Yonder too, marked
 "terminal" or "background".
+
+## Secrets from 1Password
+
+An agent can use a login or a key from 1Password, and never gets its
+value. On the phone, open **Settings › General**, and paste a service
+account token in the **1Password** row. When an agent asks, say yes on
+the phone, or with Touch ID on the Mac. A yes lasts 10 minutes by
+default, and 60 at most. This needs a bridge that runs from its source.
+The limits are in [the wiki](../wiki/workers.md#what-it-protects-and-what-it-does-not).

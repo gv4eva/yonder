@@ -1,11 +1,14 @@
 # The wiki of Yonder
 
-What Yonder does, how each part works, and why. The rules for work on the code are in [CLAUDE.md](../../CLAUDE.md).
+The decisions and the limits of each part: why the code is as it is, and what does not work.
 
-The wiki has one file for each part. The name of the file without `.md` is the topic of the part for the
-`about_yonder` tool of the bridge.
+- The code tells what each part does. The wiki does not tell it again.
+- The [user manual](../manual/README.md) tells how to use each part.
+- The rules for work on the code are in [CLAUDE.md](../../CLAUDE.md).
 
-- [install](install.md): Install the app. The updates over the air, the versions, the checks on GitHub, the update server, the production release and the crash reports.
+Each file has the same form: where the code is, then one bullet for each decision or limit, with its reason.
+
+- [install](install.md): Install the app. The updates over the air, the versions, the update server, the production release and the crash reports.
 - [architecture](architecture.md): Architecture. Why Grok talks to the workers through the bridge, with no session
   between them.
 - [voice-agent](voice-agent.md): Voice agent (Grok). The realtime call, the voice and its volume, the other voice

@@ -14,7 +14,7 @@ import { ICONS, KIT_CSS, KIT_NAMED } from "./kit/kit";
 import { DEFAULT, failed, type Look } from "./look";
 import { byName, word } from "./names";
 
-// The SDK in front of each page: the groups of docs/wiki/screens.md, and the flat calls of version 1.
+// The SDK in front of each page: the groups of the skill (bridge/skills/yonder-screens/SKILL.md), and the flat calls of version 1.
 const SDK = `<script>(() => {
   const waits = new Map(); const subs = {}; let n = 0;
   const ask = (op, args) => new Promise((ok, no) => { const id = ++n; waits.set(id, [ok, no]); parent.postMessage({ yonder: 2, id, op, args: args || {} }, "*"); });

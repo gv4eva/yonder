@@ -35,13 +35,24 @@ sequenceDiagram
   leaves your computer.
 - The audio goes from the phone straight to xAI. Only the tool calls go
   through your computer.
-- Echo cancellation keeps the voice of Grok out of the microphone, so you
-  can talk over it.
+- With headphones, or with the echo cancellation of a newer iPhone, you
+  can talk over the voice of Grok. On the speaker of another phone, the
+  microphone is closed while the voice talks.
 
 ## Cost
 
 xAI bills the whole time that a call is open, not only the speech. The
 prices are at <https://docs.x.ai>.
+
+To hear your real spend of the month and the credit that is left, put a
+management key in `~/.config/yonder/.env`, then ask in a call:
+
+```sh
+XAI_MANAGEMENT_KEY=...
+```
+
+Make it in the xAI console, in Settings › Management Keys. It is not the
+API key.
 
 ## Choose a voice
 

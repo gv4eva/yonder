@@ -19,6 +19,18 @@ with many computers: a Mac, a Linux server and a Windows PC.
 - Rename a computer in its details (i) on the phone, or in **Settings ›
   Environments › Name** on the Mac.
 - Hide a computer with its switch. It stays paired.
+- The phone takes a new screen from one computer only. Tick **Screen
+  updates** in the details (i) of that computer.
+- All your computers can reach each other. To stop one, open the details
+  (i) of a computer on the phone. Clear the tick of the other computer,
+  at "Can reach".
+
+## Remove a phone or a computer
+
+- On the computer, open **Settings › Pair a phone › Paired phones**, and
+  click **Revoke**. The phone then clears its data and shows the pairing
+  screen.
+- On the phone, open the details (i) of a computer, and tap **Unpair**.
 
 In a call or a chat with Claude, name the computer: "On the Linux server,
 start an agent that updates the packages."

@@ -16,8 +16,13 @@ Yonder runs on macOS 26 or later, on Macs with Apple silicon and Intel.
    **Customize Yonder**. Start it, and the agent sets up the rest with
    you: the look, the workspaces and the settings.
 
-The Mac app updates itself. It installs only an update that the release
-key of Yonder signs.
+When Yonder starts outside the Applications folders, it asks "Move
+Yonder to Applications?". Click **Move to Applications**: only there can
+Yonder update itself.
+
+The Mac app downloads each update by itself. It installs the update only
+after a click on **Update available**. The app installs only an update
+that the release key of Yonder signs.
 
 ## Permissions
 
@@ -31,9 +36,18 @@ macOS asks for these permissions:
 - **Microphone**, at the first dictation.
 - **Screen & System Audio Recording**, at the first click on the record
   button of the prompt box.
+- **Accessibility**, when you choose a key for **Voice note** in
+  **Settings › Keys**. The voice note is off by default. It listens in
+  each app, and a second tap pastes your words where you were.
+- **Full Disk Access** is optional. When a Claude Code agent cannot read
+  a protected folder, add `~/.local/share/claude/ClaudeCode.app` in
+  **System Settings › Privacy & Security › Full Disk Access**.
 
 An attached or recorded video needs `ffmpeg` and `whisper-cli` for its
 frames and its words: `brew install ffmpeg whisper-cpp`.
+
+**Settings › Voice › Pause music** pauses the music of other apps while
+Yonder uses the microphone. It needs `media-control` from Homebrew.
 
 ## Let an agent do the setup
 
