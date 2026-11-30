@@ -360,7 +360,9 @@
   the relay, the room, the public key of the Mac and a one-time secret.
   "Pair my phone" or "show the QR code" by voice: Grok calls
   `pair_phone`, which the app answers, and the same dialog opens.
-  The code works one time, for 5 minutes. When a phone pairs, the
+  The code works one time, for 5 minutes. Just after a start of the
+  bridge, the code waits until the bridge is on the relay, 4 seconds at
+  most, so a phone can scan it at once. When a phone pairs, the
   dialog hides the code at once and makes no new code until the user
   clicks New code, so one QR code pairs one phone only. The bridge
   also refuses a second phone with a used code. The dialog has two tabs: Pair

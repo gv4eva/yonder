@@ -565,6 +565,10 @@ export function connectRelay(
     // A new pairing code. It replaces the code before it.
     async pair() {
       await ready;
+      // A phone that scans the code before this bridge is in its room gets "The Mac is offline". The bridge joins the
+      // relay about a second after its start or a change of the relay, so wait for it, 4 seconds at most: `yonder pair`
+      // of windows/yonder.ps1 waits 5 seconds for the code.
+      for (const t = Date.now(); !connected && !stopped && Date.now() - t < 4000; ) await Bun.sleep(100);
       pending = { secret: crypto.getRandomValues(new Uint8Array(32)), until: Date.now() + PAIR_TIME };
       // The name of the Mac lets a phone that is paired with more than one Mac show which Mac is which.
       const name = computerName(dir);
