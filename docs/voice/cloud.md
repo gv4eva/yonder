@@ -13,5 +13,12 @@ Pick the provider in Settings › Voice › Model. The row shows only the
 providers whose key is in `.env`, and the next call uses the one that you
 pick. A call needs no Yonder account.
 
+An OpenAI call and an ElevenLabs call have no web search and no X search.
+A Grok call has both.
+
+`SONIOX_API_KEY` or `DEEPGRAM_API_KEY` in the same `.env` adds Soniox or
+Deepgram to **Settings › Voice › Speech to text**, for dictation and
+Claude calls.
+
 To add a provider, add one entry to `VOICE_PROVIDERS` and its connection
 code. Read [CONTRIBUTING.md](../../CONTRIBUTING.md) first.

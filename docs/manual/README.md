@@ -6,6 +6,7 @@ This manual tells how to use each part of Yonder. To install it, read
 
 | Chapter | What it tells |
 |---|---|
+| [Setup](../setup/README.md) | Install Yonder on macOS, Windows, Linux, the iPhone and Android, and update it. |
 | [Getting started](getting-started.md) | Install, pair your phone, and start your first agent. |
 | [Agents](agents.md) | Start, follow, answer, stop, close and continue an agent. |
 | [Names and numbers](names.md) | Call your agents by number, by name, or by your own word. |

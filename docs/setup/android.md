@@ -73,4 +73,4 @@ back with `git diff`:
 6. Remove the pairing of the emulator when you are done
    (`DELETE /relay?phone=<public key>`).
 
-How the Android app works is in [the wiki](../wiki/phone.md).
+The decisions and the limits of the phone apps are in [the wiki](../wiki/phone.md).

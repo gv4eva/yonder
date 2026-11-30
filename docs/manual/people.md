@@ -42,7 +42,21 @@ agent can edit them, and the change applies at once:
 ```
 
 The **main** person owns the Mac window and the agents with no owner. The
-full rules are in "People" in `docs/wiki/workers.md`.
+rules of the list:
+
+- `id` and `name` are required, and no other person has the same `id`.
+- `main` is `true` for one person at most. With no `main`, the first
+  person is the main person.
+- `profile` and `workspace` are the defaults of the new agents of the
+  person.
+- `devices` holds the paired phones of the person, each with an `id` and
+  a `name`. Yonder writes a phone there when it pairs. To give a phone
+  to another person, move its entry. A phone belongs to one person only.
+- Yonder gives a paired phone that no person lists to the main person.
+  So a delete of its entry does not unpair the phone.
+- A list that breaks a rule does not apply: Yonder keeps the last good
+  list.
+- With no `people` in the file, Yonder works as for one person.
 
 ## Separate accounts on one computer
 

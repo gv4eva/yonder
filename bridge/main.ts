@@ -47,9 +47,10 @@ import { syncer } from "./sync";
 import * as People from "./people";
 import { check as checkLink, isIssueLink, isLink, issue as issueOf, parse as parseLink, prune as pruneNonces } from "./link";
 import { type AgentName, callName, type Naming, prOf, stripNoun, swap, voiceRef } from "../src/names";
-// The compiled bridge of a downloaded app carries a copy of the README for about_yonder. CLAUDE.md and the wiki stay out
-// of the public download, because they name the owner, the city and the servers. From source, the bridge reads them.
+// The compiled bridge of a downloaded app carries a copy of the README, the FAQ and the user manual (manual.ts) for
+// about_yonder, so it answers as a copy from the source does.
 import README from "../README.md" with { type: "file" };
+import { page as manualPage, topics as manualTopics } from "./manual";
 // The questions and answers of yonder.so (site/faq/en.md): the same answers on the site and in a call.
 import FAQ from "../site/faq/en.md" with { type: "file" };
 // The icon of Yonder, for the ~/Yonder project (homeProject), which is an empty folder with no icon of its own.
@@ -695,7 +696,7 @@ function people(): People.Person[] {
   if (v === undefined) return (goodPeople = []);
   if (!People.ok(v)) {
     const text = JSON.stringify(v);
-    if (text !== badPeople) console.error(`The people of ${CONFIG_FILE} are not valid (docs/wiki/workers.md, People), so the last good people apply: ${text.slice(0, 300)}`);
+    if (text !== badPeople) console.error(`The people of ${CONFIG_FILE} are not valid (docs/manual/people.md has the format), so the last good people apply: ${text.slice(0, 300)}`);
     badPeople = text;
     return goodPeople;
   }
@@ -4857,7 +4858,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
   };
   // A folder that is no workspace becomes one when the user acts on it, as a star or a profile of a project did.
   const asWorkspace = (p: Project) => (p.id ? p : addWorkspace({ name: p.name, folder: p.path }));
-  const CONFIG_NOTE = `The workspaces live in \`workspaces\` of ${toTilde(CONFIG_FILE)}, so an agent can also edit that file: docs/wiki/workspaces.md has the format.`;
+  const CONFIG_NOTE = `The workspaces live in \`workspaces\` of ${toTilde(CONFIG_FILE)}, so an agent can also edit that file: about_yonder with the topic \`workspaces\` has the format.`;
   mcp.registerTool(
     "list_workspaces",
     {
@@ -6689,44 +6690,36 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
           : { removed: removed.map((w) => w.num), note: "A removed agent cannot come back to the lists." };
       }),
   );
-  // The wiki has one file for each part in docs/wiki/, and index.md lists them, so a call sends one part and not the
-  // whole wiki. The topics in the description come from the index, so Grok can pick a part with no second call. Each
-  // topic is in backticks, because `swap` keeps those: else "voice-agent" reads "voice-task" for a user with that word.
-  const wiki = join(ROOT, "docs/wiki");
-  const topics = SOURCE
-    ? readFileSync(join(wiki, "index.md"), "utf8").replace(/\n {2}/g, " ").match(/^- \[[a-z-]+\]\([a-z-]+\.md\): .*$/gm)?.map((l) => l.replace(/^- \[([a-z-]+)\]\([^)]+\): /, "`$1`: ")) ?? []
-    : [];
-  topics.push("`faq`: the questions and answers of yonder.so, such as the price, the license, the accounts and the devices.");
+  // The user manual has one page for each part (docs/manual/, bridge/manual.ts), so a call sends one page and not the
+  // whole manual. The topics in the description come from its index, so Grok can pick a page with no second call. The
+  // installed app carries the same pages. The wiki (docs/wiki/) is for the people who change the code, so it is not here.
+  const topics = [...manualTopics(), "`faq`: the questions and answers of yonder.so, such as the price, the license, the accounts and the devices."];
   mcp.registerTool(
     "about_yonder",
     {
       description:
-        "The wiki of Yonder: what it is, what it can do, how it works, and the newest changes. " +
-        "Call it before you answer a question about Yonder itself. With no topic, it gives the list of the parts and the newest changes. " +
-        "With a topic, it gives the list and that part." +
-        (topics.length ? ` The topics:\n${topics.join("\n")}` : ""),
-      inputSchema: { topic: z.string().optional().describe("The part of the wiki, such as `voice-agent` or `phone`. Leave it out for the newest changes.") },
+        "The manual of Yonder: what it is, what it can do, how to use each part, and the newest changes. " +
+        "Call it before you answer a question about Yonder itself. With no topic, it gives the list of the topics and the newest changes. " +
+        `With a topic, it gives the list and that page. The topics:\n${topics.join("\n")}`,
+      inputSchema: { topic: z.string().optional().describe("The page of the manual, such as `agents` or `voice`. Leave it out for the newest changes.") },
     },
-    // Read at each call, so that each change to the wiki is live at once, also before a rebuild.
-    // The commits tell if the source is newer than the running app.
+    // Each file is read at each call, so that a change to a page is live at once, also before a rebuild.
     ({ topic }) => {
-      if (!SOURCE) return { content: [{ type: "text", text: `${readFileSync(README, "utf8")}\n\n${readFileSync(FAQ, "utf8")}` }] };
-      const index = readFileSync(join(wiki, "index.md"), "utf8");
-      if (topic === "faq") return { content: [{ type: "text", text: `${index}\n\n${readFileSync(FAQ, "utf8")}` }] };
+      const index = `The topics of about_yonder:\n${topics.join("\n")}`;
+      const text = (body: string) => ({ content: [{ type: "text" as const, text: `${index}\n\n${body}` }] });
       if (topic) {
-        const file = join(wiki, `${topic}.md`);
-        // Only a plain name, so that a topic cannot read a file outside the wiki.
-        const text = /^[a-z-]+$/.test(topic) && topic !== "index" && existsSync(file)
-          ? `${index}\n\n${readFileSync(file, "utf8")}`
-          : `${index}\n\nThe wiki has no topic "${topic}". Call about_yonder again with a topic of the list above.`;
-        return { content: [{ type: "text", text }] };
+        const found = topic === "faq" ? readFileSync(FAQ, "utf8") : manualPage(topic);
+        return text(found ?? `Yonder has no topic "${topic}". Call about_yonder again with a topic of the list above.`);
       }
+      // A downloaded app has no git, so it gives the README and the FAQ.
+      if (!SOURCE) return text(`${readFileSync(README, "utf8")}\n\n${readFileSync(FAQ, "utf8")}`);
+      // The commits tell if the source is newer than the running app.
       const git = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: ROOT }).stdout.toString().trim();
-      const text =
-        `${index}\n\nSource: version ${version(ROOT)}, commit ${git("rev-parse", "--short", "HEAD")}. ` +
-        "If the running app has an older version, the newer changes need a rebuild.\n\n" +
-        `Newest changes:\n${git("log", "-20", "--format=- %s")}`;
-      return { content: [{ type: "text", text }] };
+      return text(
+        `Source: version ${version(ROOT)}, commit ${git("rev-parse", "--short", "HEAD")}. ` +
+          "If the running app has an older version, the newer changes need a rebuild.\n\n" +
+          `Newest changes:\n${git("log", "-20", "--format=- %s")}`,
+      );
     },
   );
   mcp.registerTool(

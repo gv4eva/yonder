@@ -82,4 +82,4 @@ it. Your MCP client shows the same list.
 
 The tools call an agent a *worker*.
 
-How the bridge works is in [the wiki](wiki/bridge.md).
+The decisions and the limits of the bridge are in [the wiki](wiki/bridge.md).

@@ -10,9 +10,34 @@ restart.
 | `phone.json` | The settings of the phone, such as the theme and the fonts. |
 | `.env` | The keys, such as `XAI_API_KEY`, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` for Clef, and `YONDER_RELAY` for your own relay. |
 | `state.json` | The agents, the stars and the schedules. |
+| `keybindings.json` | The keys that you changed in **Settings › Keys** on the Mac, such as `"settingsKey": "cmd+k"`. A value is a shortcut (`ctrl+option+k`, `f13`), several shortcuts with commas, or `off`. |
 
 > [!CAUTION]
 > `.env` and `relay.json` hold keys. Do not share them.
 
 Each save keeps the file before it as `<file>.bak`. To copy your setup to
 another computer, read [Back up and move](backup.md).
+
+## Fields with no row in the Settings
+
+- `defaultFolder` in `config.json`: the folder of a new agent whose task
+  names no workspace, such as `"~/notes"`.
+- `fileDays` in `config.json`: Yonder deletes each attachment after this
+  many days. The default is 30, and 0 keeps all.
+
+## Rows of the Settings
+
+- **General › Steer** (off by default): a message to a running agent
+  stops its turn, and the agent continues at once with the message.
+- **General › Outside sessions** (on by default): off hides the Claude
+  Code sessions that you started outside Yonder.
+- **General › Updates**: Stable, or Beta for the newest builds first.
+- **General › Face ID** (**Fingerprint** on Android) locks the phone app.
+  **Ask again** on the iPhone: Immediately, or After 1, 5 or 10 minutes.
+- **General › Face ID for the relay** (iPhone): away from the network of
+  the computer, the computer answers only after Face ID.
+- **Appearance › Summaries** (on by default): off hides the Summary tab.
+- **Profiles**, for Claude Code: **Default model**, and the model range
+  in **Minimum** and **Maximum**.
+- **Voice › Call history**: the transcripts of your calls
+  (`~/.config/yonder/calls/`).

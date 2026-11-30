@@ -163,7 +163,7 @@ check() {
   mkdir -p $tmp/bridge $tmp/relay $tmp/src $tmp/docs
   local file
   for file in ${(f)"$(code)"} $SCRIPT $ROOT/CLAUDE.md; do cp $file $tmp/${file#$ROOT/}; done
-  cp -R $ROOT/docs/wiki $tmp/docs/
+  cp -R $ROOT/docs/{manual,setup,voice,mcp.md} $tmp/docs/
   ln -s $ROOT/node_modules $tmp/node_modules
   rm -rf $test
   YONDER_PORT=$port YONDER_WATCHDOG_EVERY=1 zsh $tmp/bridge/watchdog.sh > $tmp/watchdog.log 2>&1 &

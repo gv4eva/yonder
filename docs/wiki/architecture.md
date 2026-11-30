@@ -26,5 +26,5 @@ first words after 0.4 to 1.6 s, and answers with a tool call after 2.2 to
 4.1 s. A full agent says its first text after a median of 15.4 s. So the 10
 to 30 seconds above are true only for a full session.
 `bun bridge/brain-check.ts` starts such a
-session in a terminal. "Claude" in `voice-agent.md` tells how the Claude
-model of the Voice settings works.
+session in a terminal. `voice-agent.md` has the decisions of the Claude
+model of the Voice settings.

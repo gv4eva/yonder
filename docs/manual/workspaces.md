@@ -33,4 +33,20 @@ can edit them directly:
 
 Yonder reads the file again when it changes. A workspace with no folder
 needs a description, because Yonder reads it to pick the workspace of a
-new task. The full rules are in [the wiki](../wiki/workspaces.md).
+new task. The rules of an entry:
+
+- `id` and `name` are required. An `id` has lowercase letters, digits,
+  `-` and `_`, and no other workspace has it. Do not change it later:
+  each agent keeps the `id` of its workspace.
+- `folder` is a full path, or a path that starts with `~`. A folder is
+  the home of one workspace only.
+- `profile` is the name or the id of the default profile.
+- Yonder leaves out an entry that breaks a rule, and keeps the others.
+  Ask an agent why: `list_workspaces` gives the reasons in `errors`.
+- A file that is not valid JSON keeps the last good list.
+- When you delete an entry, the workspace goes off the list. Its folder
+  and its agents stay.
+
+The list shows the starred workspaces first, then the others, each in
+the order of the file. A workspace that holds the code of Yonder comes
+before them all.

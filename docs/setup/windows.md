@@ -18,8 +18,10 @@ Yonder runs on Windows 10 and 11.
 ## How it runs
 
 - The bridge starts at each log-in.
-- Yonder updates itself each hour when no call is live. It installs only an
-  update that the release key signed.
+- Each hour, Yonder looks for a new version. It does not install it by
+  itself. **Settings › General** then says that the version is ready:
+  click **Update** there, or run `yonder update`. The **Update** button
+  installs only an update that the release key signed.
 - For dictation, press Windows + H in the prompt box.
 - The `yonder` command works as on Linux: `open`, `pair`, `update`,
   `restart`, `logs` and `uninstall`.

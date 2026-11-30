@@ -18,6 +18,15 @@ Use profiles to:
 
 Your rules and skills of `~/.claude` stay the same in each profile.
 
+- **Default MCP servers** shows for a separate account. On, its agents
+  also get the MCP servers of your Claude Code. Off, they get only the
+  servers of the folder of the profile.
+- A separate account keeps its login in `~/.claude-<id of the profile>`.
+  To use a login folder that you have already, set `folder` of the
+  profile in `~/.config/yonder/config.json`.
+- **Advisor** in **Settings › Profiles** applies to all the profiles of
+  Claude Code: Fable reviews the work of each new agent.
+
 ## Which profile an agent gets
 
 1. The profile that your request names, such as "use my work profile".

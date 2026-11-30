@@ -55,7 +55,7 @@ Start with the look, because the user sees its result at once.
    as "Music", needs a `description`. Give each workspace one sentence
    with `edit_workspace` and `description`. `star_workspace` puts the most
    used ones first. You can also edit `workspaces` in config.json: the
-   wiki of Yonder (`about_yonder` with the topic `workspaces`) gives the format.
+   manual of Yonder (`about_yonder` with the topic `workspaces`) gives the format.
 4. **The agent.** The first run set the CLI of each new agent. Tell the
    user which one it is, and ask only if the user wants another CLI,
    model or effort. Set the CLI with `POST {bridge}/clis` and

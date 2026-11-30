@@ -33,4 +33,25 @@ Yonder picks the workspace from your words, starts the agent, and shows it
 in the list at once. When the agent is done, its result shows in the chat,
 and the phone tells you.
 
+In the notch, say "send it" at the end, or click the notch, to send your
+words. Escape closes the notch and drops the words.
+
+## The window of the Mac
+
+The close button only hides the window, and Yonder keeps running. Only
+⌘Q quits Yonder.
+
+| Key | What it does |
+|---|---|
+| ⌘N | New workspace |
+| ⌘O | Open folder |
+| ⌘T | New chat |
+| ⌘F | Find |
+| ⌘R | Rename agent |
+| ⌘↩ | Close agent |
+| ⌘S | Settings |
+| ⌘+ ⌘− ⌘0 | Zoom from 50% to 200%, and back to 100% |
+
+Open **Settings › Keys** to see or change each key.
+
 Next: read [Agents](agents.md).

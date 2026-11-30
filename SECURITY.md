@@ -80,5 +80,5 @@ Do not open a public issue for a security problem.
 > program of your OS user can call the bridge. Change the permissions of
 > the agents in the Permissions row of the Settings.
 
-A short summary is in [How Yonder works](docs/guide.md#security). How the
-bridge checks each request is in [the wiki](docs/wiki/bridge.md).
+A short summary is in [How Yonder works](docs/guide.md#security). Why the
+bridge checks each request as it does is in [the wiki](docs/wiki/bridge.md).

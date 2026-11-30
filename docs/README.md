@@ -8,7 +8,8 @@ the code for the details.
 - [Setup](setup/README.md): install Yonder on [macOS](setup/macos.md),
   [Windows](setup/windows.md), [Linux](setup/linux.md), the
   [iPhone](setup/iphone.md) and [Android](setup/android.md).
-- [User manual](manual/README.md): how to use each part of the app.
+- [User manual](manual/README.md): how to use each part of the app. The
+  voice agent answers from it.
 - [The MCP server](mcp.md): use Yonder from Claude or another MCP client.
 - [Voice](voice/README.md): the optional voice module.
 - [The data that Yonder collects](data.md): what leaves your computer, and
@@ -18,8 +19,7 @@ the code for the details.
 
 - [How Yonder works](guide.md): the big picture, the words, and a map of
   the repository.
-- [The wiki](wiki/index.md): how each part works now, and why. The voice
-  agent reads it through the `about_yonder` tool.
+- [The wiki](wiki/index.md): the decisions and the limits of each part.
 - [Contributing](../CONTRIBUTING.md): set up the source, run the checks,
   update the docs and send a pull request.
 - [CLAUDE.md](../CLAUDE.md): the rules for work on the code, for people and
