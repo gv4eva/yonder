@@ -35,6 +35,10 @@ try {
   mkdirSync(join(dir, "ui", "mine", "1"), { recursive: true });
   writeFileSync(join(dir, "ui", "mine", "1", "index.html"), "<p>mine</p>");
   writeFileSync(join(dir, "talk.md"), "Talk short.");
+  mkdirSync(join(dir, "plugins", "p", "skills", "s", "node_modules"), { recursive: true });
+  writeFileSync(join(dir, "plugins", "p", "skills", "s", "SKILL.md"), "a skill");
+  writeFileSync(join(dir, "plugins", "p", "skills", "s", "node_modules", "x.js"), "x");
+  writeFileSync(join(dir, "plugins", "p", ".mcp.json"), '{"token":"t"}');
   writeFileSync(join(dir, ".env"), "XAI_API_KEY=old\nOWN=keep\n");
   writeFileSync(join(dir, "relay.json"), JSON.stringify({ pub: "p", token: "t" }));
   const now = {
@@ -55,6 +59,8 @@ try {
   assert(!text.includes('"API_KEY"') && !text.includes('"sig"'), "no profile variables or webhook secrets without keys");
   assert(!plain.files[".env"] && !plain.files["relay.json"], "no key files without keys");
   assert(plain.files["ui/mine/1/index.html"] && plain.files["talk.md"], "the screens and talk.md go along");
+  assert(plain.files["plugins/p/skills/s/SKILL.md"] && !plain.files["plugins/p/skills/s/node_modules/x.js"], "the skills of the plugins go along, without node_modules");
+  assert(!plain.files["plugins/p/.mcp.json"], "no other file of a plugin without keys, because it can hold a key");
   assert(plain.config.workspaces[0].id === "yonder" && plain.state.schedules?.length === 1 && !("workers" in plain.state), "workspaces and schedules go along, workers do not");
   assert(now.config.profiles[0].env.API_KEY === "x" && now.config.token === "secret", "the export does not change the current setup");
   const full = exportSetup(dir, now, true);

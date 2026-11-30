@@ -10,7 +10,8 @@ status line or a toast), Yonder shows it in the chat of the agent.
 | Folder | What it holds |
 | --- | --- |
 | `plugins/yonder/` | Yonder's own mod. It sends what the other mods of an agent draw to the bridge (`POST /mods`), and the screen shows it (`src/Mods.tsx`). |
-| `~/.config/yonder/plugins/<name>/` | Your plugins, one folder for each. |
+| `plugins/kokoro/` | The skill of the tool Kokoro. The Tools section of the Settings installs it as a plugin. |
+| `~/.config/yonder/plugins/<name>/` | Your plugins, one folder for each. A tool with a skill, such as Kokoro, Browser Harness or The Mind, is a plugin here too. |
 
 The bridge writes Yonder's own mod to `~/.config/yonder/mod/` at each
 start (`bridge/mod.ts`). It makes `~/.config/yonder/plugins/` at start
@@ -43,7 +44,9 @@ Claude Code with no Yonder: `claude --plugin-dir <folder>`.
 ## The limits
 
 - Only the Claude Code agents load the plugins. Codex, OpenCode and the
-  agents of the ACP registry do not.
+  agents of the ACP registry do not. They do get the skills of each
+  plugin: Yonder lists them in the prompt of each agent
+  ([Skills](../docs/manual/skills.md)).
 - The voice agent does not get the tools of a plugin. It uses them
   through an agent.
 - A plugin runs with all the rights of your user. Install only a plugin

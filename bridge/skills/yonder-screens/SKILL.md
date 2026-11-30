@@ -5,7 +5,7 @@ description: Build or change a screen of the Yonder app on the phone and the Mac
 
 # Yonder screens
 
-Yonder installs this skill for Claude Code. The source is
+Yonder hosts this skill for the agents of each CLI. The source is
 `bridge/skills/yonder-screens/` in the Yonder repository, and the bridge
 also serves it at `$YONDER_BRIDGE/ui?guide` (`http://127.0.0.1:7787` when
 `YONDER_BRIDGE` is not set).

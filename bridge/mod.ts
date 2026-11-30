@@ -1,7 +1,7 @@
 // Yonder's own mod for Claude Code: the plugin in plugins/yonder/, which each Claude Code worker loads with --plugin-dir.
 // It sends the bridge what the other mods of the agent show (POST /mods), so the app can show it. The files are text
 // imports, so the compiled bridge contains them, and the bridge writes them into its config folder at each start, as
-// installSkill does for the skill.
+// installSkills does for the skills.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 // @ts-ignore: text imports, which tsc types as the JSON or the module, not as text.

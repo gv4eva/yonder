@@ -755,8 +755,19 @@
   `.codex/skills` of the project). `codex-acp` runs `/name` at the start
   of a prompt as a skill or as one of its commands, such as `/review`,
   `/compact` and `/status` (its README; not tested yet, because Codex
-  was signed out). The other CLIs show no commands, because the commands
-  of Claude Code do nothing in another CLI.
+  was signed out). The commands of Claude Code do nothing in another
+  CLI, so the other CLIs show none of them.
+- Yonder hosts its skills for each CLI (`bridge/skill.ts`): its own and
+  those of the user in `~/.config/yonder/skills/`, and those of each
+  plugin in `~/.config/yonder/plugins/<plugin>/skills/`. "/" shows them
+  for each CLI, as `yonder:<name>` and `<plugin>:<name>`. Claude Code
+  loads them itself, through `--plugin-dir`. Each other CLI gets the
+  list (`skills/INDEX.md`) in its prompt, and a skill name at the start
+  of a prompt becomes the order to read the file of the skill.
+  `GET /skills` gives the skills and the pointers. `POST /skills` with
+  `{"cli","on"}` writes or removes the pointer of a CLI: one skill
+  `yonder` in its skills folder, for the sessions that the user starts
+  in a terminal.
 - A Codex sign-in that does not refresh any more fails `session/new`
   with "Authentication required", and Yonder says to sign in again in
   the Agents tab. `codex login status` can say "Logged in using

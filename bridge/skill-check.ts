@@ -2,10 +2,13 @@
 // bridge/skill-check.ts`, and check.yml runs it. It runs the SDK of a page (src/OwnScreen.tsx) and walks
 // `window.yonder`, and it reads the tokens, the kit, the abilities, the tabs, the look keys, the samples, the actions of
 // `customize` and the sizes of the check from their source. Each one must be in the skill, and each `yonder.x.y` of the
-// skill must be a real call.
-import { readFileSync } from "node:fs";
+// skill must be a real call. At the end it checks the folders of the skills: the install, the move of an older install,
+// the list and the pointer.
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FILES } from "./skill";
+import { FILES, expand, hasPointer, index, installSkills, pointer, skills } from "./skill";
+import { adoptTools } from "./tools";
 import { SAMPLES } from "./ui";
 import { SIZES } from "./screen-lint";
 
@@ -68,3 +71,45 @@ if (missing.length) {
   process.exit(1);
 }
 console.log(`ok: the skill names each of the ${calls.size} calls of a page, and each call that it names is real`);
+
+// The folders of the skills (bridge/skill.ts, bridge/tools.ts), in a home folder of this check: an install of an older
+// bridge, with its skills in the folders of Claude Code and of The Mind, and the skills of the user next to them.
+const home = mkdtempSync(join(tmpdir(), "yonder-skills-"));
+const config = join(home, ".config/yonder");
+const put = (file: string, text: string) => (mkdirSync(join(file, ".."), { recursive: true }), writeFileSync(file, text));
+const ok = (pass: unknown, what: string) => {
+  if (pass) return;
+  console.error(`FAIL: ${what}`);
+  process.exit(1);
+};
+try {
+  put(join(home, ".claude/skills/yonder-screens/SKILL.md"), "---\nname: yonder-screens\n---\nold");
+  put(join(home, ".claude/skills/kokoro/SKILL.md"), "---\nname: kokoro\ndescription: Speak text.\n---\n");
+  put(join(home, ".claude/skills/own/SKILL.md"), "---\nname: own\n---\n");
+  put(join(home, "repo/SKILL.md"), "the own copy of the user");
+  symlinkSync(join(home, "repo"), join(home, ".claude/skills/browser-harness"));
+  put(join(home, "mind/.claude/skills/ingest/SKILL.md"), "---\nname: ingest\ndescription: Ingest a source.\n---\nRead raw/.\n");
+  put(join(config, "skills/mine/SKILL.md"), "---\nname: mine\ndescription: A skill of the user.\n---\n");
+  // Twice: a second start changes nothing.
+  for (let i = 0; i < 2; i++) adoptTools(join(config, "plugins"), home), installSkills(config, home);
+  ok(skills(config).map((s) => s.name).join() === "yonder:mine,yonder:yonder-page,yonder:yonder-screens,kokoro:kokoro,the-mind:ingest", `Yonder hosts its own skills and those of each plugin (${skills(config).map((s) => s.name)})`);
+  ok(!existsSync(join(home, ".claude/skills/yonder-screens")) && !existsSync(join(home, ".claude/skills/kokoro")) && !existsSync(join(home, "mind/.claude/skills")), "the move takes the skills of Yonder out of the folders of Claude Code and of The Mind");
+  ok(
+    existsSync(join(home, ".claude/skills/own/SKILL.md")) && lstatSync(join(home, ".claude/skills/browser-harness")).isSymbolicLink() && readFileSync(join(config, "skills/mine/SKILL.md"), "utf8").includes("A skill of the user"),
+    "the move and the install leave each skill of the user",
+  );
+  const ingest = readFileSync(join(config, "plugins/the-mind/skills/ingest/SKILL.md"), "utf8");
+  ok(ingest.startsWith("---\nname: ingest") && ingest.split(`\nThe Mind is the folder ${join(home, "mind")}.`).length === 2 && ingest.endsWith("Read raw/.\n"), "a skill of The Mind names its folder, once");
+  ok(existsSync(join(config, "mod/skills/yonder-page/SKILL.md")), "Yonder's own plugin links to the skills, for Claude Code");
+  ok(hasPointer(home, "claude") && !hasPointer(home, "codex"), "the pointer takes the place of yonder-screens in Claude Code, and no other CLI gets one");
+  ok(/^description: .*yonder:mine, .*the-mind:ingest\.$/m.test(readFileSync(join(home, ".claude/skills/yonder/SKILL.md"), "utf8")), "the description of the pointer names each skill, so a CLI in a terminal knows when to use it");
+  const list = index(config);
+  ok(list.includes("- `the-mind:ingest`: Ingest a source. File: ") && readFileSync(join(config, "skills/INDEX.md"), "utf8") === list, "INDEX.md lists each skill");
+  ok(expand(config, "/yonder:mine a page").endsWith("follow it. a page") && expand(config, "/none:x y") === "/none:x y" && expand(config, "see /yonder:mine") === "see /yonder:mine", "a skill name at the start of a prompt becomes the order to read its file");
+  pointer(config, home, "codex", true);
+  pointer(config, home, "claude", false);
+  ok(readFileSync(join(home, ".agents/skills/yonder/SKILL.md"), "utf8").includes(join(config, "skills/INDEX.md")) && !hasPointer(home, "claude"), "a pointer names INDEX.md, and it goes when the user turns it off");
+} finally {
+  rmSync(home, { recursive: true, force: true });
+}
+console.log("ok: Yonder hosts the skills in its own folder, moves an older install, and leaves the skills of the user");

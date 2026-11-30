@@ -33,7 +33,7 @@ import { inTab, itemIn, itemOf, REF, runWith, siteFits, startVault, type Values 
 import { elevenToken, speak } from "./eleven";
 import { appTool, brainRoute, hangUp, startBrain } from "./brain";
 import { addedCli, CLIS, type Found, grokLimits, inspect, locate, run, sessionOf, steps as runSteps, type Turn as CliTurn } from "./clis";
-import { installTool, toolsInfo } from "./tools";
+import { hostTools, installTool, toolsInfo } from "./tools";
 import { answer, install as installRun, loginOf, logins, type SignIn, signedOut, signIn, stopLogin } from "./logins";
 import { type Added, BUILT_IN, install, registry } from "./registry";
 import { acpHost } from "./acp";
@@ -54,8 +54,8 @@ import FAQ from "../site/faq/en.md" with { type: "file" };
 import YONDER_ICON from "../public/favicon.svg" with { type: "file" };
 // The schema of the Settings (/settings): the phone draws each row from it.
 import { SCHEMA as SETTINGS_SCHEMA, SECTIONS as SETTING_SECTIONS } from "./settings/index";
-// The skill for each agent that builds a screen: in ~/.claude/skills/ and at /ui?guide, also in a compiled bridge.
-import { GUIDE as SCREEN_GUIDE, installSkill } from "./skill";
+// The skills that Yonder hosts for each CLI. The skill for each agent that builds a screen is also at /ui?guide.
+import { GUIDE as SCREEN_GUIDE, expand as expandSkill, front, hasPointer, index as skillIndex, installSkills, pointer, rule as skillRule, skills } from "./skill";
 import { installMod } from "./mod";
 import DEFAULT_TALK from "./talk.md" with { type: "file" };
 import SETUP_GUIDE from "./setup-guide.md" with { type: "text" };
@@ -480,7 +480,6 @@ const clamp = <T extends string>(list: readonly T[], [lo, hi]: T[], value: strin
 const CONFIG_FILE = join(CONFIG, "config.json");
 // The screens of the user in themes/ (bridge/ui.ts), and the screen in use: `ui` in phone.json, which the phones sync.
 const SCREENS = screensRoot(CONFIG);
-installSkill(HOME);
 // Yonder's own mod (bridge/mod.ts): each Claude Code worker loads it, and it posts what the mods of the agent show to
 // /mods, by session ID, with the time of the post. The mod posts each 30 seconds, so an older drawing is of a session
 // that ended.
@@ -489,6 +488,10 @@ const MOD = installMod(join(CONFIG, "mod"));
 // --plugin-dir. An empty folder loads nothing and gives no error.
 const PLUGINS = join(CONFIG, "plugins");
 mkdirSync(PLUGINS, { recursive: true });
+// The skills that Yonder hosts for each CLI (bridge/skill.ts): its own in skills/, and those of each plugin. A check
+// bridge leaves the folders of the CLIs and of the user as they are.
+hostTools(PLUGINS, !TEST);
+installSkills(CONFIG, HOME, !TEST);
 const mods = new Map<string, { at: number; band?: unknown; panes: unknown[]; status: string[]; toasts: { at: number }[] }>();
 refreshRules(SCREENS);
 const PHONE_FILE = join(CONFIG, "phone.json");
@@ -2564,7 +2567,8 @@ const options = (w: Worker) => [
   "--plugin-dir", PLUGINS,
   ...((w.mode ?? state.mode) === "bypassPermissions" ? ["--dangerously-skip-permissions"] : ["--permission-mode", w.mode ?? state.mode]),
   ...settingsOf(w),
-  "--model", w.model ?? MODEL, "--effort", w.effort ?? "high", "--append-system-prompt", say(SPOKEN + named(w)), "--name", w.name,
+  // Claude Code loads the skills of Yonder itself (--plugin-dir above), so its prompt gets only the rule for a new skill.
+  "--model", w.model ?? MODEL, "--effort", w.effort ?? "high", "--append-system-prompt", `${say(SPOKEN + named(w))} ${skillRule(CONFIG)}`, "--name", w.name,
   ...(w.agent ? ["--agent", w.agent] : []),
 ];
 
@@ -3743,8 +3747,11 @@ async function runTurn(w: Worker, text: string) {
   keepNum(w);
   const base = join(RUNS, `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`);
   writeFileSync(`${base}.txt`, text);
-  const spoken = say(SPOKEN);
+  // No other CLI loads the skills of Yonder itself, so the prompt lists them, and a skill name at the start of the
+  // request becomes the order to read its file.
+  const spoken = `${say(SPOKEN)}\n\n${skillIndex(CONFIG)}`;
   writeFileSync(SPOKEN_FILE, spoken);
+  text = expandSkill(CONFIG, text);
   const turn: CliTurn = {
     prompt: cli.spoken ? text : `${text}\n\n<voice-call>\n${spoken}\n</voice-call>`,
     cwd: w.path, session: preset || w.sessionId || undefined, fresh: !!preset, model: w.model, effort: w.effort, mode, mcp: mcpUrl(w),
@@ -7650,19 +7657,10 @@ const BUILTINS: Command[] = [
 
 // The name and the first sentence of the description in the frontmatter of a SKILL.md or a command file.
 function command(file: string, fallback: string, prefix = ""): Command | undefined {
-  let text: string;
-  try {
-    text = readFileSync(file, "utf8").slice(0, 4000);
-  } catch {
-    return;
-  }
-  const head = text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
-  const name = head.match(/^name:\s*["']?([^"'\n]+)/m)?.[1].trim() || fallback;
-  // A description can go on the next lines (`description: |` or `>`), indented.
-  const raw = head.match(/^description:[ \t]*(.*(?:\n[ \t]+.*)*)/m)?.[1] ?? "";
-  const description = raw.replace(/^[|>][-+]?/, "").replace(/\s+/g, " ").replace(/^["']|["']$/g, "").trim();
-  return { name: prefix + name, description: description.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? description.slice(0, 160) };
+  const f = front(file);
+  return f && { name: prefix + (f.name || fallback), description: firstSentence(f.description) };
 }
+const firstSentence = (description: string) => description.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? description.slice(0, 160);
 
 function commands(project: string | null, cli: string | null) {
   const claude = join(HOME, ".claude");
@@ -7684,9 +7682,12 @@ function commands(project: string | null, cli: string | null) {
     ...list(join(dir, "skills")).map((d) => command(join(dir, "skills", d.name, "SKILL.md"), d.name, prefix)),
     ...list(join(dir, "commands")).filter((d) => d.name.endsWith(".md")).map((d) => command(join(dir, "commands", d.name), d.name.slice(0, -3), prefix)),
   ];
+  // The skills that Yonder hosts, for each CLI. Claude Code runs one by its name, and runTurn makes the name the order
+  // to read the file for another CLI (`expand`).
+  const hosted = skills(CONFIG).map((s) => ({ name: s.name, description: firstSentence(s.description) }));
   const other = cli && cli !== "claude" ? CLIS[cli] : undefined;
   if (other) {
-    const found = (other.skills?.(project ?? HOME) ?? []).flatMap((dir) => list(dir).map((d) => command(join(dir, d.name, "SKILL.md"), d.name)));
+    const found = [...(other.skills?.(project ?? HOME) ?? []).flatMap((dir) => list(dir).map((d) => command(join(dir, d.name, "SKILL.md"), d.name))), ...hosted];
     const seen = new Set<string>();
     return found.filter((c): c is Command => !!c && !seen.has(c.name) && !!seen.add(c.name)).sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -7698,7 +7699,7 @@ function commands(project: string | null, cli: string | null) {
       const install = (installed[id] ?? []).find((i: { scope: string; projectPath?: string }) => i.scope === "user" || i.projectPath === project);
       return install ? scan(install.installPath, `${id.split("@")[0]}:`) : [];
     });
-  const found = [...(project ? scan(join(project, ".claude")) : []), ...scan(claude), ...plugins].filter((c): c is Command => !!c);
+  const found = [...(project ? scan(join(project, ".claude")) : []), ...scan(claude), ...plugins, ...hosted].filter((c): c is Command => !!c);
   const seen = new Set<string>();
   return [...found.sort((a, b) => a.name.localeCompare(b.name)), ...BUILTINS].filter((c) => !seen.has(c.name) && seen.add(c.name));
 }
@@ -8835,6 +8836,15 @@ Bun.serve({
           }
         });
       res = Response.json(toolsInfo());
+    } else if (url.pathname === "/skills") {
+      // The skills that Yonder hosts (bridge/skill.ts), and the pointer of each CLI, for a session that the user starts
+      // in a terminal. POST { cli, on } writes the pointer into the skills folder of that CLI, or removes it. Only the
+      // user turns it on: it changes the folder of the CLI.
+      if (req.method === "POST") {
+        const { cli, on } = await req.json();
+        if (cli === "claude" || CLIS[cli]) pointer(CONFIG, HOME, cli, on !== false);
+      }
+      res = Response.json({ skills: skills(CONFIG), pointers: Object.fromEntries(["claude", ...Object.keys(CLIS)].map((id) => [id, hasPointer(HOME, id)])) });
     } else if (url.pathname === "/claude-mcp") {
       // The Claude Code row of the Settings: is `yonder` an MCP server of each Claude Code session of the user? GET it, or
       // POST { on }, which runs `claude mcp add` or `claude mcp remove`. Only the user turns it on: it changes the settings

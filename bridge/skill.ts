@@ -1,13 +1,18 @@
-// The skill for the agents that build a screen of Yonder (bridge/skills/yonder-screens/). The bridge writes it into
-// ~/.claude/skills/ at each start, so each Claude Code agent finds it, and serves it as one page at /ui?guide.
-// `bun bridge/skill-check.ts` checks it against the real API. This one skill takes the place of a guide, docs and a
-// CLAUDE.md in each screen folder.
-import { mkdirSync, writeFileSync } from "node:fs";
+// The skills of Yonder. Yonder hosts them in its own config folder, and an agent CLI only points to them:
+//   skills/<name>/                    Yonder's own skills (bridge/skills/, written at each start), and the skills of the user
+//   plugins/<plugin>/skills/<name>/   the skills of each plugin (plugins/README.md)
+//   skills/INDEX.md                   the list of all of them: the name, when to use it, and the file
+// An agent that Yonder starts gets the list in its prompt (`index`). Claude Code loads the skills itself: the plugins
+// with --plugin-dir, and Yonder's own through the link mod/skills. A session that the user starts in a terminal finds
+// them through a pointer, one small skill "yonder" in the skills folder of its CLI (`pointer`).
+// `bun bridge/skill-check.ts` checks yonder-screens against the real API, and checks this file.
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import SKILL from "./skills/yonder-screens/SKILL.md" with { type: "text" };
 import API from "./skills/yonder-screens/references/api.md" with { type: "text" };
 import STYLE from "./skills/yonder-screens/references/style.md" with { type: "text" };
 import PATTERNS from "./skills/yonder-screens/references/patterns.md" with { type: "text" };
+import PAGE from "./skills/yonder-page/SKILL.md" with { type: "text" };
 
 export const SKILL_NAME = "yonder-screens";
 export const FILES: Record<string, string> = {
@@ -18,16 +23,136 @@ export const FILES: Record<string, string> = {
 };
 // The whole skill as one page, for the agents and the old CLAUDE.md files that read /ui?guide.
 export const GUIDE = Object.values(FILES).join("\n\n---\n\n");
+// Yonder's own skills. The imports are text, so the compiled bridge contains them.
+const OWN: Record<string, Record<string, string>> = { [SKILL_NAME]: FILES, "yonder-page": { "SKILL.md": PAGE } };
 
-// Writes the skill over the copy of an older bridge. A failure only costs the skill, so it does not stop the bridge.
-export function installSkill(home: string) {
+// The name and the description in the front matter of a SKILL.md or a command file.
+export function front(file: string) {
+  let text: string;
   try {
-    for (const [path, text] of Object.entries(FILES)) {
-      const file = join(home, ".claude/skills", SKILL_NAME, path);
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, text);
+    text = readFileSync(file, "utf8").slice(0, 4000);
+  } catch {
+    return;
+  }
+  const head = text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
+  // A description can go on the next lines (`description: |` or `>`), indented.
+  const raw = head.match(/^description:[ \t]*(.*(?:\n[ \t]+.*)*)/m)?.[1] ?? "";
+  return { name: head.match(/^name:\s*["']?([^"'\n]+)/m)?.[1].trim(), description: raw.replace(/^[|>][-+]?/, "").replace(/\s+/g, " ").replace(/^["']|["']$/g, "").trim() };
+}
+
+const folders = (dir: string) => {
+  try {
+    return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() || d.isSymbolicLink()).map((d) => d.name).sort();
+  } catch {
+    return [];
+  }
+};
+
+// Each skill that Yonder hosts, with the name that Claude Code gives it: `yonder:<name>` and `<plugin>:<name>`.
+export type Skill = { name: string; description: string; file: string };
+export function skills(config: string): Skill[] {
+  const of = (root: string, plugin: string) =>
+    folders(root).flatMap((d) => {
+      const file = join(root, d, "SKILL.md");
+      const f = front(file);
+      return f ? [{ name: `${plugin}:${f.name || d}`, description: f.description, file }] : [];
+    });
+  const plugins = join(config, "plugins");
+  return [
+    ...of(join(config, "skills"), "yonder"),
+    ...folders(plugins).flatMap((p) => {
+      let name = p;
+      try {
+        name = JSON.parse(readFileSync(join(plugins, p, ".claude-plugin/plugin.json"), "utf8")).name || p;
+      } catch {}
+      return of(join(plugins, p, "skills"), name);
+    }),
+  ];
+}
+
+// Where a new skill goes. Each agent gets this sentence, so no agent writes a skill of Yonder into the folder of its CLI.
+export const rule = (config: string) =>
+  `Yonder hosts its own skills in ${join(config, "skills")}, and the skills of each plugin in ${join(config, "plugins", "<plugin>", "skills")}. ` +
+  `To make a new skill for Yonder, write ${join(config, "skills", "<name>", "SKILL.md")}, with \`name\` and \`description\` in its front matter. ` +
+  "Never write a skill of Yonder into the skills folder of a CLI, such as ~/.claude/skills. " +
+  `${join(config, "skills", "INDEX.md")} lists each skill, and tells how to give the sessions of a CLI in a terminal a pointer to them.`;
+
+// The list of the skills, which is INDEX.md and the part of the prompt for a CLI that does not load the skills itself.
+// It writes INDEX.md again when the list changed, so a new skill of the user is in it at the next agent.
+export function index(config: string) {
+  const text =
+    "# The skills of Yonder\n\n" +
+    "Yonder hosts these skills for each agent, in each CLI. Each line gives the name of a skill, when to use it, and its file. " +
+    "Before a task that a skill covers, read its file, and follow it.\n\n" +
+    skills(config).map((s) => `- \`${s.name}\`: ${s.description} File: ${s.file}`).join("\n") +
+    `\n\n${rule(config)}\n\n` +
+    "A session that the user starts in a terminal finds these skills through a pointer, one skill `yonder` in the skills folder of its CLI. " +
+    'When the user asks for it, send `curl -s -X POST "${YONDER_BRIDGE:-http://127.0.0.1:7787}/skills" -d \'{"cli":"<id>"}\'`, ' +
+    'with the id of the CLI, such as `claude`, `codex` or `hermes`. `{"cli":"<id>","on":false}` removes it.\n';
+  const file = join(config, "skills/INDEX.md");
+  try {
+    if (!existsSync(file) || readFileSync(file, "utf8") !== text) mkdirSync(dirname(file), { recursive: true }), writeFileSync(file, text);
+  } catch {}
+  return text;
+}
+
+// A prompt that starts with the name of a skill, such as "/yonder:yonder-page a page about tea", for a CLI that cannot
+// run the skill itself: the name becomes the order to read the file.
+export function expand(config: string, prompt: string) {
+  const name = prompt.match(/^\/([\w-]+:[\w-]+)(?=\s|$)/)?.[1];
+  const skill = name && skills(config).find((s) => s.name === name);
+  return skill ? `Use the skill "${skill.name}" of Yonder: read ${skill.file} first, and follow it.${prompt.slice(skill.name.length + 1)}` : prompt;
+}
+
+// The pointer for the sessions that the user starts in a terminal: one skill "yonder" in the skills folder of the CLI.
+// Claude Code and Hermes have their own folder. Each other CLI gets the shared folder ~/.agents/skills, which Codex
+// reads. A CLI picks a skill by its description, so the description names each skill of Yonder: `installSkills` writes
+// it again at each start.
+const pointerFile = (home: string, cli: string) =>
+  join(cli === "claude" ? join(home, ".claude") : cli === "hermes" ? process.env.HERMES_HOME || join(home, ".hermes") : join(home, ".agents"), "skills/yonder/SKILL.md");
+export const hasPointer = (home: string, cli: string) => existsSync(pointerFile(home, cli));
+export function pointer(config: string, home: string, cli: string, on: boolean) {
+  const file = pointerFile(home, cli);
+  if (!on) return rmSync(dirname(file), { recursive: true, force: true });
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(
+    file,
+    "---\nname: yonder\n" +
+      "description: Find and use the skills of Yonder, the app that runs coding agents by voice. Use when a task names Yonder, or a screen, a theme, a page, a plugin or a skill of Yonder, when the user asks for a new skill for Yonder, " +
+      `and when a task fits one of these skills - ${skills(config).map((s) => s.name).join(", ").slice(0, 600)}.\n` +
+      "---\n\n# The skills of Yonder\n\n" +
+      "Yonder writes this file. Yonder keeps its skills in its own folder, not in the folder of this CLI.\n\n" +
+      `1. Read ${join(config, "skills/INDEX.md")}. It lists each skill: the name, when to use it, and its file.\n` +
+      "2. Read the file of the skill that fits the task, and follow it.\n\n" +
+      `${rule(config)}\n`,
+  );
+}
+
+// Writes Yonder's own skills over the copy of an older bridge, and never changes a skill that the bridge did not
+// write. `move` also moves an install of an older bridge, and gives each pointer the text of today: a check bridge on
+// the real home folder leaves the folders of the CLIs as they are. A failure only costs the skills, so it does not stop
+// the bridge.
+export function installSkills(config: string, home: string, move = true) {
+  try {
+    const root = join(config, "skills");
+    for (const [name, files] of Object.entries(OWN))
+      for (const [path, text] of Object.entries(files)) {
+        const file = join(root, name, path);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, text);
+      }
+    // Claude Code loads the folder as the skills of Yonder's own plugin (bridge/mod.ts). The link is a junction on Windows.
+    const link = join(config, "mod/skills");
+    mkdirSync(dirname(link), { recursive: true });
+    if (!lstatSync(link, { throwIfNoEntry: false })) symlinkSync(root, link, "junction");
+    if (move) {
+      // An older bridge wrote yonder-screens into the skills folder of Claude Code. The pointer takes its place.
+      const old = join(home, ".claude/skills", SKILL_NAME);
+      if (existsSync(join(old, "SKILL.md"))) rmSync(old, { recursive: true, force: true }), pointer(config, home, "claude", true);
+      for (const cli of ["claude", "hermes", "codex"]) if (hasPointer(home, cli)) pointer(config, home, cli, true);
     }
+    index(config);
   } catch (e) {
-    console.error(`The skill ${SKILL_NAME} was not installed: ${(e as Error).message}`);
+    console.error(`The skills of Yonder were not installed: ${(e as Error).message}`);
   }
 }
