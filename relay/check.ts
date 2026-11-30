@@ -154,7 +154,7 @@ const told = await (await tell(call, [peerOf(phone2)])).json();
 assert(typeof told.name === "string" && !!told.name, "the answer of /peers gives the name of the computer, so a rename reaches the phone");
 assert(mac.peers().map((p) => p.pub).join() === phone2.mac, "a Mac keeps the other Mac that its phone lists");
 assert((await tools(toMac2)) === "no device", "a Mac calls the tools of the other Mac of its phone through the relay, with no device");
-assert((await toMac2(`${bridge}/version`)).status === 403, "another Mac can only call the tools and read the chats");
+assert((await toMac2(`${bridge}/token`)).status === 403, "another Mac can only call the tools, read the chats and read the version");
 assert((await toMac2(`${bridge}/conversation?worker=1`)).status !== 403, "another Mac can read the chat of an agent, for the Mac app (/peer)");
 assert((await toMac2(`${bridge}/claude-usage`)).status !== 403, "another Mac can read the usage, for the title bar of the Mac app (/peer)");
 assert((await mac2.reach(peerOf(phone))(`${bridge}/mcp`, { method: "POST", body: "{}" })).status === 204, "the other Mac reaches the first Mac the same way");
