@@ -54,14 +54,16 @@
   else a window. So the icon sets itself from an icon library. A site
   keeps its favicon, and a pick or an upload of the user still shows.
 - A style with a rail (`"rail": "starred"` in its look; `data-rail` on
-  `<html>`, on in the Omarchy sample) shows a thin column of small,
+  `<html>`) shows a thin column of small,
   quiet icons at the left, under the title bar, as the servers of
   Discord: All projects, Yonder and the starred projects, the last used
   first. It switches projects fast. Each icon is the favicon of the
   project, else its first letter. A tap selects the project. The phone
   hides the rail while an agent or the New agent view is open. The Mac
   keeps its own screen (`ui` in its localStorage): `customize` with
-  `use` changes only phone.json.
+  `use` changes only phone.json. No built-in style has a rail, to keep
+  the screen simple: the workspace menu at the top switches workspaces.
+  An own style can still turn it on.
 - The search always shows. The phone opens no keyboard until a tap in
   the field, and an x clears its words. On the Mac a letter typed on
   the tab goes into it. The search is the first part of the list,
