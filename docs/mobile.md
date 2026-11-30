@@ -393,8 +393,10 @@ virtual microphone.
      `notifications:default` to the capabilities.
   4. Ask for the `POST_NOTIFICATIONS` permission (Android 13 and later). This
      also shows the notification of a live call.
-  5. Make `bridge/push.ts` send to FCM (HTTP v1, with a service account), and
-     let the phone tell the bridge if its token is for APNs or for FCM.
+  5. Make the relay send to FCM (HTTP v1, with a service account in its
+     `.env`), as it sends to APNs (`/push` in `relay/main.ts`), and let the
+     phone tell the bridge if its token is for APNs or for FCM. The service
+     account cannot ship in the bridge, as the APNs key cannot.
 
   Until then, `registerForPushNotifications()` fails on Android, and
   `src/bridge.ts` only logs it.

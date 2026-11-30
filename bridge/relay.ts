@@ -9,7 +9,7 @@ import { join } from "node:path";
 import qrcode from "qrcode-generator";
 import { b64, channel, linkFetch, newKeys, pack, rawKey, unb64, unpack, type Channel } from "../src/link";
 import { DEFAULT_PORT } from "./peer";
-import { apns } from "./push";
+import { pusher } from "./push";
 import { connectorOf, roomOf } from "../relay/main";
 
 const ECDH = { name: "ECDH", namedCurve: "P-256" } as const;
@@ -75,12 +75,12 @@ export const RELAY_MARK = (!!testPort && testPort !== DEFAULT_PORT && process.en
 type Bytes = Uint8Array<ArrayBuffer>;
 // Another computer of a paired phone: its name, its relay, its room and its public key (`/peers`).
 export type Peer = { name: string; relay: string; room: string; pub: string };
-// push: the APNs device token. car: the public key of the Swift call of the CarPlay screen (docs/carplay.md). The web
-// view keeps the key of the phone in IndexedDB, where Swift cannot read it, so the car has its own key. watch: the
-// public key of the Apple Watch app of that phone (docs/watch.md), which the phone gives too. peers: the other
-// computers of the phone. guard: the public key of Face ID for the relay (GUARD), and open: until when that phone can
-// use the relay with no new Face ID.
-type Phone = { pub: string; name: string; added: number; seen?: number; version?: string; device?: string; connects?: number; push?: string; car?: string; watch?: string; peers?: Peer[]; guard?: string; open?: number };
+// push: the APNs device token. pushKey: the AES key that seals each push to that phone (bridge/push.ts). car: the
+// public key of the Swift call of the CarPlay screen (docs/carplay.md). The web view keeps the key of the phone in
+// IndexedDB, where Swift cannot read it, so the car has its own key. watch: the public key of the Apple Watch app of
+// that phone (docs/watch.md), which the phone gives too. peers: the other computers of the phone. guard: the public
+// key of Face ID for the relay (GUARD), and open: until when that phone can use the relay with no new Face ID.
+type Phone = { pub: string; name: string; added: number; seen?: number; version?: string; device?: string; connects?: number; push?: string; pushKey?: string; car?: string; watch?: string; peers?: Peer[]; guard?: string; open?: number };
 // relay.json holds the private key of the Mac, so the bridge writes it with mode 600.
 type Config = { token: string; key: JsonWebKey; pub: string; phones: Phone[] };
 // out: sends one frame to the phone. end: closes its connection with a reason. lan: the phone came over the local network,
@@ -162,7 +162,7 @@ export function connectRelay(
   const sessions = new Map<number, Session>();
   let lanNext = 0;
   const save = () => writeFileSync(file, JSON.stringify(config, null, 2), { mode: 0o600 });
-  const apple = apns(dir, team);
+  const sendPush = pusher(dir, team, url, () => config!.token);
   // The other computers that the paired phones introduced (`/peers`), each one time. This bridge reaches each of them
   // through the relay with no phone, and each of them can reach this bridge. So the link works with the app closed:
   // a phone carries a call only while the app is on the screen.
@@ -344,7 +344,7 @@ export function connectRelay(
     await ready.catch(() => {});
     let sent = 0;
     for (const phone of config?.phones.filter((p) => p.push && (!to || to.includes(deviceId(p.pub)))) ?? []) {
-      const took = await apple.send(phone.push!, title, body).catch((e) => void console.error(`Yonder push: ${(e as Error).message}`));
+      const took = await sendPush(phone.push!, phone.pushKey, title, body).catch((e) => void console.error(`Yonder push: ${(e as Error).message}`));
       if (took === false) (phone.push = undefined), save();
       if (took) sent++;
     }
@@ -480,8 +480,11 @@ export function connectRelay(
         res = Response.json({ on: !!phone.guard });
       }
     } else if (own && target.pathname === "/push" && head.method === "POST") {
-      // The phone gives its APNs device token. The bridge keeps it with the phone, so Remove also stops the pushes.
-      phone.push = String(JSON.parse(new TextDecoder().decode(body)).token ?? "").replace(/[^0-9a-f]/gi, "") || undefined;
+      // The phone gives its APNs device token and its push key. The bridge keeps them with the phone, so Remove also stops
+      // the pushes. An app from before the push key sends no key.
+      const { token, key } = json();
+      phone.push = String(token ?? "").replace(/[^0-9a-f]/gi, "") || undefined;
+      phone.pushKey = typeof key === "string" && Buffer.from(key, "base64").length === 32 ? key : undefined;
       save();
       res = Response.json({ ok: true });
     } else if (own && (target.pathname === "/car-key" || target.pathname === "/watch-key") && head.method === "POST") {

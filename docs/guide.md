@@ -663,8 +663,12 @@ Each platform has its own setup doc: [macOS](setup/macos.md),
 
 A fork must use its own bundle ID and Apple team ID. The bundle ID
 `com.vladartym.yonder` and the team ID belong to the official apps in the
-stores. Change the bundle ID in the Tauri configs, and set
-`APNS_TEAM_ID`. The name Yonder, the bird and the icons are not under the
+stores. Change the bundle ID in the Tauri configs. For pushes to the own
+phone app, put `APNS_TEAM_ID`, `APNS_KEY_ID` and `APNS_TOPIC` (the bundle
+ID) in `~/.config/yonder/.env`, and the key as
+`~/.config/yonder/AuthKey_<APNS_KEY_ID>.p8`. The computer then sends the
+pushes straight to Apple. Without them, the pushes go through the relay,
+which has the key of the official app only. The name Yonder, the bird and the icons are not under the
 MIT license. Read [`TRADEMARK.md`](../TRADEMARK.md).
 
 ## Connect another agent
