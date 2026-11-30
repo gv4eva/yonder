@@ -201,6 +201,10 @@ Install Yonder on a computer, then pair your phone with it.
 | **iPhone** | [App Store](https://apps.apple.com/app/yonder-voice-coding-remote/id6818920603) | [iPhone setup](docs/setup/iphone.md) |
 | **Android** | [Download the APK](https://download.yonder.so/Yonder.apk) | [Android setup](docs/setup/android.md) |
 
+On Omarchy, the Linux app also puts Yonder in the bar. The
+[Omarchy plugin](https://github.com/heyyonder/omarchy-yonder) is that bar widget, and another way to install the same
+app.
+
 Yonder is free and open source. The agents use your own CLI plans and
 logins. Voice is optional: [set it up](docs/voice/README.md) with the
 provider that you choose, or with your own system.

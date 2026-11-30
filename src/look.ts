@@ -162,6 +162,37 @@ if (typeof localStorage !== "undefined" && typeof document !== "undefined") {
   const look = resolve(id);
   if (look) (using = { id, look }), paint(look);
 }
+// The tokens of the Omarchy style from the colors.toml of the current Omarchy theme (/omarchy-theme of the bridge): each
+// token takes the first key that the theme has. A theme with none of the keys gives no tokens.
+const OMARCHY: Record<string, string[]> = {
+  bg: ["background"], page: ["dark_background", "background"], panel: ["lighter_background", "background"], hover: ["selection"],
+  line: ["selection"], text: ["bright_foreground", "foreground"], muted: ["foreground"], accent: ["accent"],
+  "accent-text": ["background"], green: ["green"], red: ["red"], amber: ["yellow"], blue: ["blue"], purple: ["magenta"],
+};
+export const omarchyTokens = (colors: Record<string, string>) =>
+  Object.fromEntries(Object.entries(OMARCHY).flatMap(([token, keys]) => {
+    const v = keys.map((k) => colors[k]).find((c) => typeof c === "string" && /^#[0-9a-f]{3,8}$/i.test(c));
+    return v ? [[token, v]] : [];
+  }));
+// The window on Omarchy takes the colors of the Omarchy theme into the Omarchy style: at the start, and every 5 seconds
+// while the page is visible, because showing the panel gives the page no focus event. Light and dark take the same
+// colors, because the theme itself is light or dark.
+let omarchyColors = "";
+async function followOmarchy() {
+  const r = await bridgeFetch("/omarchy-theme").catch(() => undefined);
+  const tokens = omarchyTokens(r?.ok ? await r.json().catch(() => ({})) : {});
+  const look = SAMPLES.omarchy?.look;
+  if (!look || !Object.keys(tokens).length || JSON.stringify(tokens) === omarchyColors) return;
+  omarchyColors = JSON.stringify(tokens);
+  look.light = { ...look.light, ...tokens };
+  look.dark = { ...look.dark, ...tokens };
+  if (shown().id === "omarchy") paint(shown().look);
+}
+if (HOME === "omarchy") {
+  void followOmarchy();
+  setInterval(() => document.visibilityState === "visible" && void followOmarchy(), 5000);
+}
+
 // Keeps one version of each screen of the user for a start with no computer. A page can be 4 MB and localStorage holds
 // about 5 MB, so the other versions of that screen go, and a page with no room is not kept.
 function keep(id: string, look: Look) {

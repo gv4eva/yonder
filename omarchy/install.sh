@@ -190,6 +190,11 @@ EOF
     key=""
     echo "Bind \"$BIN/yonder call\" to a key in the keyboard settings of your desktop, to start and end a call."
   fi
+  # The window as a panel under the bar (Omarchy 4): it floats at the top right in the hidden workspace "yonder", and a
+  # left click on the widget (`yonder toggle`) shows and hides it. A hidden panel keeps its page, so a call goes on.
+  if [[ -f $lua ]] && ! grep -q "Yonder: the panel" "$lua"; then
+    printf '\n-- Yonder: the panel of the bar widget.\no.window({ class = "^chrome-127\\\\.0\\\\.0\\\\.1__-Default$" }, { float = true, workspace = "special:yonder", size = { 480, "(monitor_h-90)" }, move = { "(monitor_w-494)", 50 } })\n' >>"$lua"
+  fi
   hyprctl reload >/dev/null 2>&1 || true
 
   # The widget of the bar (Omarchy 4): the plugin heyyonder/omarchy-yonder. It shows the agents that run and wait, lit

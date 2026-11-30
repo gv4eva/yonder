@@ -2,8 +2,15 @@
 
 Yonder on Omarchy, the Linux of DHH (Arch, Hyprland, the Quickshell bar),
 so that people can control it on the go with Yonder. The research, the
-plan and the tools that exist already are in `docs/omarchy.md`. Nobody
-has run it on a real Omarchy computer yet.
+plan and the tools that exist already are in `docs/omarchy.md`. A test
+on Omarchy 4.5.0 in a VM (aarch64) runs the install, the panel, the bar
+widget and the theme colors.
+
+- **One Linux app:** Yonder for Linux is one app: the bridge, the window
+  and the `yonder` command, from `omarchy/install.sh`. The window is the
+  same Yonder UI as the Mac window. The Omarchy plugin
+  `heyyonder/omarchy-yonder` is only the bar widget of that app, and an
+  easy way to install it.
 
 - **What runs there:** the same bridge, compiled with
   `bun build --compile --target=bun-linux-x64` (and `arm64`). The phone
@@ -64,6 +71,27 @@ has run it on a real Omarchy computer yet.
   stay off. An update replaces `~/.local/share/yonder`, so the profile is
   not there. The window starts on the Omarchy style (see "Screens and
   styles"). A pick of another style in Settings stays.
+- **The panel:** on Omarchy 4 the window is a panel under the bar, at
+  the top right. `install.sh` adds a rule to
+  `~/.config/hypr/bindings.lua` ("Yonder: the panel of the bar widget"):
+  the window (class `chrome-127.0.0.1__-Default`) floats, 480 px wide,
+  in the hidden workspace `special:yonder`. `yonder toggle`, the left
+  click of the widget, shows or hides that workspace, and `yonder open`
+  shows it. A hidden panel keeps its page, so a call goes on. The move
+  of the rule uses `monitor_w-494`, because `window_w` is not yet the
+  width of the rule when the window opens. An update adds the rule to an
+  older install too. `yonder uninstall` removes it.
+- **The theme colors:** the Omarchy style takes the colors of the current
+  Omarchy theme. The bridge gives `colors.toml` of
+  `~/.local/state/omarchy/current/theme` (Omarchy 3:
+  `~/.config/omarchy/current/theme`) as JSON at `GET /omarchy-theme`, and
+  the window maps it to the tokens of the style (`omarchyTokens` in
+  `src/look.ts`): background, panel, text, accent, green, red and the
+  others. The window reads it at the start and every 5 seconds while it
+  is visible, because showing the panel gives the page no focus event.
+  Light and dark take the same colors, because the theme itself is light
+  or dark. Only the window on Linux does this. The Mac and the phones
+  keep the fixed colors of the style.
 - **The call key:** Super + Y runs `yonder call`, which POSTs `/call`.
   The bridge sends `toggle-call` to each window through `GET /events`
   (Server-Sent Events, with the idle timeout of Bun off). With no window,
@@ -76,8 +104,9 @@ has run it on a real Omarchy computer yet.
   every 3 seconds (`GET /status`): the microphone glyph of Omarchy (󰍬),
   then the running agents, `?` and the agents that wait on the user, and
   `✓` and the new results. The class `active` lights it during a call.
-  A click starts or ends the call, a right click opens the window, and a
-  middle click shows the QR code in a terminal. When Yonder is not
+  A left click shows or hides the panel (`yonder toggle`), a right click
+  starts or ends the call, and a middle click shows the QR code in a
+  terminal. When Yonder is not
   installed, the widget shows `!`, and a click opens a terminal that
   shows the installer command and runs it after Enter. So
   `omarchy plugin add` alone is enough to start.
