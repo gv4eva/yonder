@@ -131,7 +131,7 @@ function lanUrls(port: number) {
 }
 
 // `handle` runs the request of a phone on the bridge. The bridge passes fetch, so the Host and Origin checks stay.
-// `info`: the app version and the kind of computer, which the relay passes to the backstage.
+// `info`: the app version, which the relay passes to its statistics.
 // `connector` answers a request of the Claude connector, with the id of the connector. The relay sends it in clear, not
 // end to end encrypted, so it goes only to the connector, which checks the OAuth token of each request.
 // `lanPort`: the port of the local network for the phones (LAN_PORT), 0 for any free port, or none.

@@ -19,9 +19,9 @@ import type { ServerWebSocket } from "bun";
 import { connect, type SecureClientSessionOptions } from "node:http2";
 
 // seen: the time of the last ping of a bridge. device: the end of the public key of a phone, for the statistics.
-// place: where the socket came from, from the headers of Cloudflare. The relay never sends the IP address.
-type Place = { country?: string; city?: string; lat?: string; lon?: string };
-type Peer = { room: string; id: number; host: boolean; seen: number; connector?: string; device?: string; app?: string; model?: string; place: Place };
+// country: the country of the socket, from the header of Cloudflare. The relay never sends the IP address, the city or
+// the position.
+type Peer = { room: string; id: number; host: boolean; seen: number; connector?: string; device?: string; app?: string; country?: string };
 
 // The bridge pings every 3 seconds. A Mac that sleeps sends nothing, but its socket can stay open for minutes.
 // So a bridge with no ping for 15 seconds is offline, and the phones show it.
@@ -55,7 +55,7 @@ const text = (status: number, body: string) => new Response(body, { status, head
 // The events go one at a time, in order. When the site does not answer or answers 5xx, as during a deploy of about
 // 15 seconds, the relay tries the event again after 1, 2, 4, 8 and 16 seconds. Before, a close lost in a deploy left
 // a phone online on the backstage until the Mac connected again.
-type Event = { event: "open" | "close" | "refused"; role: "host" | "phone"; key?: number; device?: string; app?: string; model?: string; code?: number; reason?: string } & Place;
+type Event = { event: "open" | "close" | "refused"; role: "host" | "phone"; key?: number; device?: string; app?: string; country?: string; code?: number; reason?: string };
 let sending = Promise.resolve();
 function stat(mac: string, e: Event) {
   if (!process.env.STATS_URL) return;
@@ -207,12 +207,10 @@ export function serveRelay(port: number, { rooms, tap, silent = SILENT, push = p
       const room = host ? (token.length >= 32 ? await roomOf(token) : "") : (url.searchParams.get("room") ?? "");
       if (!/^[\w-]{22}$/.test(room) || (host && rooms?.length && !rooms.includes(room))) return new Response("Forbidden", { status: 403 });
       const device = url.searchParams.get("device")?.slice(0, 32) || undefined;
-      // The app version and the model of a phone, or the kind of computer of a bridge, for the backstage.
+      // The app version of a phone or of a bridge, for the statistics.
       const app = url.searchParams.get("app")?.slice(0, 40) || undefined;
-      const model = url.searchParams.get("model")?.slice(0, 80) || undefined;
-      const h = (name: string) => req.headers.get(name) || undefined;
-      const place = { country: h("cf-ipcountry"), city: h("cf-ipcity"), lat: h("cf-iplatitude"), lon: h("cf-iplongitude") };
-      const data = { room, id: ++next, host, seen: Date.now(), connector: host ? await connectorOf(token) : undefined, device, app, model, place };
+      const country = req.headers.get("cf-ipcountry") || undefined;
+      const data = { room, id: ++next, host, seen: Date.now(), connector: host ? await connectorOf(token) : undefined, device, app, country };
       return server.upgrade(req, { data }) ? undefined : new Response("Use a WebSocket", { status: 426 });
     },
     websocket: {
@@ -223,21 +221,21 @@ export function serveRelay(port: number, { rooms, tap, silent = SILENT, push = p
       // Frees the socket of a Mac that sleeps. The phones see it as offline after `silent` already.
       idleTimeout: 60,
       open(ws) {
-        const { room, id, host, device, app, model, place } = ws.data;
+        const { room, id, host, device, app, country } = ws.data;
         if (host) {
           // The bridge connects again after a drop. The phones then start new sessions with it.
           const old = hosts.get(room);
           hosts.set(room, ws);
           connectors.set(ws.data.connector!, room);
-          stat(room, { event: "open", role: "host", key: id, app, model, ...place });
+          stat(room, { event: "open", role: "host", key: id, app, country });
           old?.close(4000, "Another bridge took the room");
           for (const p of phonesOf(room)) p.close(4004, "The Mac connected again");
         } else if (!live(room)) {
           ws.close(4004, "The Mac is offline");
-          stat(room, { event: "refused", role: "phone", device, app, model, ...place });
+          stat(room, { event: "refused", role: "phone", device, app, country });
         } else {
           phones.set(id, ws);
-          stat(room, { event: "open", role: "phone", key: id, device, app, model, ...place });
+          stat(room, { event: "open", role: "phone", key: id, device, app, country });
           hosts.get(room)!.send(JSON.stringify({ open: id }));
         }
       },

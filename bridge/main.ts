@@ -11,7 +11,7 @@ import { z } from "zod";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { appendFileSync, chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
-import { homedir, hostname, release, uptime, userInfo } from "node:os";
+import { homedir, hostname, uptime, userInfo } from "node:os";
 import { basename, delimiter, dirname, extname, isAbsolute, join, normalize, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { dlopen } from "bun:ffi";
@@ -7741,13 +7741,12 @@ async function barStatus() {
 const DEFAULT_RELAY = "wss://relay.yonder.so";
 // The team of the Apple Developer account signs the APNs token of the pushes.
 // Only the live bridge joins the relay, also when a check copies the .env into its own folder.
-// The app version and the kind of this computer, for the backstage. A download has a version file, and a copy
-// with source has git. The installer sets YONDER_SERVER in the service of a server with no desktop, for example over SSH.
+// The app version of this computer, for the statistics of the relay. A download has a version file, and a copy with
+// source has git.
 function hostInfo() {
   let app = existsSync(join(ROOT, "version")) ? readFileSync(join(ROOT, "version"), "utf8").trim() : "";
   if (!app) try { app = version(); } catch {}
-  const kind = MAC ? "Mac" : WINDOWS ? "Windows" : process.env.YONDER_SERVER ? "Linux server" : "Linux";
-  return { app, model: MAC ? kind : `${kind} ${release()}` };
+  return { app };
 }
 // A request of a phone names http://127.0.0.1:7787 on the wire (LOCAL in relay.ts), so it goes to the port of this
 // bridge, with the token.
