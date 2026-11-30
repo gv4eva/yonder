@@ -6,6 +6,9 @@
 // The time stamp is at most 10 minutes from now, the nonce is new, the folder is in the folder of the source after the
 // symlinks and ".." are resolved, and the prompt has at most 16000 characters. Even then the task starts only after a
 // yes on the sheet of the app, with Face ID or Touch ID (src/NewTask.tsx). The key never leaves this computer.
+// A second kind, `yonder://issue?url=<GitHub issue URL>`, is the "Open in Yonder" button of the Chrome extension
+// (extension/). It is not signed, so it carries only the address of one issue: the bridge writes the name and the
+// prompt itself, and the same card with Face ID or Touch ID still comes first.
 // Check this file with `bun bridge/link.ts`. `bun bridge/link.ts make <key file> <source> <folder> <name> <prompt>`
 // prints a signed test link.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -24,6 +27,23 @@ const START = "yonder://new?";
 export const message = (l: Omit<Link, "sig">) => `v1\n${l.source}\n${l.folder}\n${l.name}\n${l.ts}\n${l.nonce}\n${l.prompt}`;
 export const sign = (key: string, l: Omit<Link, "sig">) => createHmac("sha256", Buffer.from(key, "utf8")).update(message(l), "utf8").digest("hex");
 export const isLink = (url: unknown): url is string => typeof url === "string" && url.startsWith(START);
+
+const ISSUE = "yonder://issue?url=";
+const ISSUE_URL = /^https:\/\/github\.com\/([A-Za-z0-9-]{1,39})\/([A-Za-z0-9._-]{1,100})\/issues\/([1-9]\d{0,8})$/;
+export const isIssueLink = (url: unknown): url is string => typeof url === "string" && url.startsWith(ISSUE);
+// The issue of an issue link. Anything more than the one encoded address makes it fail.
+export function issue(url: string) {
+  if (!isIssueLink(url)) throw new Error("not a yonder://issue link");
+  let address: string;
+  try {
+    address = decodeURIComponent(url.slice(ISSUE.length));
+  } catch {
+    throw new Error("a bad encoding");
+  }
+  const m = address.match(ISSUE_URL);
+  if (!m || m[2] === "." || m[2] === "..") throw new Error("not the address of a GitHub issue");
+  return { url: address, owner: m[1], repo: m[2], num: m[3] };
+}
 
 // The fields of a link. A field that comes twice, a missing field and a bad encoding make it fail.
 export function parse(url: string): Link {
@@ -150,6 +170,21 @@ if (import.meta.main && process.argv[2] === "make") {
     assert(check(at(root, "x".repeat(MAX_PROMPT)), sources, used, now), "a prompt of 16000 characters");
     fails(() => check(at(root, "x".repeat(MAX_PROMPT + 1)), sources, used, now), "a prompt of 16001 characters");
     fails(() => check(at(root, " "), sources, used, now), "an empty prompt");
+    const gh = "https://github.com/heyyonder/yonder/issues/34";
+    const got = issue(`yonder://issue?url=${e(gh)}`);
+    assert(got.url === gh && got.owner === "heyyonder" && got.repo === "yonder" && got.num === "34", "an issue link");
+    assert(issue(`yonder://issue?url=${gh}`).num === "34", "an issue link with the address not encoded");
+    for (const [bad, what] of [
+      [`${gh}&prompt=x`, "an issue link with one more field"],
+      [`${gh}/x`, "an issue link with more path"],
+      [`${gh}?x=1`, "an issue link with a query"],
+      ["https://github.com/a/b/pull/1", "a pull request link"],
+      ["https://github.com/a/../issues/1", "an issue link with .. as the repository"],
+      ["https://github.com.evil.example/a/b/issues/1", "an issue link of another host"],
+      ["http://github.com/a/b/issues/1", "an issue link with http"],
+      ["https://github.com/a/b/issues/0", "an issue link with issue 0"],
+      ["%E0%A4%A", "an issue link with a bad encoding"],
+    ]) fails(() => issue(`yonder://issue?url=${bad.startsWith("%") ? bad : e(bad)}`), what);
     console.log("link check passed");
   } finally {
     rmSync(dir, { recursive: true, force: true });

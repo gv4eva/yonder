@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Open in Yonder",
+  "version": "1.0",
+  "description": "Adds an Open in Yonder button to each GitHub issue. Yonder asks before it starts a task.",
+  "icons": { "128": "icon.png" },
+  "content_scripts": [{ "matches": ["https://github.com/*"], "js": ["github.js"], "run_at": "document_idle" }]
+}
