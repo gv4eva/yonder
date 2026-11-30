@@ -305,6 +305,7 @@ export type Worker = {
   activity: string;
   // A running agent that waits on its background tasks: "only" when its turn ended, "also" when its turn runs beside them.
   monitoring?: "only" | "also";
+  compacting?: number; // The time when Claude Code started to compact the conversation.
   result: string;
   unread: boolean; // The user has not read the last result: the blue dot.
   attention?: boolean; // Clef says that the result needs the user: the purple dot.
