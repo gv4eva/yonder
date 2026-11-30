@@ -12,9 +12,9 @@ Yonder runs on macOS 26 or later, on Macs with Apple silicon and Intel.
    the QR code with the phone app. To pair later, open **Settings ›
    Pair a phone**.
 5. Follow the first run, on the phone or on the Mac. It finds your CLI
-   and lets you pick a look, and its last step starts that agent. The
-   agent then sets up the rest with you: the workspaces and the
-   settings.
+   and lets you pick a look. Your list then proposes a first task,
+   **Customize Yonder**. Start it, and the agent sets up the rest with
+   you: the look, the workspaces and the settings.
 
 The Mac app updates itself. It installs only an update that the release
 key of Yonder signs.

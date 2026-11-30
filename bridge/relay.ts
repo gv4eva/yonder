@@ -49,7 +49,7 @@ const LOCAL = "http://127.0.0.1:7787";
 // /settings is the schema and the values of the Settings (bridge/settings/). /sync takes the sign-in of the phone for
 // the backup of the settings, on a computer with none (bridge/sync.ts). /access is the folder step of the first run.
 // /link and /link/start are the sheet and the start of a new task link (bridge/link.ts).
-// /setup-agent is the last step of the first run: it starts the agent that sets up the rest.
+// /setup-agent is the task "Customize Yonder" of a new user: it starts the agent that sets up the rest.
 const PATHS = new Set(["/mcp", "/token", "/car", "/grok-usage", "/claude-usage", "/commands", "/favicon", "/log", "/awake", "/transcript", "/image", "/paste", "/file", "/video", "/calls", "/conversation", "/tool", "/summary", "/summaries", "/mods", "/steer", "/model", "/mode", "/talk", "/version", "/media", "/front", "/dictate", "/show", "/brain", "/speak", "/subagents", "/clis", "/clis/terminal", "/logins", "/setup", "/tools", "/preview", "/phone-config", "/elsewhere", "/location", "/answer", "/permission", "/vault", "/vault/approve", "/canvas", "/shot", "/ui", "/agent-name", "/settings", "/sync", "/access", "/link", "/link/start", "/setup-agent", "/people"]);
 // The paths that another computer can use: the tools, and the chat of an agent, which the Mac shows when the user opens an
 // agent of another computer (`/peer` in main.ts). The tools already let it start an agent there, so the chat gives it no
