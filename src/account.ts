@@ -2,6 +2,7 @@
 // settings. Yonder is free, with no paid plan: a voice call needs no account, only a key of a voice provider on the
 // computer. A super user also sets the Grok voice for everyone, and sees the cost. `voice` is the Grok voice of the account.
 // `referral` is the invite link of the account. `avatar` is the profile picture, a JPEG data URL of 160 px.
+import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 
 export const SITE = "https://yonder.so";
@@ -147,5 +148,9 @@ export const dropSync = (get: (path: string, init?: RequestInit) => Promise<Resp
 export const speech = (text: string, voice: string) =>
   fetch(`${SITE}/api/app/speak`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${saved()?.token}` }, body: JSON.stringify({ text, voice }) });
 // A report of the Feedback section of the settings: the message, a screenshot as a data URL, and one past call as
-// text. It needs no sign-in.
-export const sendFeedback = (message: string, screenshot: string, calls: string) => api("feedback", { message, screenshot, calls });
+// text. It needs no sign-in. `public_ok` says that the section showed the note that the report can become a public
+// GitHub issue with no personal data (the triage on yonder.so). The version and the platform help that triage.
+const ua = navigator.userAgent;
+const platformName = /Android/.test(ua) ? "android" : /iPhone|iPad/.test(ua) ? "ios" : /Mac/.test(ua) ? "mac" : /Windows/.test(ua) ? "windows" : "linux";
+export const sendFeedback = async (message: string, screenshot: string, calls: string) =>
+  api("feedback", { message, screenshot, calls, public_ok: true, version: await getVersion().catch(() => ""), platform: platformName });

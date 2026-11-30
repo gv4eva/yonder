@@ -269,10 +269,15 @@
     screenshot a JPEG of 1600 px at most (`shrink` in `src/App.tsx`) and
     sends it with the message to `POST /api/app/feedback` of yonder.so
     (the landing page repository),
-    with no sign-in. The site keeps the report in the admin, where only
-    staff see it, and emails the staff. Send clears the form at once and
-    shows "Sent". When the send fails, the message and the screenshot
-    come back with the error.
+    with no sign-in, with the version and the platform. The site keeps
+    the report in the admin, where only staff see it, and emails the
+    staff. A note under Send says that the team can turn the report
+    into a public GitHub issue with no personal data, and the app sends
+    `public_ok: true`. A small model on yonder.so then removes the
+    private data and files or updates the issue in heyyonder/yonder.
+    Send clears the form at once and shows "Sent". When the send fails,
+    the message and the screenshot come back with the error in place of
+    the note.
     "Add call history" opens the past calls of the Mac as a page, with
     the same rows as the Call history of Voice (`CallRow` in
     `src/App.tsx`, from `/calls` of the bridge). A tap on a call adds

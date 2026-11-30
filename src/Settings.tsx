@@ -2030,7 +2030,8 @@ const callText = (c: CallLog) =>
 const callDate = (c: CallLog) => new Date(c.id).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
 // The Feedback section: a message, a screenshot from the photos, one past call if the user picks it, and Send.
-// yonder.so keeps the report for the staff (the yonder.so backend, private).
+// yonder.so keeps the report for the staff, and a small model there can write a public GitHub issue from it with no
+// personal data. The note under Send says so, and an error takes its place.
 // "Add call history" opens the past calls as a page, as the
 // Call history row of Voice does, and a tap on a call adds it. Send clears the form at once, and the form comes back
 // with the error when the send fails.
@@ -2118,7 +2119,7 @@ function Feedback() {
           <span>{sent ? "Sent" : "Send"}</span>
         </button>
       </div>
-      {error && <p className="page-note">{error}</p>}
+      <p className="page-note">{error || "Only the Yonder team sees what you send. We can turn it into a public GitHub issue, without your name, email, screenshot or calls."}</p>
     </div>
   );
 }
