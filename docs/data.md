@@ -173,6 +173,9 @@ tunnel, its DNS record and its Worker route at Cloudflare. It keeps:
 - The bridge makes the token with your own key in
   `~/.config/yonder/.env`. yonder.so is not part of a call: it makes no
   token and counts no call time.
+- A Pipecat call sends the audio from the phone to your computer, also
+  through the relay. The speech to text and the voice run on the
+  computer. Only the words go to Claude, for the brain of the call.
 
 ## Speech and location
 

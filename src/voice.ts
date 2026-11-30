@@ -4,6 +4,7 @@ import * as Sentry from "@sentry/react";
 import { invoke } from "@tauri-apps/api/core";
 import { saved } from "./account";
 import { brainCall } from "./brain";
+import { pipecatCall } from "../voice/pipecat/client";
 import { onOther } from "./elsewhere";
 import { bridgeFetch, callTool, phone, shell, showSite, stt } from "./bridge";
 import { showArtifact } from "./Canvas";
@@ -18,7 +19,9 @@ export const PRICE_PER_MINUTE = 0.08; // grok-voice-3.0 (grok-voice-latest), htt
 const ELEVEN_PRICE_PER_MINUTE = 0.1;
 // The realtime voice model of the calls, from the Voice section of the settings. The next call uses it. Claude: the
 // speech model of Apple on the Mac hears, a Claude Code session in the bridge decides, and ElevenLabs speaks (src/brain.ts).
-export const VOICE_PROVIDERS = { grok: "Grok", openai: "OpenAI", elevenlabs: "ElevenLabs", claude: "Claude" } as const;
+// Pipecat: the bot of voice/pipecat/ hears with the speech to text of the bridge, asks the brain of the Claude call, and
+// speaks with Kokoro, all on the computer.
+export const VOICE_PROVIDERS = { grok: "Grok", openai: "OpenAI", elevenlabs: "ElevenLabs", claude: "Claude", pipecat: "Pipecat" } as const;
 export type VoiceProvider = keyof typeof VOICE_PROVIDERS;
 // The providers and speech to text models whose key the computer has (`keys` of /token?check of the bridge). App.tsx
 // sets it, and the Settings offer only these. Undefined until the bridge answers: then each provider counts.
@@ -27,11 +30,12 @@ export const setVoiceKeys = (k?: string[]) => void (keys = k);
 export const hasVoiceKey = (id: string) => !keys || keys.includes(id);
 // The voices of the Grok realtime API (GET https://api.x.ai/v1/tts/voices), as VOICES of yonder.so.
 export const GROK_VOICES = "altair ara atlas aurora carina castor celeste cosmo eve helios helix iris kepler leo liora lumen luna lux naksh orion perseus rex rigel sal sirius ursa zagan zenith".split(" ");
-// The chosen provider, else the first one whose key the computer has, else Grok.
+// The chosen provider, else the first one whose key the computer has, else Grok. Pipecat is never the default: its
+// first call installs about 200 MB.
 export function voiceProvider(): VoiceProvider {
   const all = Object.keys(VOICE_PROVIDERS) as VoiceProvider[];
   const chosen = localStorage.getItem("voiceProvider") as VoiceProvider;
-  return all.includes(chosen) && hasVoiceKey(chosen) ? chosen : all.find(hasVoiceKey) ?? "grok";
+  return all.includes(chosen) && hasVoiceKey(chosen) ? chosen : all.find((p) => p !== "pipecat" && hasVoiceKey(p)) ?? "grok";
 }
 // The OpenAI call (gpt-realtime-2.1, bridge/main.ts makes its token) takes and gives PCM16 at 24 kHz only, in base64 in
 // JSON events. OpenAI bills tokens, US dollars for 1M: https://developers.openai.com/api/docs/models/gpt-realtime-2.1
@@ -266,8 +270,11 @@ export async function startCall(
   // itself after a tool result (onEleven below).
   const eleven = voiceProvider() === "elevenlabs";
   // Claude: no socket and no voice model. The app hears, the brain of the bridge decides, and ElevenLabs speaks (src/brain.ts).
-  const claude = voiceProvider() === "claude";
-  const vendor = openai ? "OpenAI" : eleven ? "ElevenLabs" : claude ? "Claude" : "Grok";
+  // Pipecat: the same brain, but the bot of voice/pipecat/ on the computer hears, finds the turns and speaks. So most of
+  // the branches of `claude` apply to it too.
+  const pipe = voiceProvider() === "pipecat";
+  const claude = voiceProvider() === "claude" || pipe;
+  const vendor = openai ? "OpenAI" : eleven ? "ElevenLabs" : pipe ? "Pipecat" : claude ? "Claude" : "Grok";
   // The function tools of the call. Grok gets them with its own web search and X search, OpenAI without them, and
   // ElevenLabs keeps them on its side (bridge/eleven.ts).
   const functions = [
@@ -432,6 +439,21 @@ export async function startCall(
           : [403, 404].includes(res.status)
           ? "Yonder on this computer is too old for a Claude call. Update Yonder on this computer, then start the call again."
           : `The Claude call did not start: ${(await res.text().catch(() => "")) || `status ${res.status}`}`,
+      );
+    }
+    // Pipecat: the bridge starts the bot of this call. Its first call installs Pipecat, and answers 503 meanwhile.
+    const bot = pipe ? await bridgeFetch(`/pipecat?call=${id}`, { method: "POST" }).catch((e: Error) => e) : undefined;
+    if (bot instanceof Error || (bot && !bot.ok)) {
+      void bridgeFetch("/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: String(id), end: true }) }).catch(() => {});
+      void ctx.close();
+      callMic = false;
+      if (session) session.type = "auto";
+      throw new Error(
+        bot instanceof Error
+          ? bot.message
+          : [403, 404].includes(bot.status)
+          ? "Yonder on this computer is too old for a Pipecat call. Update Yonder on this computer, then start the call again."
+          : (await bot.text().catch(() => "")) || `The Pipecat call did not start: status ${bot.status}`,
       );
     }
   }
@@ -923,7 +945,7 @@ export async function startCall(
   // until the next response starts.
   let interrupted = false;
   // Claude: the app hears and speaks, and the brain decides. Made below, when all the parts of the call are ready.
-  let brain: ReturnType<typeof brainCall> | undefined;
+  let brain: ReturnType<typeof brainCall> | ReturnType<typeof pipecatCall> | undefined;
   const quiet = (ms = QUIET_MS) => !responding && !brain?.talking() && !userSpeaking && !playing.size && !calls.length && Date.now() - lastSound > ms;
   // ElevenLabs: the event id of the last interruption. The audio of earlier turns is dropped, as in the ElevenLabs SDK.
   let cutAt = 0;
@@ -1145,6 +1167,7 @@ export async function startCall(
     logLoudness();
     // The brain of a Claude call stops with the call, also when the call ended before the brain was made.
     if (claude) brain ? brain.end() : void bridgeFetch("/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: String(id), end: true }) }).catch(() => {});
+    if (pipe && !brain) void bridgeFetch(`/pipecat?call=${id}&end`, { method: "POST" }).catch(() => {});
     document.removeEventListener("visibilitychange", onVisibility);
     navigator.mediaDevices.removeEventListener("devicechange", onRoute);
     ws?.close();
@@ -1169,42 +1192,33 @@ export async function startCall(
   if (claude) {
     const json = (body: object) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const ok = async (r: Response) => (r.ok ? r : Promise.reject(new Error((await r.text()) || `status ${r.status}`)));
-    brain = brainCall({
-      rate,
-      post: (body) => bridgeFetch("/brain", json({ call: String(id), ...body })).then(ok).then((r) => r.json()),
-      poll: (after) => bridgeFetch(`/brain?call=${id}&after=${after}`).then(ok).then((r) => r.json()),
-      dictate: (turn, part, end) =>
-        bridgeFetch(`/dictate?id=${turn}${end ? "&end" : ""}${stt()}`, { method: "POST", body: part }).then(ok).then((r) => r.json()).then((d: { text: string }) => d.text),
-      // An older bridge has no /speak: the Mac answers 404, and the relay of the phone 403.
-      speak: (text) =>
-        bridgeFetch("/speak", json({ text })).then((r) =>
-          [403, 404].includes(r.status) ? Promise.reject(new Error("Yonder on this computer is too old for a Claude call. Update Yonder on this computer.")) : ok(r).then((r) => r.arrayBuffer()),
-        ),
+    // The parts that the Claude call and the Pipecat call share: the speaker, the transcript and the tools of the screen.
+    const io = {
       play,
       hush,
       playing: () => playing.size > 0,
-      heard: (text) => {
+      heard: (text: string) => {
         lastSound = Date.now();
         words += text.length;
         record(id, "you", text);
         hear("User", text);
       },
-      spoke: (text) => {
+      spoke: (text: string) => {
         lastSound = Date.now();
         words += text.length;
         record(id, "yonder", text);
         hear("Yonder", text);
       },
-      note: (e) => {
-        log(`brain: ${e.type}`, e.text);
+      note: (e: { type: string; text?: string }) => {
+        log(`brain: ${e.type}`, e.text ?? "");
         if (e.type === "tool") {
-          words += e.text.length;
-          record(id, "tool", e.text);
+          words += e.text!.length;
+          record(id, "tool", e.text!);
         }
       },
-      log: (text) => log(`claude call: ${text}`),
+      log: (text: string) => log(`${pipe ? "pipecat" : "claude"} call: ${text}`),
       // The tools of the screen run as those of Grok do. The brain does not wait for them (appTool in bridge/brain.ts).
-      app: (name, input) =>
+      app: (name: string, input: Record<string, string>) =>
         void Promise.resolve(
           name === "show_tab" ? app.showTab(input.tab ?? "")
           : name === "show_agent" ? showAgent(input.agent ?? "", false)
@@ -1212,11 +1226,37 @@ export async function startCall(
           : name === "show_app" || name === "show_artifact" ? openPage(JSON.stringify(input))
           : `No tool ${name}.`,
         ).then((result) => log(`brain app: ${name}`, result), (e: Error) => log(`brain app: ${name} failed`, e.message)),
-      screen,
       // As end_call of Grok: the call ends when the last words played.
       hangUp: () => (playing.size ? afterPlayback.push(() => end()) : end()),
-      fail: (message) => end(message),
-    });
+      fail: (message: string) => end(message),
+    };
+    brain = pipe
+      ? pipecatCall({
+          ...io,
+          rate,
+          // 100 ms of the microphone at 16 kHz. An older bridge answers 404 on the Mac, and its relay 403 to the phone.
+          send: (pcm) => bridgeFetch(`/pipecat?call=${id}`, { method: "POST", body: pcm }).then(ok),
+          poll: (after) => bridgeFetch(`/pipecat?call=${id}&after=${after}`).then(ok).then((r) => r.json()),
+          tell: (text) => void bridgeFetch("/brain", json({ call: String(id), text })).catch(() => {}),
+          end: () => {
+            void bridgeFetch(`/pipecat?call=${id}&end`, { method: "POST" }).catch(() => {});
+            void bridgeFetch("/brain", json({ call: String(id), end: true })).catch(() => {});
+          },
+        })
+      : brainCall({
+          ...io,
+          screen,
+          rate,
+          post: (body) => bridgeFetch("/brain", json({ call: String(id), ...body })).then(ok).then((r) => r.json()),
+          poll: (after) => bridgeFetch(`/brain?call=${id}&after=${after}`).then(ok).then((r) => r.json()),
+          dictate: (turn, part, end) =>
+            bridgeFetch(`/dictate?id=${turn}${end ? "&end" : ""}${stt()}`, { method: "POST", body: part }).then(ok).then((r) => r.json()).then((d: { text: string }) => d.text),
+          // An older bridge has no /speak: the Mac answers 404, and the relay of the phone 403.
+          speak: (text) =>
+            bridgeFetch("/speak", json({ text })).then((r) =>
+              [403, 404].includes(r.status) ? Promise.reject(new Error("Yonder on this computer is too old for a Claude call. Update Yonder on this computer.")) : ok(r).then((r) => r.arrayBuffer()),
+            ),
+        });
   }
   if (ws) ws.onclose = (e) => {
     log(`call closed: ${e.code} ${e.reason}`);

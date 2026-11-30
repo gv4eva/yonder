@@ -19,10 +19,9 @@ A video that you attach or record gets its words from `whisper-cli`
 
 ## Local voice calls
 
-The [Pipecat](pipecat.md) plugin gives a call with local speech in the
-browser of your Mac: Parakeet hears, the Claude brain of Yonder thinks, and
-Kokoro speaks. A local call from the phone app is not built yet. The plan
-is [#32](https://github.com/heyyonder/yonder/issues/32).
+The [Pipecat](pipecat.md) call keeps the sound on your computer:
+Parakeet hears, the Claude brain of Yonder thinks, and Kokoro speaks. Pick
+Pipecat in Settings › Voice › Model.
 
 Also, [your own system](custom.md) can do it: any local voice agent
 that speaks MCP can drive Yonder.

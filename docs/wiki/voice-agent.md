@@ -1276,3 +1276,41 @@ speech.
 - The phone reaches `/brain`, `/dictate` and `/speak` through the relay,
   which lets a phone use only the paths in `PATHS` of `bridge/relay.ts`.
   Else the phone gets 403, and the call says that the bridge is too old.
+
+## Pipecat
+
+The Pipecat call has the brain of the Claude call, but a Pipecat bot on
+the computer hears, finds the turns and speaks. Its code is in
+`voice/pipecat/`, the first folder of the call setups (`voice/README.md`).
+Choose Pipecat in the Model row of the Voice settings. The row offers it
+only when the computer has `uv` (`pipecat` in `keys` of `/token?check`),
+and `voiceProvider()` never picks it by itself, because its first call
+installs about 200 MB.
+
+- The app sends 100 ms of the microphone at 16 kHz in each `POST /pipecat`,
+  and plays the sound of `GET /pipecat`: PCM16 at 24 kHz in base64, with
+  the events of the bot (`voice/pipecat/client.ts`). While the bot speaks,
+  a frame under 15 % of full scale goes as silence, so that the echo does
+  not stop the bot. `src/voice.ts` uses the Pipecat call where it uses the
+  Claude call, with `pipe` for the parts that differ.
+- The bridge starts one bot for each call (`voice/pipecat/bridge.ts`): it
+  writes the files of the bot into `~/.config/yonder/voice/pipecat/`, runs
+  `uv run bot.py <port> <call>`, and talks to it over a WebSocket on
+  `127.0.0.1`. The first call runs `uv sync` in the background and answers
+  503 until it is done. A warm start takes about 1.2 s. The bot stops with
+  the call, or 30 s after the last request.
+- The bot (`voice/pipecat/bot.py`): Silero VAD starts a turn, and Smart
+  Turn v3 ends it. The sound of the turn goes to `/dictate` of the bridge
+  (`PIPECAT_STT`, Parakeet v3 by default). The words go to `/brain` with
+  the call ID of the app, and each text of the brain goes to Kokoro
+  (`PIPECAT_VOICE`, `af_heart` by default). The user speaking over the bot
+  sends `interrupt`, and the app stops the sound. After `end_call`, the bot
+  sends `hangup` after its last sound.
+- News of the app goes straight to `/brain`, as in the Claude call.
+- The phone reaches `/pipecat` through the relay (`PATHS` of
+  `bridge/relay.ts`). One answer of `GET /pipecat` carries 10 s of sound at
+  most, so it stays under the 1 MiB of the relay.
+- `bun voice/pipecat/check.ts` checks the call with a second bridge, as
+  `bridge/claude-call-check.ts` does. With one question from `say`, the
+  bot heard it 0.5 s after its end, and the first sound of the answer came
+  2.9 s after its end.

@@ -32,6 +32,7 @@ import { unb64 } from "../src/link";
 import { inTab, itemIn, itemOf, REF, runWith, siteFits, startVault, type Values } from "./vault";
 import { elevenToken, speak } from "./eleven";
 import { appTool, brainRoute, hangUp, startBrain } from "./brain";
+import { pipecatRoute } from "../voice/pipecat/bridge";
 import { addedCli, CLIS, type Found, grokLimits, inspect, locate, run, sessionOf, steps as runSteps, type Turn as CliTurn } from "./runtimes";
 import { hostTools, installTool, toolsInfo } from "./tools";
 import { answer, install as installRun, loginOf, logins, type SignIn, signedOut, signIn, stopLogin } from "./runtimes/logins";
@@ -7168,7 +7169,7 @@ const spawnBuild = (install: boolean, log: string) =>
 // the same as HEAD: else the phones would get edits that are not done. The commit of each build is dist/commit.txt.
 // Only the bridge on port 7787 builds: a check on another port (bun run check-bridge) must not build the same dist/.
 // shortcut: reads HEAD every 3 seconds; watch .git/refs if that ever costs.
-const FRONT = ["src", "themes", "public", "index.html", "vite.config.ts", "version.ts", "channel.json", "package.json", "bun.lock", "bridge/talk.md", "bridge/settings"];
+const FRONT = ["src", "voice", "themes", "public", "index.html", "vite.config.ts", "version.ts", "channel.json", "package.json", "bun.lock", "bridge/talk.md", "bridge/settings"];
 const FRONT_LOG = join(CONFIG, "front-build.log");
 let frontBuild: ReturnType<typeof Bun.spawn> | undefined;
 const git = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: ROOT });
@@ -8169,7 +8170,7 @@ Bun.serve({
       // call button (src/App.tsx). `key` is the xAI key alone, for a phone app from before `keys`.
       // `?provider=openai`: a token for an OpenAI call, from the OPENAI_API_KEY of this Mac.
       res = url.searchParams.has("check")
-        ? Response.json({ key: !!dotenv("XAI_API_KEY"), keys: [...Object.entries(VOICE_KEYS).filter(([, name]) => dotenv(name)).map(([id]) => id), ...(hasParakeet() ? ["parakeet"] : [])] })
+        ? Response.json({ key: !!dotenv("XAI_API_KEY"), keys: [...Object.entries(VOICE_KEYS).filter(([, name]) => dotenv(name)).map(([id]) => id), ...(hasParakeet() ? ["parakeet"] : []), ...(locate("uv") ? ["pipecat"] : [])] })
         : await token(url.searchParams.get("provider") === "openai");
     } else if (url.pathname === "/car") {
       res = Response.json(await car(url.searchParams.get("zone") ?? "", (url.searchParams.get("screen") ?? "car") as Screen));
@@ -8332,6 +8333,9 @@ Bun.serve({
     } else if (url.pathname === "/brain") {
       // The brain of a Claude call (bridge/brain.ts): the app hears and speaks, and a Claude Code session decides.
       res = await brainRoute(req, url, (call) => startBrain(CLAUDE, `http://127.0.0.1:${PORT}/mcp`, LATEST.sonnet, call, env, SUMMARIZER, readTalk()));
+    } else if (url.pathname === "/pipecat") {
+      // The Pipecat call (voice/pipecat/): the bridge starts the bot of the call and passes the sound to it and back.
+      res = await pipecatRoute(req, url, CONFIG, env, locate("uv"));
     } else if (url.pathname === "/image" && req.method === "POST") {
       // An image that the user pasted or dropped. The bridge picks the file name and returns the path.
       const ext = IMAGE_TYPES[req.headers.get("content-type") ?? ""];

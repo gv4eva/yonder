@@ -1474,7 +1474,7 @@ export function App() {
     try {
       // startCall gets the URL of an ElevenLabs call itself, because the bridge needs the tools and the audio rate for it.
       // A Claude call needs no token: it has no socket (src/brain.ts).
-      const secret = provider === "elevenlabs" || provider === "claude" ? { value: "" } : await bridgeToken(provider);
+      const secret = provider === "elevenlabs" || provider === "claude" || provider === "pipecat" ? { value: "" } : await bridgeToken(provider);
       const [tools, projectList, workerList] = await Promise.all([
         listTools(),
         yonder.projects.list(),
