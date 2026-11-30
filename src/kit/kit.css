@@ -1,4 +1,4 @@
-/* The kit of a screen (docs/screen-api.md): the parts of Yonder for a page in a frame, on the CSS variables of the theme,
+/* The kit of a screen (docs/wiki/screens.md): the parts of Yonder for a page in a frame, on the CSS variables of the theme,
    so a new screen looks like Yonder with no work. It copies the look of the default screen (src/app.css). */
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 16px/1.4 var(--sans); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
@@ -38,7 +38,7 @@ button { font: inherit; color: inherit; }
 .y-say { white-space: pre-wrap; overflow-wrap: anywhere; }
 .y-step { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
 .y-muted { color: var(--muted); }
-/* <y-projects>, the project switcher (docs/screen-api.md): the pill of a dropdown with the project of the screen, and
+/* <y-projects>, the project switcher (docs/wiki/screens.md): the pill of a dropdown with the project of the screen, and
    the page of the projects that a tap opens over the whole screen, as the Projects tab of the default screen. */
 y-projects [hidden], .y-projects-page [hidden] { display: none !important; }
 y-projects { display: inline-flex; min-width: 0; max-width: 100%; }

@@ -79,7 +79,7 @@
     5 seconds: `/front` gives its version (`config`), and the phone syncs
     it when it changes (`src/phone-config.ts`), not only when the app
     opens or comes to the front. The look of the app lives there (see
-    `docs/shell.md` and `docs/canvas.md`).
+    `screens.md` and `apps.md`).
 - `/front` gives the build of `dist/` (`dist/build.txt`, from
   `vite.config.ts`). The app asks every 5 seconds. `shell` in the
   answer is true when
@@ -596,7 +596,7 @@
   `bridge/main.ts` on a free port with an empty home folder. It checks the
   403 for a foreign Origin and Host, the list of tools, `list_workers` and
   `list_folders`. It starts no workers, so it uses no credits.
-- Only the release gate (see Release gates) runs `bun run test`
+- Only the release gate of the maintainers runs `bun run test`
   (`bridge/check.ts`), because that check starts real Claude Code
   workers, which use credits. The workflow does not run
   `check-preview`, which reads the servers of the Mac with `lsof`.
@@ -651,77 +651,6 @@
     push trigger of `release.yml` stays until the cut.
   - Each build step gets `SENTRY_DSN` from the secret of the same
     name, so only the official builds send errors (see Crash reports).
-
-## Release gates
-
-These gates check each release before it uploads.
-
-- The release builds run on the GitHub runner of this Mac, in
-  `~/actions-runner`, with the keys of `~/.config/yonder`. `./svc.sh
-  status` there shows the runner, and `./svc.sh start` starts it again.
-  After `./svc.sh install`, delete `SessionCreate` from its file in
-  `~/Library/LaunchAgents`. Without the login keychain, the iPhone build
-  fails with `errSecInternalComponent`.
-- The `gate` job of `release.yml` runs on the runner of this Mac after
-  the checks and before each build that uploads. A failed gate uploads
-  nothing. A run with `-f upload=false`, or one that builds nothing,
-  skips its two tests.
-- **The upgrade test** (`bun run check-upgrade`,
-  `bridge/upgrade-check.ts`): it downloads the Mac app of the last
-  release (`latest.json`) and starts its bridge on a free port, with a
-  new home folder that holds settings (`config.json`), a done agent
-  (`state.json`) and a paired phone (`relay.json`). Then the bridge of
-  this commit starts on the same home folder. The test checks that it
-  keeps the agent, the settings and the pairing, and that `/front`
-  gives the build and the `needs` of the phone apps. Both bridges use
-  one port, because a bridge on a port other than 7787 keeps its state
-  in `~/.config/yonder-<port>`. It uses no credits and no relay.
-  `OLD_BRIDGE=<path>` tests a bridge binary on the disk. Mac only. It
-  needs `dist/`, so the gate runs `bun run build` first. It does not
-  test the phone or the update of the Mac app itself.
-- **The test with real agents** (`bun run test`): the gate starts the
-  bridge of this commit on port 7795, with its own state folder
-  (`~/.config/yonder-7795`) and no relay, and runs `bridge/check.ts`
-  against it. Its agents are real Claude Code sessions of this Mac in a
-  temporary `yonder-check-XXXXXX` folder. Only the bridge of the test
-  lists them. Each other bridge, such as the live Yonder, skips a
-  session in such a folder (`checkRun` in `bridge/main.ts`). Else they
-  show in the list of the live Yonder as "Yonder check" agents while
-  the test runs.
-  - The memory of the last close is outside `server` in
-    `bridge/main.ts`, because the bridge makes a new MCP server for each
-    request. Else `undo` always says "There is nothing to undo.", and
-    the phone's shake to undo fails too. One check is open: "the next
-    message sends the queue first, in the same session"
-    (`bridge/check.ts`, after stop_worker). Until it passes, the gate
-    stops each release.
-  - Claude Code 2.1.304 lists ended background sessions that wait on
-    the user, with no pid, and `list_workers` skips a session with no
-    pid. So the check counts only the sessions with a pid, as the bridge
-    does.
-  - The gate copies the default profile of this Mac (`cli` and its
-    entry in `profiles` of `~/.config/yonder/config.json`, with no
-    variables) into the `config.json` of the test bridge, so its agents
-    run in the folder of that profile, as the live agents do. Else the
-    agents of the test use the plain `~/.claude`, which can be signed
-    out, and the gate stops each release with "Claude Code is not signed
-    in". With no default profile of Claude Code, it keeps the plain
-    folder. `CLAUDE_CONFIG_DIR` for the test bridge is not enough: the
-    bridge reads the transcripts of the plain folder in
-    `~/.claude/projects` (`PROJECTS`), so the first agent of the test
-    has no answer.
-- **The health check of a release** (`bun run health <version>`,
-  `health.ts`): it asks Sentry for the sessions of the release and its
-  crash issues. It passes when the release has at least one session,
-  99% or more of them have no crash, and the release has no open crash
-  issue (`error.unhandled:true`), also one that started in an older
-  release. Else it exits with 1. The issues count too, because a session
-  of the screen does not end as "crashed": a test build can have 100%
-  crash-free sessions and a crash issue. The
-  Android app sends as `so.yonder@<version>+<version code>`, so the
-  check asks for both release names. Run it by hand before `bun run
-  release`: the promotion does not wait for it. The thresholds are constants at the top of `health.ts`: raise
-  `MIN_SESSIONS` when the group of testers grows.
 
 ## Update server
 

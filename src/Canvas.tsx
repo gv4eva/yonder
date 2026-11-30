@@ -1,4 +1,4 @@
-// The Canvas tab (docs/canvas.md): the pages that the agents and the voice agent make for the user (artifacts), each
+// The Canvas tab (docs/wiki/apps.md): the pages that the agents and the voice agent make for the user (artifacts), each
 // one an app with a small icon, and the approvals that the agents ask for (ask_user in bridge/main.ts).
 // A page comes from the bridge through /media, as a picture, so the phone loads it through the encrypted link and keeps it
 // in its cache. It shows in a frame with `sandbox="allow-scripts"` and no `allow-same-origin`: it cannot read the app, its
@@ -494,7 +494,7 @@ export function AskRow({ w, who, review }: { w: Worker; who: string; review: () 
   );
 }
 
-// The sheet of an approval (docs/canvas.md): who asks and the time left, the title, the amount, what the agent does after
+// The sheet of an approval (docs/wiki/apps.md): who asks and the time left, the title, the amount, what the agent does after
 // a yes, the rows, and the field of a code or the choices. Terms and a password need a yes from the phone, or Touch ID on a
 // Mac, with no Face ID. A swipe down puts it aside: it waits in "Needs you" of the Canvas tab.
 // A tool call of an agent ("Allow Bash?") uses the same sheet, and it stays until an answer.

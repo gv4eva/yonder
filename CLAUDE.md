@@ -67,7 +67,8 @@ and why. The voice agent reads it through the `about_yonder` tool.
 - Before you change a part, search its wiki file with `grep -n` for the
   names that you change, and read only those sections.
 - When a change adds or changes what Yonder does, update the wiki in the
-  same commit.
+  same commit, and the user page in `docs/` that tells it
+  ([Update the docs](CONTRIBUTING.md#update-the-docs)).
 - A new part needs a line in `docs/wiki/index.md`, because `about_yonder`
   takes the topics from it.
 

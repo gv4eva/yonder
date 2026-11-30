@@ -1,4 +1,4 @@
-# The Yonder bridge on a Linux desktop (docs/omarchy.md). omarchy/install.sh puts it in ~/.config/systemd/user/, and makes
+# The Yonder bridge on a Linux desktop (docs/wiki/omarchy.md). omarchy/install.sh puts it in ~/.config/systemd/user/, and makes
 # the service of a server from it.
 [Unit]
 Description=Yonder bridge

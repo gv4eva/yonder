@@ -14,7 +14,7 @@ screen (`src/look.ts`) and the bridge (`bridge/ui.ts`) both read it.
 The format of a theme, the tokens of a style and the `window.yonder`
 SDK of an own screen are in the skill
 [`bridge/skills/yonder-screens/`](../bridge/skills/yonder-screens/SKILL.md).
-The design is in [`docs/ui-themes.md`](../docs/ui-themes.md).
+The design is in [`docs/wiki/screens.md`](../docs/wiki/screens.md).
 
 ## Make a theme
 

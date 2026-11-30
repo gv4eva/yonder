@@ -1,4 +1,4 @@
-// The end-to-end check of 1Password for the agents (docs/secrets.md): `bun bridge/vault-e2e.ts`. It needs the network
+// The end-to-end check of 1Password for the agents (docs/wiki/workers.md): `bun bridge/vault-e2e.ts`. It needs the network
 // (relay.yonder.so) and Chrome for Testing, so GitHub does not run it. It uses no credits, no 1Password and no real secret:
 // a test bridge on port 7797 with fake items, its own relay identity, a phone page in headless Chrome that pairs through
 // the relay, and a fake agent that calls use_secret over MCP. The screenshots of the cards go to the shots folder that

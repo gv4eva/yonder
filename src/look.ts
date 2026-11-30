@@ -1,4 +1,4 @@
-// Screens and styles (docs/ui-themes.md): the screen of the user is the default screen, a built-in theme of themes/, or
+// Screens and styles (docs/wiki/screens.md): the screen of the user is the default screen, a built-in theme of themes/, or
 // a screen of the user's own in ~/.config/yonder/themes/<name>/ on the Mac. A style is data: values for the default screen
 // (colors, font, corners, density, glass, talk layout, tabs and words). It cannot break the app: a value that is not
 // valid keeps its default. An own screen (`kind: "screen"`) is a page in a sandboxed frame (src/OwnScreen.tsx). The key `ui`
@@ -31,7 +31,7 @@ export type Mine = { name: string; title: string; about?: string; kind?: string;
 // The gallery, in its order. Yonder is the default and has no values.
 export const SAMPLES = THEMES as Record<string, Look>;
 export const DEFAULT = "yonder";
-// The screen with no pick. The window on Omarchy (a page with no Tauri on Linux, docs/omarchy.md) starts on the Omarchy
+// The screen with no pick. The window on Omarchy (a page with no Tauri on Linux, docs/wiki/omarchy.md) starts on the Omarchy
 // style, and the phones and the Mac start on the default.
 const HOME = typeof window !== "undefined" && !phone && !("__TAURI_INTERNALS__" in window) && /Linux/.test(navigator.userAgent) ? "omarchy" : DEFAULT;
 

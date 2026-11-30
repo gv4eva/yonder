@@ -1,5 +1,5 @@
 // Yonder Preview on the Mac: the local web site of a project, on the phone or any device, at its own private HTTPS
-// address, such as https://sundial-sam.yonder.so. See docs/tunnel.md.
+// address, such as https://sundial-sam.yonder.so. See docs/wiki/preview.md.
 // A Cloudflare Tunnel brings the requests to this Mac. The bridge runs cloudflared, and Cloudflare sends each name of
 // *.yonder.so that has no DNS record of its own to the HTTP server of this file, on 127.0.0.1. This file checks the
 // cookie of each request, and passes the request to the dev server, with its WebSockets (hot reload). Nothing goes
@@ -602,7 +602,7 @@ if (import.meta.main) {
     if (!ok) throw new Error(`FAIL: ${what}`);
     console.log(`ok: ${what}`);
   };
-  // A scan of a Mac, from docs/tunnel.md, in the form of lsof -F.
+  // A scan of a Mac, from docs/wiki/preview.md, in the form of lsof -F.
   const listen = parseListen(
     ["p100", "cnode", "f20", "n127.0.0.1:1420", "p200", "cnode", "f21", "n[::1]:5173", "p300", "cnode", "f22", "n*:5288", "f23", "n[::]:5288",
       "p400", "cPython", "f5", "n127.0.0.1:8000", "p500", "cpostgres", "f7", "n127.0.0.1:5432", "p600", "cbun", "f9", "n127.0.0.1:7787",

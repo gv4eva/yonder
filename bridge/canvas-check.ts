@@ -1,4 +1,4 @@
-// Check the Canvas tab of the bridge (docs/canvas.md): `bun bridge/canvas-check.ts`. It starts bridge/main.ts on a free port
+// Check the Canvas tab of the bridge (docs/wiki/apps.md): `bun bridge/canvas-check.ts`. It starts bridge/main.ts on a free port
 // with an empty home folder and one agent in its state, and starts no worker, so it uses no credits. It checks that an
 // artifact keeps its versions and comes through /canvas and /media, that a new page of an agent does not open by itself,
 // that show_app with id alone opens it only on a screen that knows the Canvas, that an agent can have several apps, that the tools learn the screen of the phone, that an app

@@ -7,5 +7,7 @@
 - [ ] `bun run check`
 - [ ] `bun run build`
 - [ ] `bun run check-bridge`
-- [ ] The wiki in `docs/wiki/` tells the new behavior, if the behavior changed.
+- [ ] `bun run check-docs`
+- [ ] The docs tell the new behavior, if the behavior changed: see
+      [Update the docs](https://github.com/heyyonder/yonder/blob/dev/CONTRIBUTING.md#update-the-docs).
 - [ ] A screenshot, if the app looks different.

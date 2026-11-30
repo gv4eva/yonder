@@ -5,8 +5,7 @@ What Yonder does, how each part works, and why. The rules for work on the code a
 The wiki has one file for each part. The name of the file without `.md` is the topic of the part for the
 `about_yonder` tool of the bridge.
 
-- [install](install.md): Install the app. The updates over the air, the versions, the checks on GitHub, the release
-  gates, the update server, the production release and the crash reports.
+- [install](install.md): Install the app. The updates over the air, the versions, the checks on GitHub, the update server, the production release and the crash reports.
 - [architecture](architecture.md): Architecture. Why Grok talks to the workers through the bridge, with no session
   between them.
 - [voice-agent](voice-agent.md): Voice agent (Grok). The realtime call, the voice and its volume, the other voice

@@ -1,4 +1,4 @@
-// The end-to-end check of the Canvas tab (docs/canvas.md): `bun bridge/canvas-e2e.ts`. It needs the network (relay.yonder.so)
+// The end-to-end check of the Canvas tab (docs/wiki/apps.md): `bun bridge/canvas-e2e.ts`. It needs the network (relay.yonder.so)
 // and Chrome for Testing, so GitHub does not run it. It uses no credits: a test bridge with one fake agent and its transcript,
 // a phone page in headless Chrome that pairs through the relay, and MCP calls in place of the agent and of Grok. Face ID
 // is a stub that says yes. The screenshots of the phone go to the shots folder that it prints.

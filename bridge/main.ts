@@ -98,7 +98,7 @@ const canvas = openCanvas(join(CONFIG, "canvas"));
 keepPages(join(CONFIG, "canvas"));
 // The Linux install (omarchy/install.sh) puts dist/ next to the compiled bridge, and its service gives that folder.
 const ROOT = process.env.YONDER_ROOT ?? resolve(import.meta.dir, "..");
-// Linux is Omarchy, another Linux desktop or a server (docs/omarchy.md): xdg-open, wl-copy or xclip, and systemd in place
+// Linux is Omarchy, another Linux desktop or a server (docs/wiki/omarchy.md): xdg-open, wl-copy or xclip, and systemd in place
 // of open, pbcopy and launchd.
 // Windows (windows/install.ps1): explorer, Set-Clipboard and the loop of `yonder serve` in place of the service.
 const LINUX = process.platform === "linux";
@@ -196,10 +196,10 @@ const SPOKEN =
   // that turn. Else an agent takes the line as its own and says sorry for it.
   "When a new message of the user stops your turn, Claude Code writes \"No response requested.\" as your reply. " +
   "You did not write it. Do not name it or say sorry for it: do the task. " +
-  // 1Password for the agents (docs/secrets.md): `op` asks for Touch ID on the Mac, and the user is often away.
+  // 1Password for the agents (docs/wiki/workers.md): `op` asks for Touch ID on the Mac, and the user is often away.
   "For a login, a password or a key from 1Password, call use_secret of Yonder, not `op`: the user approves it on the phone or in Yonder on the Mac, " +
   "and `op` waits for the user at the Mac. " +
-  // Payments (docs/canvas.md): the sheet opens the page of Stripe or Link, and the user pays there, so an agent never pays.
+  // Payments (docs/wiki/apps.md): the sheet opens the page of Stripe or Link, and the user pays there, so an agent never pays.
   "To pay, call ask_user of Yonder with kind pay and the link of the payment page. Never pay yourself. " +
   "Before you say that you cannot do a thing, look at the tools of Yonder (the yonder MCP server). They can do much for you.";
 // Unless the caller asks for a model or an effort, Clef picks them from the task, inside the Model and Effort ranges of
@@ -283,7 +283,7 @@ type Worker = {
   // The CLI of the agent, a key of CLIS in clis.ts, such as "codex". No value means Claude Code.
   cli?: string;
   profile?: string; // The ID of the profile of the agent (Profile), which gives its CLI its flags, variables and folder.
-  // The person who started the agent, an id of `people` in config.json (docs/multi-user.md). No value: the main person.
+  // The person who started the agent, an id of `people` in config.json (docs/wiki/workers.md). No value: the main person.
   owner?: string;
   // The logs of the turns of an agent in another CLI, oldest first: each path without its .jsonl, .err or .txt (the prompt).
   runs?: string[];
@@ -307,7 +307,7 @@ type Worker = {
   parent?: string;
   letter?: string;
   // A question that waits for the user: a tool call that waits for Allow or Deny (the PermissionRequest hook below), with the
-  // tool and its command, file or address, or an approval of ask_user with its kind (docs/canvas.md). 1Password asks with
+  // tool and its command, file or address, or an approval of ask_user with its kind (docs/wiki/apps.md). 1Password asks with
   // the kind `secret` and its `seals` (bridge/vault.ts). `until` is the time when it expires.
   ask?: Ask;
   // The device of the call that started the agent with build_app: its artifact opens there.
@@ -571,7 +571,7 @@ const SETTINGS: Record<string, { fallback: unknown; ok: (v: any) => boolean }> =
   // The paths are of this computer, so the key does not sync, as `cli`.
   projectProfiles: { fallback: {}, ok: (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.values(v).every((id) => typeof id === "string") },
 };
-// The schema of the Settings (bridge/settings/, one file for each section, docs/screen-api.md), with the settings that the user adds in
+// The schema of the Settings (bridge/settings/, one file for each section, docs/wiki/screens.md), with the settings that the user adds in
 // ~/.config/yonder/settings.json. The phone draws each section from it, and /settings writes a value to config.json, so a
 // new setting is one entry, with no new build of the app. A `custom` control is a named part of the app, such as the
 // sign-in of 1Password.
@@ -671,7 +671,7 @@ const save = () => {
 };
 save();
 
-// The people of this environment (bridge/people.ts, docs/multi-user.md): `people` in config.json, which an agent edits, and
+// The people of this environment (bridge/people.ts, docs/wiki/workers.md): `people` in config.json, which an agent edits, and
 // which the bridge reads again at each request. It is not in SETTINGS, so the bridge never writes a default for one person,
 // and a list that is not valid keeps the last good list in place of none: one bad edit does not move all tasks to one person.
 let goodPeople: People.Person[] = [];
@@ -976,7 +976,7 @@ Start-Sleep 120`,
 // The user works in the app on the computer until this time: each input there pings /here. The phones then get no push,
 // because the user sees the news on the computer.
 let hereUntil = 0;
-// `w`: the task of the push, so that it goes only to the phones of its owner (docs/multi-user.md). The user at the computer
+// `w`: the task of the push, so that it goes only to the phones of its owner (docs/wiki/workers.md). The user at the computer
 // is the main person, so a push of a task of another person still goes then.
 const push = (title: string, body: string, w?: { owner?: string }) => {
   const to = w && phonesOf(w.owner);
@@ -1551,7 +1551,7 @@ const groupOf = (w: Worker, ps: Project[]) => {
 // One worker, or all the workers on one tab of a project. A group skips terminal sessions,
 // because Yonder did not start them.
 // `person`: with two people or more, a group holds only the agents of that person, as the list of that person shows them
-// (docs/multi-user.md), so "close all on Done" of one person never closes a task of another person.
+// (docs/wiki/workers.md), so "close all on Done" of one person never closes a task of another person.
 async function targets(ref?: string, tab?: (typeof TABS)[number], project?: string, person?: People.Person): Promise<Worker[]> {
   // Grok sometimes gives the project as the worker too. The tab then wins, or only the newest agent closes.
   if (ref && !tab) return [await findWorker(ref)];
@@ -4429,7 +4429,7 @@ async function downloadFile(url: string, name?: string) {
 const deviceOf = (req: Request) => req.headers.get("x-yonder-device") ?? (req.headers.get("origin") ? "mac" : "");
 // The device of the last message that the user sent from Yonder. preview with open and a local url opens a site there.
 let lastDevice = "mac";
-// The device of the last message of each person, when two people or more share this computer (docs/multi-user.md).
+// The device of the last message of each person, when two people or more share this computer (docs/wiki/workers.md).
 const lastDevices = new Map<string, string>();
 // The device of the last message of a person, or of anyone when one person uses this computer.
 const lastDeviceOf = (person?: People.Person) => (person && People.shared(people()) && lastDevices.get(person.id)) || lastDevice;
@@ -4447,7 +4447,7 @@ let toShow: ToShow[] = [];
 let showId = 0;
 const nextShowId = () => (showId = Math.max(Date.now(), showId + 1));
 
-// The abilities of the phone (docs/shell.md): the bridge asks a phone for one, such as its location (get_location) or
+// The abilities of the phone (src/abilities.ts): the bridge asks a phone for one, such as its location (get_location) or
 // its share sheet (the `phone` tool), by an id in /show. The phone takes each ask with its /show poll and answers with
 // POST /answer?id=. The asks live only in memory, and the bridge keeps no answer: phone.log has who asked for what and
 // the outcome, with no data. Each ability of the phone works the same way as get_location, so that the store app never
@@ -4517,7 +4517,7 @@ const OPEN_WAIT = 25_000;
 // iOS gives the location only to an app on the screen (When In Use), so a closed app cannot answer by itself. So a
 // push asks the user to open Yonder, and the same call gets the answer. A notice needs no app: it goes as the push.
 // `person`: the person of the request. When two people or more share this computer, only the phones of that person can
-// answer, and only they get the push (docs/multi-user.md).
+// answer, and only they get the push (docs/wiki/workers.md).
 async function useAbility(ability: string, args: Record<string, unknown>, from: string, brain: string, wait = 30_000, person?: People.Person) {
   // A phone polls each 3 seconds while Yonder is open, so 15 seconds with no poll means that it cannot answer.
   const open = (d: string) => Date.now() - (polled.get(d)?.at ?? 0) <= 15_000;
@@ -4715,7 +4715,7 @@ const DESTRUCTIVE = new Set(["remove_workspace", "close_worker", "remove_worker"
 // `signal`: the MCP request ends, such as when the agent stops, so ask_user stops waiting.
 function server(device = "", brain = "", caller = "", signal = new AbortController().signal) {
   const mcp = new McpServer({ name: "yonder", version: "0.1.0" });
-  // The person of this request (docs/multi-user.md). No people in config.json: undefined, and nothing changes.
+  // The person of this request (docs/wiki/workers.md). No people in config.json: undefined, and nothing changes.
   const me = personFor(device, caller, brain);
   // Each description has the word of the user for an agent, such as "bot" (agentName in config.json), as the screen
   // does: the description of the tool and of each input. The tool names and the input names stay. Each request gets a
@@ -4787,7 +4787,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
       files.length && `<files>\nThe user attached these files to this message. Read each one before you start:\n${files.join("\n")}\n</files>`,
       videos.length &&
         `<videos>\nThe user attached these videos. Before you start, read timeline.md in each folder below, then the frames that it names:\n${videos.map((v) => (existsSync(v) ? originOf(v) : v)).join("\n")}\n</videos>`,
-      // Who sends it, when two people or more share this computer (docs/multi-user.md).
+      // Who sends it, when two people or more share this computer (docs/wiki/workers.md).
       me && People.shared(people()) && People.fromTag(me),
     ]
       .filter(Boolean)
@@ -5661,7 +5661,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
       reply(async () => {
         const path = project && keyOf(findProject(project));
         const ps = path ? projects() : [];
-        // With two people or more, each person gets only their own agents, unless the call asks for all (docs/multi-user.md).
+        // With two people or more, each person gets only their own agents, unless the call asks for all (docs/wiki/workers.md).
         const group = people();
         const shared = !!me && People.shared(group);
         const own = (w: Worker) => !shared || scope === "all" || People.ownerOf(group, w.owner) === me;
@@ -5987,7 +5987,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         return { opened: full };
       }),
   );
-  // The Canvas tab (docs/canvas.md): the pages of the agents and of the voice agent, and the approvals of the agents. An agent
+  // The Canvas tab (docs/wiki/apps.md): the pages of the agents and of the voice agent, and the approvals of the agents. An agent
   // gives its number, so the bridge knows whose page or approval it is.
   const ownAgent = (agent?: string) => {
     const mine = byCaller(caller);
@@ -6518,7 +6518,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         return result;
       }),
   );
-  // 1Password for the agents (docs/secrets.md). Not for the voice or the Claude brain, which have a device or a call.
+  // 1Password for the agents (docs/wiki/workers.md). Not for the voice or the Claude brain, which have a device or a call.
   if (!device && !brain) {
     mcp.registerTool(
       "use_secret",
@@ -7034,7 +7034,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
       },
       () => reply(() => locatePhone(device, brain, me)),
     );
-  // The other abilities of the phone, for the agents, the Grok of the Mac and the Claude call (docs/shell.md). The Grok of
+  // The other abilities of the phone, for the agents, the Grok of the Mac and the Claude call (src/abilities.ts). The Grok of
   // the phone has its own tools there.
   const SCREEN = new Set(["share", "photo", "contact", "event", "confirm", "face_id", "paste", "save_photo", "sheet"]);
   if (!isPhone(device))
@@ -7269,7 +7269,7 @@ async function token(openai: boolean) {
   return new Response(await res.text(), { status: res.status, headers: { "content-type": "application/json" } });
 }
 
-// The car mode of the iPhone app: the CarPlay screen and its Swift call (docs/carplay.md). The rules of the car live
+// The car mode of the iPhone app: the CarPlay screen and its Swift call (docs/wiki/carplay.md). The rules of the car live
 // here, so that a change needs no new app and no App Review. The car gets them at the start of each call, and again
 // while the call runs: the prompt, the tools, and the agents for the list of the car screen.
 // The tools are an allow list: a new tool stays off in the car until somebody adds it here. The tools of a screen,
@@ -7296,7 +7296,7 @@ async function carToolList() {
   return carTools;
 }
 // `zone` is the time zone of the phone, such as "Europe/Paris". The screen "watch" gives the prompt of the Apple
-// Watch app (docs/watch.md): the same call and the same tools, but the user does not drive and can look at the phone.
+// Watch app (docs/wiki/watch.md): the same call and the same tools, but the user does not drive and can look at the phone.
 type Screen = "car" | "watch";
 async function car(zone: string, screen: Screen = "car") {
   const watch = screen === "watch";
@@ -7752,7 +7752,7 @@ async function barStatus() {
 
 // The phone relay: YONDER_RELAY=wss://... in .env, else the live relay. A Mac with no such line, such as a copy
 // from yonder.so, showed only an error in Pair a phone. The request of a phone runs on this server
-// through fetch, so it passes the same Host and Origin checks. See docs/mobile.md.
+// through fetch, so it passes the same Host and Origin checks. See docs/wiki/phone.md.
 const DEFAULT_RELAY = "wss://relay.yonder.so";
 // The team of the Apple Developer account signs the APNs token of the pushes.
 // Only the live bridge joins the relay, also when a check copies the .env into its own folder.
@@ -7965,7 +7965,7 @@ function nameSite(s: { label: string; project: string; worktree?: string; port: 
 // that answered. `expired`: no answer came before `until`.
 type Answer = { allow: boolean; value?: string; choice?: string; device?: string; expired?: true };
 // The questions of the workers that wait for the user, by the id in `ask` of the worker: the tool calls that wait for
-// Allow or Deny, and the approvals of ask_user (docs/canvas.md).
+// Allow or Deny, and the approvals of ask_user (docs/wiki/apps.md).
 const asks = new Map<string, { ask: Ask; end: (a: Answer) => void }>();
 function askUser(w: Worker, question: Omit<Ask, "id">, signal: AbortSignal) {
   return new Promise<Answer>((resolve) => {
@@ -7995,13 +7995,13 @@ function askUser(w: Worker, question: Omit<Ask, "id">, signal: AbortSignal) {
   });
 }
 
-// 1Password for the agents (bridge/vault.ts, docs/secrets.md). The token of the service account is sealed to the phones.
+// 1Password for the agents (bridge/vault.ts, docs/wiki/workers.md). The token of the service account is sealed to the phones.
 const vault = startVault(CONFIG);
 // The requests for 1Password that wait for a yes on a phone, by the id in `ask`. The yes carries the key that opens the
 // token, so a tap that a program fakes on /permission can only deny.
 type Yes = { key: Uint8Array<ArrayBuffer>; device: string };
 const secretAsks = new Map<string, (yes?: Yes) => void>();
-const SECRET_WAIT = 10 * 60_000; // As an approval of the Canvas (docs/canvas.md).
+const SECRET_WAIT = 10 * 60_000; // As an approval of the Canvas (docs/wiki/apps.md).
 function askSecret(w: Worker, card: { title: string; text: string; rows: [string, string][] }, signal: AbortSignal) {
   return new Promise<Yes | undefined>((resolve) => {
     const id = crypto.randomUUID().slice(0, 8);
@@ -8286,7 +8286,7 @@ Bun.serve({
         : undefined;
       res = file ? new Response(Bun.file(file)) : new Response(null, { status: 404 });
     } else if (url.pathname === "/canvas" && req.method === "POST") {
-      // A message of a page in the viewer to this computer: { path, message } (canvas.send, docs/canvas.md).
+      // A message of a page in the viewer to this computer: { path, message } (canvas.send, docs/wiki/apps.md).
       const { path, message } = await req.json().catch(() => ({}));
       try {
         canvas.send(String(path ?? ""), message);
@@ -8295,7 +8295,7 @@ Bun.serve({
         res = new Response((e as Error).message, { status: 400 });
       }
     } else if (url.pathname === "/canvas") {
-      // The pages of the Canvas tab, the newest first, with the file of the newest version for /media (docs/canvas.md). The
+      // The pages of the Canvas tab, the newest first, with the file of the newest version for /media (docs/wiki/apps.md). The
       // pages in the archive come only with ?all, which the screen of the archive asks for: a screen from before the
       // archive knows no `archived`, and its delete brought the page back with the next load.
       const all = url.searchParams.has("all");
@@ -9066,7 +9066,7 @@ Bun.serve({
       res = Response.json({ calls });
     } else if (url.pathname === "/people") {
       // The people of this computer and the person of this device, for the owner badge and the mine/all switch of the app
-      // (docs/multi-user.md). One person or none: an empty list, and the app shows no part for more than one person.
+      // (docs/wiki/workers.md). One person or none: an empty list, and the app shows no part for more than one person.
       const list = people();
       const me = personFor(deviceOf(req));
       res = Response.json(People.shared(list) ? { people: list.map((p) => ({ id: p.id, name: p.name, ...(p === People.mainOf(list) && { main: true }) })), me: me?.id ?? null } : { people: [], me: null });
@@ -9162,7 +9162,7 @@ Bun.serve({
       else if (req.method === "POST") {
         // The person of the next phone (?person=: an id, or the name of a new person), from the pick of the pairing window.
         // The first pick of a person who is not the main person starts `people` in config.json, with the phones that are
-        // paired now for the main person (docs/multi-user.md).
+        // paired now for the main person (docs/wiki/workers.md).
         const person = url.searchParams.get("person")?.trim().slice(0, 60);
         if (person) {
           const now = people();
@@ -9196,7 +9196,7 @@ Bun.serve({
       // `code`: the JS with no build ID (vite.config.ts), so a build with only new CSS swaps its CSS in the running page,
       // and `css` the path of that CSS for the Mac. An older dist/ has no code.
       const code = existsSync(join(dist, "code.txt")) ? readFileSync(join(dist, "code.txt"), "utf8") : undefined;
-      // `platform`: the app names the Mac only when the bridge runs on one (docs/omarchy.md). `building`: a rebuild or an
+      // `platform`: the app names the Mac only when the bridge runs on one (docs/wiki/omarchy.md). `building`: a rebuild or an
       // update runs now, so the update button says "Updating…" before a click. Else it says "Update
       // available", and a click gives the error "A rebuild of Yonder runs now". A build of the
       // screen after a commit is no update for the user, so it is not `building`. `testflight`: the last TestFlight

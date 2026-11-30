@@ -1,5 +1,5 @@
 #!/bin/bash
-# yonder: Yonder on Linux (docs/omarchy.md). The bridge runs as the user service yonder.service.
+# yonder: Yonder on Linux (docs/wiki/omarchy.md). The bridge runs as the user service yonder.service.
 #
 #   yonder open     Bring the Yonder window to the front, or open it.
 #   yonder toggle   Show or hide the Yonder panel under the Omarchy bar (the left click of the bar widget).

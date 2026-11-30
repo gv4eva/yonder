@@ -1,4 +1,4 @@
-// The apps of the Canvas tab (docs/canvas.md): small pages that the agents and the voice
+// The apps of the Canvas tab (docs/wiki/apps.md): small pages that the agents and the voice
 // agent make for the user (artifacts), such as the weather in Paris, and the web sites that run on this computer. The
 // bridge keeps each version of a page in canvas/<id>/<version>.html and the list in canvas/state.json, with the name, the
 // save and the first time seen of each site (`sites`). The app gets each page through /media, as a picture, so the phone

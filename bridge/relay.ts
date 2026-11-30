@@ -1,7 +1,7 @@
 // The Mac side of the phone relay: an outbound WebSocket to the relay, the pairing with a QR code, the
 // encrypted requests of the paired phones, and the links to the other computers of those phones. The relay URL is
 // YONDER_RELAY in ~/.config/yonder/.env.
-// The frames and the handshake are in src/link.ts. See docs/mobile.md.
+// The frames and the handshake are in src/link.ts. See docs/wiki/phone.md.
 import { execFileSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { hostname, networkInterfaces } from "node:os";
@@ -76,9 +76,9 @@ type Bytes = Uint8Array<ArrayBuffer>;
 // Another computer of a paired phone: its name, its relay, its room and its public key (`/peers`).
 export type Peer = { name: string; relay: string; room: string; pub: string };
 // push: the APNs device token. pushKey: the AES key that seals each push to that phone (bridge/push.ts). car: the
-// public key of the Swift call of the CarPlay screen (docs/carplay.md). The web view keeps the key of the phone in
+// public key of the Swift call of the CarPlay screen (docs/wiki/carplay.md). The web view keeps the key of the phone in
 // IndexedDB, where Swift cannot read it, so the car has its own key. watch: the public key of the Apple Watch app of
-// that phone (docs/watch.md), which the phone gives too. peers: the other computers of the phone. guard: the public
+// that phone (docs/wiki/watch.md), which the phone gives too. peers: the other computers of the phone. guard: the public
 // key of Face ID for the relay (GUARD), and open: until when that phone can use the relay with no new Face ID.
 type Phone = { pub: string; name: string; added: number; seen?: number; version?: string; device?: string; connects?: number; push?: string; pushKey?: string; car?: string; watch?: string; peers?: Peer[]; guard?: string; open?: number };
 // relay.json holds the private key of the Mac, so the bridge writes it with mode 600. removed: the public keys of the
@@ -340,7 +340,7 @@ export function connectRelay(
     }
 
   // A push notification to each paired phone that gave a device token. Gives the number of phones that got it. `to`: only
-  // the phones with these device IDs (deviceId), such as the phones of the person who started a task (docs/multi-user.md).
+  // the phones with these device IDs (deviceId), such as the phones of the person who started a task (docs/wiki/workers.md).
   async function push(title: string, body: string, to?: string[]) {
     await ready.catch(() => {});
     let sent = 0;

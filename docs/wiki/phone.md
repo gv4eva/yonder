@@ -1,7 +1,6 @@
 # Phone
 
-- The plan for Yonder on the phone is in `docs/mobile.md`: our own relay in
-  Docker, QR pairing, end-to-end encryption, and a Tauri iOS app from the
+- Yonder on the phone has our own relay in Docker, QR pairing, end-to-end encryption, and a Tauri iOS app from the
   same React code. Yonder uses its own relay, not Tailscale.
 - The relay, the Mac side, the pairing, the iPhone app and the Android app
   are built.
@@ -77,8 +76,7 @@
   and pick "New agent" or an agent. Send starts a new agent with the
   message and the link, or sends them to that agent. The bridge picks
   the project of a new agent. The extension (`ios/gen/apple/YonderShare`)
-  talks to the Mac with the Swift link of CarPlay, so it needs no open
-  app. "The share extension" in `docs/mobile.md` has the details.
+  talks to the Mac with the Swift link of CarPlay, so it needs no open app.
   It also takes photos, videos and documents: each file
   goes to the Mac in parts, and the agent gets the paths in `files`. A
   video gets its keyframes and the words of its sound.
@@ -90,7 +88,7 @@
 - The relay forwards encrypted frames between the bridge and the phones. It
   cannot read them. The live relay is `wss://relay.yonder.so`: the code of
   `relay/`. `ROOMS` in the `.env` of the relay can limit the Macs that connect.
-  "The live relay" in `docs/mobile.md` gives the details.
+  `relay/README.md` gives the details.
 - The bridge sends its secret token to the relay in the header
   `x-yonder-token`, not in the URL, so that no log of a proxy keeps it.
   The relay still reads `?token=` from an older bridge. For another relay,
@@ -482,7 +480,7 @@
   the script uploads the IPA with `xcrun altool`. The app in App Store
   Connect is "Yonder: Voice Coding Remote". The maintainers keep
   the status of its forms outside this repository. A build can also go up from the
-  Xcode Organizer ("The stores" in `docs/mobile.md`). The extension
+  Xcode Organizer. The extension
   needs a `CFBundleDisplayName` ("Yonder"), else App Store Connect
   refuses the build.
 - The export of Tauri can fail with "No Accounts", and the team key
@@ -522,8 +520,7 @@
 - The store listings are ready, for App Store Connect and for the Play
   Console. The maintainers keep them outside this repository, with the
   answers for each form, the privacy labels, the age rating, the export
-  compliance, the review notes and the screenshots. The hand steps are in
-  "The stores" in `docs/mobile.md`.
+  compliance, the review notes and the screenshots.
   - The iPhone app is for the iPhone only (`TARGETED_DEVICE_FAMILY` 1),
     so App Store Connect asks for no iPad screenshots. The web view of an
     iPad sends the user agent of a Mac, so `phone` in `src/bridge.ts`
@@ -550,7 +547,7 @@
   After a new `tauri ios init`, check that step.
 - The Android app has its own Tauri shell in `android/`, as the iPhone
   app has in `ios/`, with the same React code and the QR scanner. Its
-  Android Studio project is in `android/gen/android`. "The Android app" in `docs/mobile.md` gives the
+  Android Studio project is in `android/gen/android`. `docs/setup/android.md` gives the
   setup, the hand edits in `android/gen/android` and the emulator steps.
 - `bun run android ...` runs the Tauri CLI for Android. It sets
   `JAVA_HOME` to the Java of Android Studio, `ANDROID_HOME` and
@@ -599,8 +596,7 @@
   with mock projects and agents: edit it, then run `bun
   android/store/render.ts`. The privacy policy is
   https://yonder.so/privacy/, and the terms are https://yonder.so/terms/
-  (see "Related tasks"). "Google
-  Play" in `docs/mobile.md` gives the details.
+  (see "Related tasks").
 - On Android, the back gesture closes an open menu or picture, then the settings,
   then the conversation or the call (`onBackButtonPress` in
   `src/App.tsx`). At the list, the app goes to the background, and a live
@@ -669,8 +665,7 @@
   first. The app asks first on iOS too: else the scanner of
   iOS fails the first scan with "Camera permission denied or not yet
   requested" while the system asks. The photo button opens the photo picker of Android, with no
-  camera choice. The Android app has no push notifications yet, because
-  they need Firebase. The steps are in `docs/mobile.md`.
+  camera choice. The Android app has no push notifications yet, because they need Firebase.
 - On the phone, `phone` in `src/bridge.ts` is true (from the user agent).
   Each request goes through the relay: `bridgeFetch` and the MCP client
   use `linkFetch` of `src/link.ts`. A favicon or a media file of the
@@ -1306,7 +1301,7 @@
     the native attach sheet, and an older app returns true. The page sends a cut only to
     version 2 or higher, because an older app
     shows the whole bar over the page.
-  - Version 5 (the kit of `docs/shell.md`): a button of the page with `data-text`,
+  - Version 5 (the kit of the native buttons, `NativeChrome.swift`): a button of the page with `data-text`,
     `data-symbol` (an SF Symbol), `data-shape` (`circle`, `capsule` or `rect`, with
     `data-radius`), `data-glass` and `data-color` (CSS colors), `data-badge` or
     `data-prominent` gets a native button with these, at the width and height of the page
@@ -1832,7 +1827,7 @@
   `mic: ended` and `mic: back`. The simulator (a mock
   microphone) ends the track in the background and gets it back when the
   app comes back. Nobody tested a locked iPhone yet. If the microphone
-  stops there, move the audio to native code (see `docs/mobile.md`). The Android app keeps its call
+  stops there, move the audio to native code. The Android app keeps its call
   service on for this (`CallService.kt`).
 - The screen of the iPhone stays on while Yonder is open, so that it
   does not lock while the user talks. When the app starts, `src/abilities.ts`
@@ -1890,8 +1885,7 @@
   - The widget extension `YonderIsland` (`ios/gen/apple/YonderIsland`)
     draws it. `Island.swift` in the app starts, updates and ends it. The
     app calls it through the `island` command of `ios/src/lib.rs`, from
-    an effect in `src/App.tsx`. See "The Dynamic Island" in
-    `docs/mobile.md`.
+    an effect in `src/App.tsx`.
 
 ## The phone cleanup
 

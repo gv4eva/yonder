@@ -1,7 +1,7 @@
 // File > Pair Phone: the QR code that links the Yonder app on a phone to this Mac, and the paired phones.
 // A code works one time, for 5 minutes. Each code needs Touch ID on a Mac (POST /relay in bridge/main.ts), so the dialog
 // makes no code by itself after the first: when a code runs out, a phone pairs, or Touch ID says no, the user asks for
-// the next one with New code. See docs/mobile.md.
+// the next one with New code. See docs/wiki/phone.md.
 // One tab shows the code, and one tab shows the paired phones. Revoke removes a phone: the phone then clears its data.
 // The Relay tab sets another relay, or goes back to the default. A phone keeps the relay of its pairing, so it pairs again.
 import { useEffect, useState } from "react";
@@ -36,7 +36,7 @@ export function PairPhone({ onClose }: { onClose: () => void }) {
   useReport(error);
   const [draft, setDraft] = useState<string>(); // The relay in the field of the Relay tab, from the bridge at first.
   const [saving, setSaving] = useState(false);
-  // The person who uses the next phone, when a phone is paired already (docs/multi-user.md). Empty: the main person.
+  // The person who uses the next phone, when a phone is paired already (docs/wiki/workers.md). Empty: the main person.
   const [person, setPerson] = useState("");
   const [typed, setTyped] = useState("");
   const [people, setPeople] = useState<string[]>([]);

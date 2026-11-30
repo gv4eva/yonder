@@ -1,4 +1,4 @@
-// An own screen (docs/screen-api.md): a page of the user or a sample, over the whole default screen, in a sandboxed
+// An own screen (docs/wiki/screens.md): a page of the user or a sample, over the whole default screen, in a sandboxed
 // frame. The page reaches Yonder only through `window.yonder`, the SDK below. Each call goes here with postMessage, and
 // this host passes it to `yonder` of src/api.ts, the same API as the default screen, with the gates of a page: a tool
 // only when `tools` of the screen names it, and a phone ability only when `abilities` names it and the user said yes on
@@ -14,7 +14,7 @@ import { ICONS, KIT_CSS, KIT_NAMED } from "./kit/kit";
 import { DEFAULT, failed, type Look } from "./look";
 import { byName, word } from "./names";
 
-// The SDK in front of each page: the groups of docs/screen-api.md, and the flat calls of version 1.
+// The SDK in front of each page: the groups of docs/wiki/screens.md, and the flat calls of version 1.
 const SDK = `<script>(() => {
   const waits = new Map(); const subs = {}; let n = 0;
   const ask = (op, args) => new Promise((ok, no) => { const id = ++n; waits.set(id, [ok, no]); parent.postMessage({ yonder: 2, id, op, args: args || {} }, "*"); });

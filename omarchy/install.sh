@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs Yonder on Linux (docs/omarchy.md):  curl -fsSL https://download.yonder.so/install.sh | bash
+# Installs Yonder on Linux (docs/wiki/omarchy.md):  curl -fsSL https://download.yonder.so/install.sh | bash
 #
 # It puts the bridge and the window in ~/.local/share/yonder, the `yonder` command in ~/.local/bin, and the service in
 # ~/.config/systemd/user. On a Linux desktop it adds the launcher and the key Super + Y: on Omarchy also the module of

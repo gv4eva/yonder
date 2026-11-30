@@ -1,4 +1,4 @@
-// The schema of the Settings (docs/screen-api.md): one file for each section, as one folder for each page of the
+// The schema of the Settings (docs/wiki/screens.md): one file for each section, as one folder for each page of the
 // Settings. Each file gives the id, the name and the icon of its section, `only` ("phone", or "mac" for the Mac app), and
 // its settings in the order of the page. This list gives the order of the sections. The bridge serves it at /settings,
 // and the screen keeps a copy for a start with no bridge.

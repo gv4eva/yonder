@@ -601,7 +601,7 @@
 ## Agents in other CLIs
 
 - Yonder runs agents in other CLIs, not only in Claude Code: Codex,
-  OpenCode, Antigravity, Gemini CLI and the Grok CLI. The research and the plan are in `docs/clis.md`. A CLI is a program
+  OpenCode, Antigravity, Gemini CLI and the Grok CLI. A CLI is a program
   that runs a coding agent. Each agent runs in one CLI and keeps it for
   all its turns. The code says `cli` (`Worker.cli`; no value is Claude
   Code), because "agent" and "provider" have other meanings in Yonder.
@@ -1215,7 +1215,7 @@
 
 Two people or more can work on one computer at the same time, each with
 their own phone. Each person starts their own tasks and gets their own
-answers. The plan is in `docs/multi-user.md`.
+answers.
 All the people share one OS account, the same files and the same agents,
 so the owner of a task is a label that sends its answers to the right
 phone. It is not a lock.
@@ -1465,7 +1465,7 @@ What changes with two people or more:
 - The tool `notify` takes `text` (240 characters at most) and an
   optional `title`. With no title, the push has the name of the agent
   that calls, or "Yonder". It sends the encrypted push at once, to
-  the phones of the person of the call (docs/multi-user.md).
+  the phones of the person of the call (see "People").
 - It goes also while the user works on the Mac (it does not use
   `hereUntil`), because the agent asked for it. It gives `sent`, the
   number of phones that got it. `sent: 0` comes with a note: no phone
@@ -1612,8 +1612,7 @@ What changes with two people or more:
 
 - Agents get logins and keys from the 1Password of the user with a yes
   on the iPhone. Else each `op` prompt needs the user at the Mac. Yonder
-  works with 1Password and does not rebuild it. The
-  design, the research and the three ways are in `docs/secrets.md`.
+  works with 1Password and does not rebuild it.
 - No feature of 1Password takes a yes from the phone: `op`, the SDKs and
   the agent features of 1Password ask for Touch ID on the Mac. So Yonder
   uses a service account, a token that reads only its vaults (here the
@@ -1647,7 +1646,7 @@ What changes with two people or more:
   window gets in, and a new token from the phone drops it. When the
   window has a seal, the push waits while the user is at the Mac, as for
   the other asks. Before that, the phones get a push at once. The limits
-  of this key are in "What it protects" of `docs/secrets.md`.
+  of this key are in "What it protects, and what it does not" below.
 - The bridge opens the token with the key, reads the secrets with the
   1Password SDK (`@1password/sdk`, the token in memory, because
   `ps -E` shows the environment of a running `op`), and seals the token
@@ -1665,7 +1664,7 @@ What changes with two people or more:
   form. The values stay only in the memory of the bridge.
 - Each request, answer and use is a line in
   `~/.config/yonder/approvals.jsonl` (the log of the approvals of the
-  Canvas, `docs/canvas.md`), with the references and never a value. On
+  Canvas, `apps.md`), with the references and never a value. On
   Individual and Families plans, 1Password shows no record of what a
   service account read, so this log is the record.
 - Only a phone can give the token or a yes: the relay marks each request
@@ -1713,6 +1712,37 @@ What changes with two people or more:
   sends one and works with its ID alone. The relay drops `worker` and
   `key` from a `/mcp` call of another computer. A program of this user
   can still read the file or the address in `ps`.
+
+### What it protects, and what it does not
+
+- It protects: the token at rest, so no agent reads the vault with no
+  yes. Each value goes to a command or a page, not into the chat of the
+  agent, its files or the logs. A fill goes only to the site of the
+  item. The Personal and Private vaults stay out of reach.
+- It does not protect against a hostile agent during a yes. All agents
+  run as the same macOS user. A command gets its value in its
+  environment, and other programs of the user can read that while it
+  runs (`ps -E`). A filled field can be read from the page. An agent
+  that rewrites the bridge could keep the token at the next yes.
+- A yes from the Mac needs Touch ID or the password of the Mac, which
+  the bridge asks itself. That is a rule of the bridge, not a lock on the
+  key. The key of the window is in the IndexedDB of WebKit, as the key of
+  a phone is in the IndexedDB of the phone. Code that can use that key,
+  such as a script in the screen (`src/`, which updates over the air) or
+  a program that reads the key files of WebKit, opens the seal with no
+  yes from anyone. The key of the phone has the same weak point.
+- The bridge cannot tell the window of Yonder from another program on
+  127.0.0.1. So only one window gets in, with the first Touch ID, while a
+  1Password card waits. When two requests ask for one card at the same
+  time, both fail. To let in another window, paste the token again on
+  the phone: that drops the window.
+- The upgrade: a key in the Keychain with biometric access, made by the
+  signed Mac app (`src-tauri/owner.m`), so that only Touch ID unlocks the
+  key itself. It needs a new Mac build.
+- No Face ID guards the tap. The
+  protection is the phone itself, behind its passcode, and the Face ID
+  lock of the app when it is on.
+  A key in the Secure Enclave with Face ID comes with the native kit.
 
 ## New task links
 

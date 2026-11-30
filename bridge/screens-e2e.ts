@@ -1,4 +1,4 @@
-// The end-to-end check of the Settings from the schema and of the screens folder (docs/screen-api.md):
+// The end-to-end check of the Settings from the schema and of the screens folder (docs/wiki/screens.md):
 // `bun bridge/screens-e2e.ts`. It needs the network (relay.yonder.so) and Chrome for Testing, so GitHub does not run it. It
 // uses no credits: a test bridge with three fake agents, and a phone page in headless Chrome that pairs through the relay.
 // It does not touch the bridge on port 7787 or ~/.config/yonder. The screenshots of the phone go to the shots folder

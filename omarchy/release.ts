@@ -1,4 +1,4 @@
-// Builds Yonder for Linux, Omarchy and servers (docs/omarchy.md): for x86_64 and arm64, a tarball with the bridge as
+// Builds Yonder for Linux, Omarchy and servers (docs/wiki/omarchy.md): for x86_64 and arm64, a tarball with the bridge as
 // one binary, the window (dist/), the `yonder` command, the service and the icon. Then it puts the tarballs and the
 // installer on the GitHub release of the version, behind https://download.yonder.so, as src-tauri/release.ts does for the Mac. The binary carries the README for
 // about_yonder, not CLAUDE.md or the wiki (bridge/main.ts).

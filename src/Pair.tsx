@@ -1,6 +1,6 @@
 // The first screen of the phone app, until it has a pairing: scan the QR code of the pair button
 // or File > Pair Phone on the Mac. A device with no camera, such as the simulator, can paste the link
-// of the code instead (bun run sim, bun run emu). See docs/mobile.md.
+// of the code instead (bun run sim, bun run emu). See docs/wiki/phone.md.
 import { useState } from "react";
 import { onBackButtonPress } from "@tauri-apps/api/app";
 import { cancel, checkPermissions, Format, requestPermissions, scan } from "@tauri-apps/plugin-barcode-scanner";

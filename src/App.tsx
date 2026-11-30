@@ -201,7 +201,7 @@ async function describeEnvironment(from?: string) {
 }
 // The theme of the system, for a first start with no theme of the user.
 const systemTheme = () => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-// The two scopes of the task list when two people or more share this computer (docs/multi-user.md).
+// The two scopes of the task list when two people or more share this computer (docs/wiki/workers.md).
 const SCOPES = [{ value: "mine", label: "Mine" }, { value: "all", label: "Everyone" }];
 const PATCH: Record<string, Partial<Worker> | null> = {
   // The time of the close, so that the agent is at the top of the Closed tab at once, as when the bridge answers.
@@ -1935,7 +1935,7 @@ export function App() {
   };
   const envOptions = [{ value: "", label: "All environments" }, { value: "here", label: hereName || HERE }, ...envs.map((c) => ({ value: c.mac, label: c.name }))];
   const [envPicking, setEnvPicking] = useState(false);
-  // The people of this computer (docs/multi-user.md). With one person, the list is empty and the screen shows no switch.
+  // The people of this computer (docs/wiki/workers.md). With one person, the list is empty and the screen shows no switch.
   const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
   const [scope, setScope] = useState(yonder.people.scope());
   const [scopePicking, setScopePicking] = useState(false);
@@ -2136,7 +2136,7 @@ export function App() {
   const openLocalRef = useRef(openLocal);
   openLocalRef.current = openLocal;
   useEffect(() => {
-    // The phone names its abilities (src/abilities.ts, docs/shell.md) and does the asks of the bridge. `locate` is for a
+    // The phone names its abilities (src/abilities.ts) and does the asks of the bridge. `locate` is for a
     // bridge from before the abilities, which asks only for the location.
     let abilities = "location";
     if (phone) void abilityNames().then((names) => (abilities = names));
@@ -2738,7 +2738,7 @@ export function App() {
   // counts. A tap hides it at once (`replied`), before the bridge answers.
   const [replied, setReplied] = useState<string[]>([]);
   // A swipe down puts an approval aside (`later`): it waits in "Needs you" of the Canvas tab, and Review shows it again
-  // (`front`). The asks with a kind are the approvals of the Canvas (docs/canvas.md), with the sheet of src/Canvas.tsx.
+  // (`front`). The asks with a kind are the approvals of the Canvas (docs/wiki/apps.md), with the sheet of src/Canvas.tsx.
   const [later, setLater] = useState<string[]>([]);
   const [front, setFront] = useState("");
   const needs = workers.filter((w) => w.ask && w.status !== "closed" && !replied.includes(w.ask.id));
@@ -3022,7 +3022,7 @@ export function App() {
                     <Icon name="monitor" />
                   </button>
                 )}
-                {/* Mine or Everyone, only when two people or more share this computer (docs/multi-user.md). */}
+                {/* Mine or Everyone, only when two people or more share this computer (docs/wiki/workers.md). */}
                 {people.length > 1 && (
                   <button className="icon" aria-label={`Tasks: ${SCOPES.find((o) => o.value === scope)?.label}`} onClick={() => setScopePicking(true)}>
                     <Icon name={scope === "all" ? "users" : "user"} />
@@ -3042,7 +3042,7 @@ export function App() {
               </button>
             )}
             {!drafting && !phone && envs.length > 0 && <Dropdown align="center" value={envShown} onChange={pickEnv} options={envOptions} />}
-            {/* Mine or Everyone, only when two people or more share this computer (docs/multi-user.md). */}
+            {/* Mine or Everyone, only when two people or more share this computer (docs/wiki/workers.md). */}
             {!drafting && !phone && people.length > 1 && <Dropdown align="center" value={scope} onChange={pickScope} options={SCOPES} />}
           </h1>
           {scopePicking && (
@@ -5003,7 +5003,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
   // loses its scroll position while it is hidden, so stick takes it back to the end. With only the Context view the tabs
   // hide. The line under the head has all the dropdowns.
   const [view, setView] = useState("chat");
-  // The Canvas view: the apps of this agent (docs/canvas.md), the newest first. It shows only for an agent with an app.
+  // The Canvas view: the apps of this agent (docs/wiki/apps.md), the newest first. It shows only for an agent with an app.
   // A task can send several apps. The tab has no count, because "Canvas 1" reads as a name.
   const made = useCanvas(true, link.far ? link.fetch : bridgeFetch, 15_000).filter((a) => a.worker === w.id);
   // What the Claude Code mods of the agent show (src/Mods.tsx): the band over the message box, the status lines and the

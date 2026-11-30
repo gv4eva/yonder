@@ -17,7 +17,7 @@ declare const __BUILD_ID__: string;
 type Bundle = { build: string; needs?: Needs; code?: string; js: string; css: string };
 
 export { count };
-// The system of the computer of the bridge, from /front: "linux" on Omarchy (docs/omarchy.md), "win32" on Windows.
+// The system of the computer of the bridge, from /front: "linux" on Omarchy (docs/wiki/omarchy.md), "win32" on Windows.
 // They have no Mac and no Finder, so the words for Grok name "the computer" there.
 export let platform = "";
 // The channel of the environment in use (/front of its bridge): dev, staging or production. A bridge from before has none.
@@ -290,7 +290,7 @@ export async function startFront(render: () => void) {
       await new Promise((r) => setTimeout(r, 300));
     }
   }
-  // The quick action "Default screen" of the icon (Abilities.swift, docs/shell.md): this start runs the screen of the
+  // The quick action "Default screen" of the icon (Abilities.swift, src/abilities.ts): this start runs the screen of the
   // install, and the custom look of phone.json goes away (`clearLook` in src/phone-config.ts), so no screen can lock the
   // user out. An app from before the native batch has no such command.
   if (ios && (await invoke<string>("launch_action").catch(() => "")) === "default-screen") {

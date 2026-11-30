@@ -1,8 +1,7 @@
 # Omarchy
 
 Yonder on Omarchy, the Linux of DHH (Arch, Hyprland, the Quickshell bar),
-so that people can control it on the go with Yonder. The research, the
-plan and the tools that exist already are in `docs/omarchy.md`. A test
+so that people can control it on the go with Yonder. A test
 on Omarchy 4.5.0 in a VM (aarch64) runs the install, the panel, the bar
 widget and the theme colors.
 

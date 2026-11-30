@@ -1,4 +1,4 @@
-// The Claude call (docs/brain.md, design B), with no voice model. The speech model of Apple on the Mac makes the text of
+// The Claude call (docs/wiki/voice-agent.md), with no voice model. The speech model of Apple on the Mac makes the text of
 // each turn of the user (/dictate, bridge/dictate.ts), the brain in the bridge decides and makes all the tool calls
 // (/brain, bridge/brain.ts), and ElevenLabs speaks each text of the brain (/speak, bridge/eleven.ts).
 // `bun bridge/claude-call-check.ts` checks it with the real parts.

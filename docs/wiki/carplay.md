@@ -1,6 +1,6 @@
 # CarPlay
 
-CarPlay follows the design of `docs/carplay.md`: one app with a car
+CarPlay is one app with a car
 mode. The phone keeps the full React app. The car gets only the CarPlay
 screen and a call in Swift.
 

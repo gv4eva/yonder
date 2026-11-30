@@ -1,4 +1,4 @@
-// The secrets of agents from 1Password, with a yes on the phone (docs/secrets.md). The bridge keeps the token of a
+// The secrets of agents from 1Password, with a yes on the phone (docs/wiki/workers.md). The bridge keeps the token of a
 // 1Password service account only sealed to the key of each paired phone. A yes on the phone sends the key that opens it
 // for one request, and after the read the bridge seals it again with new keys, so that key opens nothing later. An agent
 // gets the use of a secret, a command that runs with it or a field that it fills, never the value. So no `op` prompt
@@ -210,7 +210,7 @@ export function startVault(dir: string) {
       grants.push(grant);
       setTimeout(() => (grants = grants.filter((g) => g !== grant)), grant.until - Date.now());
     },
-    // One line for each request, answer and use, in the log of the approvals of the Canvas (docs/canvas.md). Never a value.
+    // One line for each request, answer and use, in the log of the approvals of the Canvas (docs/wiki/apps.md). Never a value.
     log: (entry: Record<string, unknown>) => appendFileSync(join(dir, "approvals.jsonl"), JSON.stringify({ at: Date.now(), kind: "secret", ...entry }) + "\n", { mode: 0o600 }),
   };
 }
