@@ -26,6 +26,8 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
 - **A `PreCompact` hook (`ASK`) tells the bridge that a compaction starts, and the app says "Compacting…".** Neither
   `claude agents` nor the transcript shows a compaction until its `compact_boundary` marker, a minute or more later.
   Limit: only the agents of Yonder get the hook, so a terminal session shows no "Compacting…".
+- **A turn of a command that Claude Code runs itself, such as `/compact`, ends at its `<local-command-stdout>`.** It
+  writes no `turn_duration`, and `claude agents` keeps it as working, so else the agent runs for good.
 - **The bridge answers `ExitPlanMode` with a deny.** Else the session waits for its own dialog, which no one sees.
 - **A question that no hook gets (`waitingFor`) needs a terminal.** Auto mode needs Haiku 5.5 or a larger model.
 - **Clef (Workers AI) picks the model and the effort and judges each result, with no Claude credits.** Yonder ships no

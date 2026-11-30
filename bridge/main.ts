@@ -1728,7 +1728,15 @@ const visible = (flagged: boolean, event: Record<string, any>, text: string) => 
 // block, so the chat of the app shows a map of it.
 const located = (block: string) =>
   block.split("\n").filter((l) => l.startsWith(`${PASTES}${sep}`) && existsSync(l)).map((l) => readFileSync(l, "utf8")).filter((t) => t.startsWith("My location: ")).join("\n\n");
+// The output of a command that Claude Code runs itself, such as /compact, with no colors and no line of a hook, such as
+// "PreCompact [curl …] completed successfully", and no key of the terminal. Undefined: the text is no such output.
+const localOut = (text: unknown) => {
+  const out = typeof text === "string" ? text.match(/^<local-command-stdout>([\s\S]*)<\/local-command-stdout>$/)?.[1] : undefined;
+  return out?.replace(/\x1b\[[0-9;]*m/g, "").replace(/ \(ctrl\+o[^)]*\)/g, "").split("\n").filter((l) => !/^\w+ \[.*\] completed successfully$/.test(l)).join("\n").trim();
+};
 const typed = (text: string) => {
+  const out = localOut(text);
+  if (out !== undefined) return out;
   text = text.replace(/<pasted-text>([\s\S]*?)<\/pasted-text>/g, (block, inner) => located(inner) || block);
   // Each block that the bridge adds goes (see message_worker): the pictures, videos and recordings show as media, not
   // as their paths, not as text in the bubble of the user.
@@ -2453,7 +2461,9 @@ async function lastTurn(cwd: string, sessionId: string) {
   turn.cwd = events.find((e) => e.cwd)?.cwd ?? "";
   // Claude Code says "busy" while a background shell runs, such as a dev server, even after the turn ended.
   const latest = events.find((e) => e.type === "user" || e.type === "assistant" || e.subtype === "turn_duration");
-  turn.ended = latest?.subtype === "turn_duration" || latest?.message?.stop_reason === "end_turn";
+  // A command that Claude Code runs itself, such as /compact, ends its turn with its output, and no turn_duration.
+  const local = latest?.type === "user" ? localOut(latest.message?.content) : undefined;
+  turn.ended = latest?.subtype === "turn_duration" || latest?.message?.stop_reason === "end_turn" || local !== undefined;
   if (turn.ended) turn.endedAt = Date.parse(latest!.timestamp) || 0;
   // The background tasks that still run: a command with run_in_background, or a Monitor. The events come newest first,
   // so the end of a task comes before its start: a task-notification with a status (an event of a Monitor has none), or
@@ -2487,7 +2497,7 @@ async function lastTurn(cwd: string, sessionId: string) {
     for (const block of [...(event.message?.content ?? [])].reverse()) {
       if (!turn.activity && block.type === "tool_use") turn.activity = describe(cwd, block);
       if (block.type === "text" && visible(flagged, event, block.text)) {
-        turn.text = unstopped(flagged, event, block.text.trim());
+        turn.text = local || unstopped(flagged, event, block.text.trim());
         turn.activity ||= turn.text.split("\n")[0].slice(0, 120);
         // The last text is an error of the API that Claude Code wrote itself, such as "API Error: Your computer went to sleep".
         turn.apiError = !!event.isApiErrorMessage;
