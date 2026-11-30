@@ -51,6 +51,20 @@ Liora (`liora`).
   requests, quotes or names. Without this rule, agents add dated
   comments again.
 
+## Before a push
+
+This repository is public. Before each push, read the diff and the commit
+messages (`git log -p origin/main..`) for private data, and remove it:
+
+- home paths such as `/Users/<name>/`; use `~` or a relative path
+- emails, except the public ones such as `hello@yonder.so`
+- IP addresses and host names of servers and computers
+- keys, tokens, passwords and account numbers or IDs
+- personal notes, quotes of conversations and the names of private projects
+
+The pre-push hook runs gitleaks, and GitHub secret scanning blocks known key
+formats. These catch only secrets, so the check above is still yours.
+
 ## Instant actions
 
 - Each tap, click and open in the app changes the screen at once. Then
