@@ -16,6 +16,7 @@ import { basename, delimiter, dirname, extname, isAbsolute, join, normalize, res
 import { pathToFileURL } from "node:url";
 import { dlopen } from "bun:ffi";
 import { clipboardFiles } from "./clipboard";
+import { closePanel, closePanels, openPanel, panelStep } from "./panel";
 import { findMedia, keepPages, keepShown, type Media, serve, shown, uncut } from "./media";
 import { signed as signedRelease } from "./signed";
 import { logApproval, MAX_BYTES, openCanvas, parseElapsed } from "./canvas";
@@ -2312,6 +2313,8 @@ async function sendQueue(w: Worker, queue: string[], change: Pick<Worker, "model
 // the message, and the message then waits in the queue of the bridge.
 async function typeIn(w: Worker, text: string) {
   if (w.cli || /^[/!?#&@]/.test(text) || text.includes("\t") || !inRoster(w.sessionId)) return false;
+  // An open panel of the app (bridge/panel.ts) hides the prompt box, and its terminal would take the keys.
+  await closePanel(w.id);
   const since = Date.now();
   const decoder = new TextDecoder();
   let screen = "";
@@ -3460,6 +3463,7 @@ function makeFolder(p: Profile) {
 // Starts a turn of a worker as a Claude Code background session. `args` picks the
 // conversation (a new one, a resumed one, or a copy of another) and ends with the prompt.
 async function send(w: Worker, args: string[]) {
+  await closePanel(w.id);
   // A new worker has no id yet, or the short ID of showStarting. An agent that moves to Claude Code has an id and an
   // empty session, and it must stay.
   const born = !w.id || starting.has(w);
@@ -7601,8 +7605,9 @@ function findIcon(root: string) {
 // The slash commands that the prompt box of the app offers: the skills and the custom commands
 // of the user, of the project and of each enabled plugin, then the built-in commands of Claude Code.
 // A background session shows a built-in command on its own screen, so `terminal` opens it in the terminal (the Terminal setting).
+// `panel` shows that screen in the app (bridge/panel.ts), with no terminal.
 // An agent of another CLI gets only the skills of that CLI (Cli.skills).
-type Command = { name: string; description: string; terminal?: boolean };
+type Command = { name: string; description: string; terminal?: boolean; panel?: boolean };
 const BUILTINS: Command[] = [
   { name: "btw", description: "Ask a side question. The agent does not stop, and the chat does not keep it." },
   { name: "compact", description: "Make the conversation shorter, to free context." },
@@ -7611,13 +7616,13 @@ const BUILTINS: Command[] = [
   { name: "security-review", description: "Do a security review of the changes on this branch." },
   { name: "code-review", description: "Review the changes for bugs." },
   { name: "simplify", description: "Clean up the changed code." },
+  { name: "mcp", description: "Show the MCP servers.", panel: true },
   ...[
     ["context", "Show the context use."],
     ["cost", "Show the cost and the usage limits."],
     ["usage", "Show the usage limits."],
     ["model", "Change the model."],
     ["effort", "Change the effort."],
-    ["mcp", "Show the MCP servers."],
     ["memory", "Edit the memory files."],
     ["status", "Show the version, the model and the account."],
     ["config", "Open the settings."],
@@ -7766,7 +7771,9 @@ async function setRelay(url: string) {
 }
 // The app (stop_bridge in src-tauri/src/main.rs) and install-app stop the bridge with SIGTERM. A signal skips the exit
 // handlers, so the bridge exits by itself: the relay gets a clean close, and the exit handlers stop cloudflared.
-for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => void Promise.resolve(relay?.stop("The bridge stopped")).then(() => process.exit(0)));
+// An open panel of the app closes first (bridge/panel.ts), in 3 seconds at most.
+for (const signal of ["SIGTERM", "SIGINT"] as const)
+  process.once(signal, () => void Promise.all([relay?.stop("The bridge stopped"), Promise.race([closePanels(), Bun.sleep(3000)])]).finally(() => process.exit(0)));
 // Yonder Preview, when preview.json is in the folder of Yonder. Without it, the scan still finds the sites for the Mac.
 const preview = startPreview(CONFIG, projects, (req) => connector.handle(req));
 // What yonder.so makes the tunnel of this computer for: the public key of its relay identity, which stays the same, and
@@ -8223,6 +8230,27 @@ Bun.serve({
     } else if (url.pathname === "/claude-usage") {
       const fresh = url.searchParams.has("fresh");
       res = Response.json({ ...(ownDefault() ? {} : await claudeUsage(fresh)), plan: await planUsage(fresh) });
+    } else if (url.pathname === "/panel" && req.method === "POST") {
+      // A panel of Claude Code in the app (bridge/panel.ts). { worker, command } opens the panel of a built-in command,
+      // { worker, keys | text | pick } sends a step to it, { worker, close } closes it, and { worker } reads it.
+      const a = await req.json().catch(() => ({}));
+      res = await findWorker(String(a.worker ?? ""))
+        .then(async (found) => {
+          const w = own(found);
+          if (a.close) await closePanel(w.id);
+          if (a.close || !a.command) {
+            const pick = a.pick && { i: Number(a.pick.i), text: String(a.pick.text) };
+            return panelStep(w.id, { ...(typeof a.keys === "string" && { keys: a.keys }), ...(typeof a.text === "string" && { text: a.text }), ...(pick && { pick }) });
+          }
+          const command = BUILTINS.find((c) => c.panel && `/${c.name}` === a.command);
+          if (!command || w.cli || !w.sessionId) throw new Error(`${String(a.command)} has no panel for agent ${w.num}.`);
+          // As open_in_terminal: a live background session opens with `claude attach`, also while it runs. A finished
+          // session has no process to attach to, so it opens with --resume and its options, as its next turn does.
+          const live = inRoster(w.sessionId);
+          if (!live && w.status === "running") throw new Error(`Agent ${w.num} still runs. Wait until it finishes.`);
+          return openPanel(w.id, [CLAUDE, ...(live ? ["attach", w.sessionId.slice(0, 8)] : ["--resume", w.sessionId, ...options(w)])], w.path, envOf(profileOf(w.profile)), `/${command.name}`);
+        })
+        .then((view) => Response.json(view), (e) => new Response((e as Error).message, { status: 400 }));
     } else if (url.pathname === "/commands") {
       // The slash commands for the prompt box, with the skills of the project at `path`.
       res = Response.json(commands(url.searchParams.get("path"), url.searchParams.get("cli")));

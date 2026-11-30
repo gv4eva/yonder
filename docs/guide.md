@@ -152,6 +152,7 @@ for a change are in [CLAUDE.md](../CLAUDE.md).
 | `bun run check-bridge` | Starts a bridge on a free port, and checks that it serves its tools. It starts no agents. |
 | `bun run check-relay` | Checks the relay, the pairing and a fake phone from end to end. |
 | `bun run check-docs` | Checks that each link and each path in the docs points at a real file. |
+| `bun run check-panel` | Checks how the bridge reads a panel of Claude Code, such as `/mcp`, from a screen. |
 | `bun run sim`, `bun run emu` | Open the phone app in the iOS simulator or the Android emulator. |
 | `bun run test` | Checks a running bridge from end to end with real agents. |
 

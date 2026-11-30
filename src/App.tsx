@@ -39,6 +39,7 @@ import { Approval, AppIcon, ArtifactCard, IconPicker, Picker, ArtifactViewer, As
 import { PairPhone, Welcome } from "./PairPhone";
 import { SignIn } from "./SignIn";
 import { FolderPicker } from "./FolderPicker";
+import { Panel } from "./Panel";
 import { dropSync, giveSync, giveTunnel, onAccount, refreshAccount, saved, signOut, SITE, speech, staff } from "./account";
 import { ACCENTS, accentPicks, applyAccent, applyFonts, Dropdown, type Keys, DEFAULT_KEYS, KEY_SETTINGS, Settings, applyShortcuts, hit } from "./Settings";
 import { syncPhoneConfig } from "./phone-config";
@@ -4889,7 +4890,7 @@ function Quote({ children }: { children?: ReactNode }) {
 // The conversation of one agent: the prompts, the answers in Markdown, and one short line for each tool call.
 // It loads again every 3 seconds while the agent runs, and it stays at the bottom when the user is there.
 // The box at the bottom sends a message to the agent, as the prompt of Claude Code does.
-type Command = { name: string; description: string; terminal?: boolean };
+type Command = { name: string; description: string; terminal?: boolean; panel?: boolean };
 
 // The spoken brief of each agent, as sound, for the listen button of a conversation: the brief of the summary of the
 // bridge (`spoken`), in the Grok voice of the account (/speak). The sound stays until the brief changes, so a replay
@@ -5294,6 +5295,8 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
   // The attached images and recordings go with the message, and then leave the screen.
   // Dictation gives the text, because the draft of this render is older.
   const waits = !!images.waits;
+  // The built-in command whose panel shows (src/Panel.tsx), such as "/mcp".
+  const [panel, setPanel] = useState("");
   const send = async (text: string | Recorded = draft) => {
     setReplay(false);
     const recorded = typeof text !== "string";
@@ -5305,6 +5308,12 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
     setDraft("");
     setSendError("");
     bottom.current = true;
+    // A built-in command with a panel shows it in a card, for an agent of Yonder in Claude Code. With arguments, such as
+    // "/mcp reconnect all", it answers as text.
+    if (/^\/[\w-]+$/.test(message) && !w.kind && !w.cli && !w.parent) {
+      const list = commands ?? ((await yonder.chat.commands(w.path, w.cli, link.fetch).catch(() => [])) as Command[]);
+      if (list.find((c) => c.name === message.slice(1))?.panel) return setPanel(message);
+    }
     // A side question (/btw) gets its answer at the end of the chat, and the agent does not stop. The conversation never
     // has it, so it is not a sent message, and its images wait for the next message.
     if (/^\/btw(?:\s|$)/.test(message)) {
@@ -6050,6 +6059,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
         </button>
       )}
       {sendError && <p className="send-error">{sendError}</p>}
+      {panel && <Panel worker={w.id} command={panel} via={link.fetch} onClose={() => setPanel("")} />}
       {!talking && matches.length > 0 && (
         <ul className="commands" role="listbox" aria-label="Slash commands">
           {matches.map((c, i) => (

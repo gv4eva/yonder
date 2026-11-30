@@ -99,7 +99,8 @@ Tauri wraps a React web app with Base UI. The phone app shows the same front end
 - **The bridge gives the full input and result of a tool call only on a tap** (`/tool`). The app reads the conversation
   every 3 seconds, and each `/tool` call reads the whole transcript. So Verbose opens no full result by itself.
 - **A built-in slash command opens the session in the terminal** (the Terminal setting, Ghostty by default). `/login`, `/cost` or `/model` open a dialog on the screen
-  of Claude Code, and the agent waits. In `claude -p`, `/login` says "isn't available".
+  of Claude Code, and the agent waits. In `claude -p`, `/login` says "isn't available". `/mcp` shows in a card of the
+  app in place of the terminal ([workers](workers.md), "A panel of Claude Code").
 - **The bridge sets an interrupted agent to waiting.** Claude Code can list it as working with an idle process for good.
 - **"No response requested." is a line of Claude Code, not of the agent.** It comes when the safety classifier of
   Anthropic stops a reply, or when a turn ends with no text. The bridge replaces or hides it (`unstopped`, `visible`),
