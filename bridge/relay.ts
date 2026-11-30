@@ -81,8 +81,9 @@ export type Peer = { name: string; relay: string; room: string; pub: string };
 // that phone (docs/watch.md), which the phone gives too. peers: the other computers of the phone. guard: the public
 // key of Face ID for the relay (GUARD), and open: until when that phone can use the relay with no new Face ID.
 type Phone = { pub: string; name: string; added: number; seen?: number; version?: string; device?: string; connects?: number; push?: string; pushKey?: string; car?: string; watch?: string; peers?: Peer[]; guard?: string; open?: number };
-// relay.json holds the private key of the Mac, so the bridge writes it with mode 600.
-type Config = { token: string; key: JsonWebKey; pub: string; phones: Phone[] };
+// relay.json holds the private key of the Mac, so the bridge writes it with mode 600. removed: the public keys of the
+// last phones that the Mac removed, so that it can tell such a phone to forget the pairing (`bye`).
+type Config = { token: string; key: JsonWebKey; pub: string; phones: Phone[]; removed?: string[] };
 // out: sends one frame to the phone. end: closes its connection with a reason. lan: the phone came over the local network,
 // not through the relay.
 // challenge: the bytes that the phone signs for Face ID on the relay (GUARD). Each challenge works one time.
@@ -319,7 +320,7 @@ export function connectRelay(
               queue: Promise.resolve(),
               lan: true,
               out: (frame) => void ws.send(frame),
-              // 4003, as from the relay, so that a revoked phone forgets the pairing (src/link.ts).
+              // 4003, as the relay closes a phone for the bridge.
               end: (reason) => (sessions.delete(id), ws.close(4003, reason.slice(0, 120))),
             });
           },
@@ -354,6 +355,9 @@ export function connectRelay(
   async function send(s: Session, head: object, body?: Uint8Array) {
     s.out(await s.ch!.seal(pack(head, body)));
   }
+  // Tells a removed phone to forget the pairing, then closes. The word goes in an encrypted frame, because a close frame
+  // is clear text, which the relay or a host on the network of the phone can send too (src/link.ts).
+  const bye = (s: Session) => send(s, { removed: true }).catch(() => {}).then(() => s.end("The Mac removed this phone."));
 
   async function receive(s: Session, frame: Bytes) {
     if (!s.ch) return hello(s, unpack(frame).head);
@@ -397,13 +401,15 @@ export function connectRelay(
     } else {
       s.phone = config!.phones.find((p) => p.pub === head.pub || (!!p.car && p.car === head.pub) || (!!p.watch && p.watch === head.pub));
       if (!s.phone) s.peer = peers().find((p) => p.pub === head.pub);
-      if (!s.phone && !s.peer) throw new Error("This phone is not paired with the Mac. Pair it again.");
+      if (!s.phone && !s.peer && !config!.removed?.includes(head.pub)) throw new Error("This phone is not paired with the Mac. Pair it again.");
     }
     s.pub = String(head.pub);
     const ephemeral = await newKeys();
     const epub = await rawKey(ephemeral.publicKey);
     s.ch = await channel({ key, pub: unb64(config!.pub), ephemeral, epub }, { pub: unb64(s.pub), epub: unb64(String(head.epub)) }, false, s.secret);
     s.out(pack({ v: 1, epub: b64(epub) }));
+    // A phone that the Mac removed while it was away: only that phone can open the frame that tells it.
+    if (!head.pair && !s.phone && !s.peer) return bye(s);
     // Anyone can send a hello with the public key of a paired phone, so the bridge writes nothing until a frame opens.
     if (s.phone) s.hello = head;
   }
@@ -569,8 +575,9 @@ export function connectRelay(
     remove(pub: string) {
       if (!config) return status();
       config.phones = config.phones.filter((p) => p.pub !== pub);
+      config.removed = [...(config.removed ?? []), pub].slice(-20);
       save();
-      for (const s of sessions.values()) if (s.phone?.pub === pub) s.end("The Mac removed this phone.");
+      for (const s of sessions.values()) if (s.phone?.pub === pub) void bye(s);
       forget();
       return status();
     },

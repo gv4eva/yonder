@@ -214,6 +214,9 @@ function connect(p: Pairing, secret?: Bytes, lan?: string): Promise<Connection> 
             return resolve(conn);
           }
           const answer = unpack(await ch.open(frame));
+          // The Mac removed this phone, so the phone loses the pairing and all that it keeps. Only an encrypted frame
+          // says so: a close frame is clear text, which the relay or a host on the network can send too.
+          if (answer.head.removed && !secret) return void unpair(p.mac);
           waiting.get(answer.head.id)?.resolve(answer);
           waiting.delete(answer.head.id);
         })
@@ -222,11 +225,7 @@ function connect(p: Pairing, secret?: Bytes, lan?: string): Promise<Connection> 
           ws.close();
         });
     };
-    ws.onclose = (e) => {
-      // The Mac revoked this phone, so the phone loses the pairing and all that it keeps.
-      if (!secret && e.code === 4003 && REVOKED.test(e.reason)) void unpair(p.mac);
-      fail(e.reason || "The relay closed the connection.", true);
-    };
+    ws.onclose = (e) => fail(e.reason || "The relay closed the connection.", true);
   });
 }
 
@@ -500,11 +499,9 @@ async function loadAgain() {
   return false;
 }
 
-// The reasons of bridge/relay.ts when the Mac revoked this phone: one for an open connection, one for a new connection.
-const REVOKED = /removed this phone|not paired with the Mac/;
 // Forgets a Mac. When the phone has another Mac, the app switches to it. Without one, the app clears all that it keeps
 // on the phone (the account, the settings and the front end of the bridge), then shows the pairing screen.
-// Unpair in the settings and a revoke on the Mac both call this. True: the user must close and open the app.
+// Unpair in the settings and a removal on the Mac both call this. True: the user must close and open the app.
 export async function unpair(mac?: string) {
   const current = await loadPairing().catch(() => undefined);
   mac ??= current?.mac;

@@ -381,16 +381,21 @@
   push "A new phone paired" to the phones that were paired before, so a
   pairing that the user did not make shows.
 - Revoke in Paired phones ends the access of
-  a phone. The bridge deletes the phone from `relay.json` and closes
-  its connections with "The Mac removed this phone." A later connection
-  gets "This phone is not paired with the Mac. Pair it again." The
-  relay gives each reason to the phone with the close code 4003. At
-  either reason, `unpair` of `src/link.ts` on the phone deletes the
-  pairing from IndexedDB, clears `localStorage` (the account, the
-  settings and the front end of the bridge), and reloads to the pairing
-  screen. A phone that is offline at the revoke does this when it
-  connects again. Else the phone only shows "Offline" and keeps its
-  data. The CarPlay link of Swift keeps its copy of the pairing, but
+  a phone. The bridge deletes the phone from `relay.json`, keeps its
+  public key in `removed` (the last 20), sends its connections the
+  encrypted frame `{removed: true}` (`bye` in `bridge/relay.ts`), and
+  closes them with "The Mac removed this phone." At that frame, `unpair`
+  of `src/link.ts` on the phone deletes the pairing from IndexedDB,
+  clears `localStorage` (the account, the settings and the front end of
+  the bridge), and reloads to the pairing screen. A phone that is
+  offline at the revoke gets the same frame when it connects again,
+  because the Mac still knows its key. The phone never forgets a pairing
+  at a close frame alone. A close frame is clear text, so the relay, or
+  a host at the address of the Mac on the network of the phone, could
+  send it and make the phone delete its data. A phone whose key is not
+  in `removed` gets "This phone is not paired with the Mac. Pair it
+  again." and keeps its data; Unpair in Settings, Environment removes
+  that Mac by hand. The CarPlay link of Swift keeps its copy of the pairing, but
   the bridge refuses it, because the key of the car goes with the
   phone. The dialog shows each phone in a box with a phone icon, "Last
   seen 5m ago", and a red Revoke button.
