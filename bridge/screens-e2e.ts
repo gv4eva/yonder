@@ -466,7 +466,7 @@ try {
       name: "Approval",
       open: () =>
         when(async () => {
-          void agent.callTool({ name: "ask_user", arguments: { kind: "pay", title: "Top up Visual Sandbox", amount: "$20.00", text: "You pay on the page of Stripe.", link: "https://checkout.stripe.com/c/pay/cs_test_a1", rows: [["Shop", "Visual Sandbox"], ["Item", "Credit"]] } }, undefined, { timeout: 600_000 }).catch(() => {});
+          void agent.callTool({ name: "ask_user", arguments: { kind: "pay", title: "Top up Acme", amount: "$20.00", text: "You pay on the page of Stripe.", link: "https://checkout.stripe.com/c/pay/cs_test_a1", rows: [["Shop", "Acme"], ["Item", "Credit"]] } }, undefined, { timeout: 600_000 }).catch(() => {});
           await until("!!document.querySelector('.approval .approval-amount')", "the approval card opens");
         }),
       rows: ".approval .approval-head, .approval .approval-rows > div",

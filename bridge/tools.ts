@@ -79,16 +79,6 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    id: "vsb",
-    name: "Visual Sandbox",
-    about: "Lets agents make images, videos and sounds",
-    url: "https://visualsandbox.com",
-    bins: ["vsb"],
-    skills: ["vsb"],
-    install: { sh: "curl -fsSL https://visualsandbox.com/install.sh | sh" },
-    skill: { sh: '"$(command -v vsb || echo "$HOME/.local/bin/vsb")" init' },
-  },
-  {
     id: "op",
     name: "1Password CLI",
     about: "Lets agents get passwords and keys from 1Password",

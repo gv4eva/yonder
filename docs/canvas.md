@@ -245,7 +245,7 @@ An agent calls `ask_user`, and the call waits for the answer. The kinds:
 | `yes-no` | "Can I delete the old branch?" | No |
 | `code` | The 2FA code that GitHub sent by text. The field has the `one-time-code` type, so iOS offers the code from Messages. | No |
 | `choice` | "Plus or Pro?" | No |
-| `pay` | A payment page: a Stripe Checkout link, such as the link of `vsb topup`, or the approval page of a Link spend request (the `create-payment-credential` skill). The sheet shows the task, the shop, the amount, why, and the host of the page. Pay opens the page, and the user pays there. | On the page |
+| `pay` | A payment page: a Stripe Checkout link, or the approval page of a Link spend request (the `create-payment-credential` skill). The sheet shows the task, the shop, the amount, why, and the host of the page. Pay opens the page, and the user pays there. | On the page |
 | `secret` | A password, a key or a code from 1Password (`docs/secrets.md`). The sheet shows the item, the vault, the site and the use. | Phone, or Touch ID on a Mac |
 | `terms` | The terms of a service, with a link to read them. | Phone, or Touch ID on a Mac |
 
@@ -261,12 +261,12 @@ An agent calls `ask_user`, and the call waits for the answer. The kinds:
 - Face ID comes from the API of the phone abilities (today `unlock()`). The
   passcode of the phone is the fallback, as for the Face ID lock.
 - **Payments.** The agent asks with `pay` and the `link` of the
-  payment page, such as the Stripe Checkout link of `vsb topup`. Pay
+  payment page, such as a Stripe Checkout link. Pay
   opens that page on the device: Safari on the phone, the browser on the
   Mac. The user pays there, and Stripe or Link asks for Face ID or a
   code. Yonder never keeps or charges a card, and the agent never clicks
   Pay. A yes means only that the page opened, so the agent checks the
-  result, such as with `vsb balance`. The Page row is the host of the
+  result. The Page row is the host of the
   link, not a text of the agent. A `pay` with no link is refused.
 - **Passwords** (`docs/secrets.md`). The 1Password token is
   sealed to the pairing key of the phone, so only the phone can open it.

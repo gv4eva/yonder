@@ -254,15 +254,14 @@
   from the global `CLAUDE.md` of the user.
 - Yonder does not install browser-harness by itself. The Tools section
   of the Settings (`bridge/tools.ts`, `/tools`) lists the tools that let
-  agents do more: Browser Harness, Visual Sandbox (`vsb`), the
+  agents do more: Browser Harness, the
   1Password CLI (`op`) and Kokoro (`kokoro-tts`), each with
   a short line of what it does and a link to its page. The bridge
   looks for each tool and its skill in `~/.claude/skills`. A tool that is
   there stays as it is. Install runs only after a tap and a yes. It runs
   in the background on the computer of the bridge, so a tap on the phone
   installs on the paired Mac, Linux or Windows computer, also one with
-  no screen. Visual Sandbox does not show on Windows, because its
-  installer has no Windows build. The 1Password CLI comes as the zip of
+  no screen. The 1Password CLI comes as the zip of
   its newest version for each system, into `~/.local/bin`, so it needs
   no sudo. Kokoro is a free text to speech model (82M parameters) that
   runs on the CPU. Its install gets the `kokoro-tts` CLI with `uv`, the
@@ -289,10 +288,10 @@
   controls for an agent.
 - "Make an image of a cow with GPT Image 2.5": Grok calls `start_worker`
   in the project on the screen, or in Yonder, with the words of the user.
-  The agent makes the picture, the video or the sound with the `vsb` CLI
-  of Visual Sandbox, and the conversation view of the agent shows it.
+  The agent makes the picture, the video or the sound with a tool that
+  the user installed, and the conversation view of the agent shows it.
   GPT Image, Nano Banana, Flux, Veo, Kling, Seedance and ElevenLabs are
-  models of Visual Sandbox, so their names go in the task. The `model`
+  not Claude models, so their names go in the task. The `model`
   input takes only a Claude model, and the bridge refuses other names,
   because Claude Code cannot run them.
 - The prompt gives the time and the place of the user ("Time & Place"):

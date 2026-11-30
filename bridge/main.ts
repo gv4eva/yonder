@@ -168,7 +168,7 @@ const SPOKEN =
   "End your final message with one or two short plain sentences, 30 words or less in total: what you did. " +
   "Do not put code, file paths or lists in those sentences. " +
   "Yonder shows pictures, videos, sounds and PDFs in the conversation of the agent: each media URL or full file path that a message names. " +
-  "To make media with Visual Sandbox, use the vsb CLI. Put the URL of each picture, video or sound that you make (for vsb, its cdn.visualsandbox.com URL) " +
+  "Put the URL of each picture, video or sound that you make " +
   "or the full path of its file in your final message, before the last sentences. Name each one once: its URL or its path, not both. " +
   "Put a path that has a space in backticks, or the chat cuts it at the space. " +
   "Do not open media in Preview or another app, and do not ask where to save it, unless the user asks. " +
@@ -197,7 +197,7 @@ const SPOKEN =
   "For a login, a password or a key from 1Password, call use_secret of Yonder, not `op`: the user approves it on the phone or in Yonder on the Mac, " +
   "and `op` waits for the user at the Mac. " +
   // Payments (docs/canvas.md): the sheet opens the page of Stripe or Link, and the user pays there, so an agent never pays.
-  "To pay, such as a top-up of Visual Sandbox (`vsb topup`), call ask_user of Yonder with kind pay and the link of the payment page. Never pay yourself. " +
+  "To pay, call ask_user of Yonder with kind pay and the link of the payment page. Never pay yourself. " +
   "Before you say that you cannot do a thing, look at the tools of Yonder (the yonder MCP server). They can do much for you.";
 // Unless the caller asks for a model or an effort, Clef picks them from the task, inside the Model and Effort ranges of
 // the Settings (pick). MODEL is the fallback when Clef fails and the range allows it.
@@ -1398,7 +1398,7 @@ function tree(path: string, depth = 0): string[] {
   return entries.length > 25 ? [...lines, `${pad}… ${entries.length - 25} more`] : lines;
 }
 
-// Finds a workspace from a spoken name ("visual sandbox"), its id, its key ("workspace:music"), or a path. A scanned
+// Finds a workspace from a spoken name ("my shop"), its id, its key ("workspace:music"), or a path. A scanned
 // folder with no workspace still counts after the workspaces, as a folder: adoptFolder makes it a workspace when an agent
 // starts there.
 function findProject(name: string): Project {
@@ -1830,7 +1830,7 @@ async function turns(w: Worker, count: number, bytes?: number, full = false) {
       } else if (block.type === "tool_use") {
         const diff = diffs.get(block.id);
         const result = results.get(block.id);
-        // A picture that the agent read shows too, for example a vsb result that it downloaded to look at.
+        // A picture that the agent read shows too, for example a result that it downloaded to look at.
         const read: { media?: Media[] } = block.name === "Read" ? fresh(`\`${block.input?.file_path}\``) : {};
         const media = [...(result?.media ?? []), ...(read.media ?? [])];
         const detail = full && { id: block.id, ...(result && !diff && firstLines(block.name, result.text)), ...(result?.error && { error: true as const }) };
@@ -3652,7 +3652,7 @@ function cliFor(name?: string) {
   if (id !== "claude" && !CLIS[id]) throw new Error(`Yonder knows no CLI "${name}". The CLIs: claude, ${Object.keys(CLIS).join(", ")}.`);
   return id === "claude" ? undefined : id;
 }
-// A Claude Code agent takes only a Claude model: "use GPT Image" names a model of Visual Sandbox, and Claude Code cannot
+// A Claude Code agent takes only a Claude model: "use GPT Image" names a model of another service, and Claude Code cannot
 // run it. "Opus" always means the latest Opus, because the alias of Claude Code can start an older one. Another CLI
 // takes the name as it is, and the CLI refuses a model that it does not have.
 function modelFor(cli: string | undefined, model?: string) {
@@ -6205,8 +6205,8 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
           "Ask the user on the screen of their phone, and wait for the answer: a yes or a no, a one-time code, a choice, a payment, or terms to accept. " +
           "The phone shows a sheet at once, or a push when Yonder is closed. Use it before a step that needs the user: a payment, terms, a 2FA code that came to the phone of the user, or a choice. " +
           "Kinds: yes-no; code (the user types a one-time code, which comes back in value); choice (give choices; the pick comes back in choice); " +
-          "pay (a payment: give link, the payment page, such as the Stripe Checkout link of `vsb topup` or the approval_url of a Link spend request, and amount, and rows such as Shop and Item; " +
-          "Pay opens the page on the device of the user, who pays there. A yes means only that the page opened, so check the result, such as with `vsb balance`. Never click Pay yourself); " +
+          "pay (a payment: give link, the payment page, such as a Stripe Checkout link or the approval_url of a Link spend request, and amount, and rows such as Shop and Item; " +
+          "Pay opens the page on the device of the user, who pays there. A yes means only that the page opened, so check the result. Never click Pay yourself); " +
           "terms (terms to accept: give link, the address of the terms; Face ID on the phone or Touch ID on the Mac; after a yes, click Agree in the Chrome of the user). Never put a password, a card number or a code into the ask. " +
           'It waits up to 10 minutes (5 for pay), and gives { answer: "yes" | "no" | "expired", value?, choice? }.',
         inputSchema: {
@@ -6226,7 +6226,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
           const w = ownAgent(agent);
           if (kind === "choice" && !choices?.length) throw new Error("A choice needs choices.");
           if (kind === "pay" && !amount) throw new Error("A payment needs an amount.");
-          if (kind === "pay" && !link) throw new Error("A payment needs link, the address of its payment page, such as the link of vsb topup.");
+          if (kind === "pay" && !link) throw new Error("A payment needs link, the address of its payment page.");
           if (link && !/^https:\/\//.test(link)) throw new Error("The link must start with https://.");
           // A payment needs no Face ID in Yonder: Pay only opens its page, and the page of Stripe or Link asks the user.
           const faceId = kind === "terms";
@@ -8249,7 +8249,7 @@ Bun.serve({
       // other file. A queued message is not in the conversation yet, and its pictures load too.
       const path = url.searchParams.get("path") ?? "";
       // A URL that a conversation shows comes through the bridge too, because its server can refuse the page (CORS). The
-      // phone saves a picture of Visual Sandbox this way.
+      // phone saves a picture of the web this way.
       if (/^https?:/.test(path)) {
         const got = shown.has(path) ? await fetch(path).catch(() => undefined) : undefined;
         res = got?.ok ? new Response(got.body, { headers: { "content-type": got.headers.get("content-type") ?? "application/octet-stream" } }) : new Response(null, { status: 404 });

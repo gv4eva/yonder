@@ -383,7 +383,6 @@ const INDEX: Entry[] = [
   { section: "agents", name: "Profiles", agent: "claude", words: "profile account work personal flags variables add" },
   { section: "mcp", name: "Claude app", row: "Address", words: "mcp connector custom url address code pin verification claude ai web desktop phone plugins tools copy" },
   { section: "tools", name: "Browser Harness", words: "browser chrome harness tab click install plugin tool skill" },
-  { section: "tools", name: "Visual Sandbox", words: "vsb image video sound audio generate install plugin tool skill" },
   { section: "tools", name: "Kokoro", words: "kokoro text to speech tts voice speak read aloud free install plugin tool skill" },
   { section: "tools", name: "The Mind", words: "mind second brain notes wiki log todo to-do tasks knowledge install plugin tool" },
   { section: "appearance", name: "Theme", words: "dark mode light night look" },

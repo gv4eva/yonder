@@ -1,5 +1,5 @@
-// The pictures, videos, sounds and PDFs that the conversation view of the app shows. An agent makes them, for
-// example with the vsb CLI of Visual Sandbox, and names each one by its URL or by the full path of its file.
+// The pictures, videos, sounds and PDFs that the conversation view of the app shows. An agent makes them,
+// and names each one by its URL or by the full path of its file.
 // Check this file with `bun bridge/media.ts`.
 import type { BunFile } from "bun";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
@@ -46,14 +46,14 @@ const show = (src: string) => {
 };
 
 // The media that a text names. A message can name any media URL, or the full path of a media file on this Mac.
-// A tool result gives only the URLs of Visual Sandbox, because a search or a list of files can name many files.
+// A tool result gives no URL, because a search or a list of files can name many files.
 export function findMedia(text: string, tool = false): Media[] {
   const out = new Map<string, Media>();
   for (const src of (text.match(/https?:\/\/[^\s"'`<>()[\]{}\\]+/g) ?? []).map(trim)) {
     try {
       const url = new URL(src);
       const kind = kindOf(url.pathname);
-      if (kind && kind !== "page" && (!tool || url.hostname === "cdn.visualsandbox.com")) (show(src), out.set(src, { src, kind }));
+      if (kind && kind !== "page" && !tool) (show(src), out.set(src, { src, kind }));
     } catch {}
   }
   // A tool result names only a page of the Canvas, so a result with no path of the canvas folder needs no scan.
@@ -111,9 +111,6 @@ if (import.meta.main) {
     if (!ok) throw new Error(`FAIL: ${what}`);
     console.log(`ok: ${what}`);
   };
-  const cdn = "https://cdn.visualsandbox.com/predictions/a/b/c.mp3";
-  const job = `{"share_url": "https://visualsandbox.com/share/b/", "result": {"urls": ["${cdn}"]}, "downloaded_files": ["./c.mp3"]}`;
-  assert(findMedia(job, true).map((m) => `${m.kind} ${m.src}`).join() === `audio ${cdn}`, "a tool result gives the media URL of a vsb job");
   assert(findMedia('src="https://example.com/logo.png" /home/x/a.png', true).length === 0, "a tool result skips other URLs and paths");
   const dir = mkdtempSync(join(tmpdir(), "yonder-media-"));
   const clip = join(dir, "my clip.mp4");
@@ -137,7 +134,7 @@ if (import.meta.main) {
   findMedia(`\`${clip}\``);
   shown.clear();
   keepShown(kept);
-  assert(shown.has(clip) && !shown.has(cdn), "a new start of the bridge still serves a file that it showed before");
+  assert(shown.has(clip) && !shown.has("https://example.com/a.pdf"), "a new start of the bridge still serves a file that it showed before");
   utimesSync(clip, new Date(), new Date(Date.now() + 5000));
   assert(findMedia(`\`${clip}\``)[0].v !== found[1].v, "a file that changes gets a new version");
   const part = serve(Bun.file(clip), "bytes=0-1");
