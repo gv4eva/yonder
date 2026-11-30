@@ -438,14 +438,14 @@ export function App() {
   const [tapped, setUpdating] = useState(false);
   const behind = buildCount(source) - buildCount(__BUILD_ID__);
   // The front end loads a new build by itself, with no button (src/front.ts). `shell`: the Mac app needs a full rebuild.
-  const { shell: rebuildMac, building, store, tooNew, notice, lookStore } = useFront(online, phase !== "idle");
+  const { shell: rebuildMac, building, ready, store, tooNew, notice, lookStore } = useFront(online, phase !== "idle");
   // The phone keeps an older screen than the computer: a toast says why, one time (src/front.ts).
   useEffect(() => void (notice && setError(notice)), [notice]);
   // "Updating…" after a tap, and also when an agent, the voice or another device started the rebuild.
   const updating = tapped || building;
   // A newer version of a copy from yonder.so (check_update in src-tauri/src/main.rs). It downloads in the background,
-  // and the app restarts into it when its window is not in front. Until then the call
-  // button shows "Update available", and a click restarts into it at once. The call row shows the version for the 3
+  // and the app restarts into it only after a click: the call button shows "Update available", and a click restarts
+  // into it at once. The call row shows the version for the 3
   // seconds before the restart. A call that starts in that time stops the restart, so the label goes again.
   const [release, setRelease] = useState("");
   const [installing, setInstalling] = useState("");
@@ -3753,7 +3753,7 @@ export function App() {
           onCheckClis={() => loadClis(undefined, true)}
           claude={claude}
           online={online}
-          update={{ shell: !phone && rebuildMac, release: release || (store?.version ?? ""), held: tooNew, updating, onCheck: checkNow, onUpdate: () => (setSettings(false), store && !release ? openLink(store.url) : update()) }}
+          update={{ shell: !phone && rebuildMac, release: release || ready || (store?.version ?? ""), held: tooNew, updating, onCheck: checkNow, onUpdate: () => (setSettings(false), store && !release && !ready ? openLink(store.url) : update()) }}
           onRefresh={() => check("?fresh")}
           grok={{
             spend: xai.month_usd !== undefined ? `${usd(xai.month_usd)} this month · ${usd(xai.credit_usd ?? 0)} left` : `${usd(spent + callCost)} (estimate)`,

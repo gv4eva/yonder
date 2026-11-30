@@ -860,9 +860,9 @@ fn stop_bridge() {
     log("stopped the bridge");
 }
 
-/// A copy for other Macs asks the update server at the start and then every 10 minutes (App.tsx), and the Check button
+/// A copy for other Macs asks the update server at the start and then each minute (App.tsx), and the Check button
 /// of Settings asks at once. A newer version downloads at once in the background (`start_install`), and the app
-/// restarts into it when the user does not look at it, so a Mac does not wait for a click. Check asks the update
+/// restarts into it only after a click on Update: a native update never installs by itself. Check asks the update
 /// server, not the bridge: a copy for other Macs has no version of the source. The app of `install-app` gets its
 /// updates from this repository (`rebuild_app`), so it has no updater plugin and gets null.
 #[tauri::command]
@@ -929,7 +929,7 @@ fn install_id() -> String {
 
 // An update downloads now, or waits for the restart (`install`). Two checks or clicks do not download it two times.
 static INSTALLING: AtomicBool = AtomicBool::new(false);
-// A click on "Update available": the restart does not wait until the user looks away.
+// A click on Update: the only start of a restart into an update.
 static NOW: AtomicBool = AtomicBool::new(false);
 // The restart after an update (`reopen`): Some((behind the app in front, with the window hidden)).
 static REOPEN: Mutex<Option<(bool, bool)>> = Mutex::new(None);
@@ -962,17 +962,15 @@ fn start_install(app: AppHandle, update: tauri_plugin_updater::Update) {
 }
 
 /// The download comes first, and the bundle on disk changes only just before the restart, so the bridge never serves
-/// the new screen to the old app. The app restarts when no call is live and the window is not in front: hidden, or
-/// behind another app. After a click, it restarts also in front. The window shows "Updating to 2.B.N…" for 3 seconds
+/// the new screen to the old app. The app restarts after a click on Update, when no call is live. The window shows "Updating to 2.B.N…" for 3 seconds
 /// first, and a call that starts in that time waits until it ends.
 async fn install(app: &AppHandle, update: tauri_plugin_updater::Update) -> Result<(), Box<dyn std::error::Error>> {
     log(&format!("downloading version {}", update.version));
     let bytes = update.download(|_, _| {}, || {}).await?;
     let live = || WAKE.lock().map_or(false, |w| w.live);
     let window = || app.get_webview_window("main");
-    let away = || window().map_or(true, |w| !w.is_visible().unwrap_or(true) || !w.is_focused().unwrap_or(false));
     loop {
-        if !live() && (NOW.load(Ordering::SeqCst) || away()) {
+        if !live() && NOW.load(Ordering::SeqCst) {
             let _ = app.emit("updating", &update.version);
             thread::sleep(Duration::from_secs(3));
             if !live() {

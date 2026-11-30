@@ -3,7 +3,7 @@
 // (production). The "3.0" never changes: it only makes each version higher than each "2.B.N" and "1.N.0" before it, for
 // the Mac updater, App Store Connect and the Android version code (3000000 + N). See "Versions" in docs/wiki/install.md.
 // `bun version.ts` prints it, for the scripts of package.json.
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
@@ -41,17 +41,6 @@ export function needs(cwd = HERE) {
     return commit ? PRIOR.n + Number(git(cwd, "rev-list", "--count", commit)) : prior;
   };
   return { ios: last("ios", PRIOR.ios), android: last("android", PRIOR.android) };
-}
-
-// The native iPhone app. The store text does not need a new build. A plist does not count either:
-// `bun run testflight` rewrites the version in the plists, and that write must not start another upload.
-export const IOS_APP = ["ios", ":!ios/store", ":!*.plist"];
-
-// True when the native iPhone app differs between two commits.
-export function iosNativeChanged(from: string, to = "HEAD", cwd = fileURLToPath(new URL(".", import.meta.url))) {
-  if (!from) return false;
-  const diff = spawnSync("git", ["diff", "--quiet", from, to, "--", ...IOS_APP], { cwd });
-  return diff.status === 1;
 }
 
 if (import.meta.main) console.log(version());

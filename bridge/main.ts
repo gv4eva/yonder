@@ -57,7 +57,7 @@ import { GUIDE as SCREEN_GUIDE, installSkill } from "./skill";
 import { installMod } from "./mod";
 import DEFAULT_TALK from "./talk.md" with { type: "file" };
 import SETUP_GUIDE from "./setup-guide.md" with { type: "text" };
-import { commitOf, IOS_APP, iosNativeChanged, version } from "../version";
+import { commitOf, version } from "../version";
 import UPDATES from "../channel.json";
 import { accept } from "../updates/pick";
 
@@ -6736,7 +6736,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
       reply(() => {
         if (!SOURCE) {
           if (!LINUX && !WINDOWS)
-            throw new Error("This copy of Yonder is a download of the Mac app. It checks yonder.so every 10 minutes and installs a new version by itself, when the window is not in front. Until then the call button shows 'Update available', and a click on it installs the new version at once.");
+            throw new Error("This copy of Yonder is a download of the Mac app. It downloads a new version by itself, and installs it after a click on 'Update available' on that Mac.");
           if (updating) return { started: true, reload: "an update of Yonder runs now" };
           return update(true).then((to) => (to ? { started: true, version: to, reload: "the bridge restarts into the new version in about a minute" } : { upToDate: true, version: readFileSync(join(ROOT, "version"), "utf8").trim() }));
         }
@@ -7164,59 +7164,6 @@ if (SOURCE && PORT === 7787) {
     const from = existsSync(file) ? readFileSync(file, "utf8").trim() : "";
     frontBuild = spawnBuild(!from || !git("diff", "--quiet", from, head, "--", "package.json", "bun.lock").success, FRONT_LOG);
     frontBuild.exited.then((code) => code && console.error(`Yonder: the screen did not build, see ${FRONT_LOG}`));
-  }, 3000);
-}
-
-// A TestFlight build of the dev environment. After a commit that changes the native iPhone app
-// (`IOS_APP` in version.ts), the bridge runs `bun run testflight`. The screen goes over the air,
-// so a commit that changes only src/ uploads nothing. The upload waits while ios/ is not the same
-// as HEAD: an agent that still edits the checkout is not done. One upload runs at a time. A newer
-// native commit during an upload starts the next upload when the first one ends. The script
-// detaches, so a restart of the bridge does not stop it. The lock file is the record across that
-// restart. Only this bridge uploads. A check bridge on another port must not. The log is
-// testflight.log.
-const TESTFLIGHT_LOG = join(CONFIG, "testflight.log");
-let flight: ReturnType<typeof Bun.spawn> | undefined;
-let flightHead = "";
-function testflightBusy() {
-  const pidFile = join(CONFIG, "testflight.lock", "pid");
-  if (!existsSync(pidFile)) return false;
-  const pid = Number(readFileSync(pidFile, "utf8").trim());
-  if (!pid) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === "EPERM";
-  }
-}
-if (SOURCE && PORT === 7787 && MAC) {
-  setInterval(() => {
-    if (flight?.exitCode === null || testflightBusy()) return;
-    const head = git("rev-parse", "HEAD").stdout.toString().trim();
-    if (!head || head === flightHead) return;
-    // --no-optional-locks: the check takes no lock of the index, so a commit at the same time works.
-    if (git("--no-optional-locks", "status", "--porcelain", "--", ...IOS_APP).stdout.length) return;
-    const uploaded = existsSync(join(CONFIG, "testflight.txt")) ? readFileSync(join(CONFIG, "testflight.txt"), "utf8").trim() : "";
-    const n = Number(uploaded.split(".")[2]);
-    const from = commitOf(n, ROOT);
-    if (!iosNativeChanged(from, head, ROOT)) return void (flightHead = head);
-    const keys = existsSync(join(CONFIG, "release.env")) ? readFileSync(join(CONFIG, "release.env"), "utf8") : "";
-    if (!/^APPLE_API_KEY=\S/m.test(keys) || !/^APPLE_API_ISSUER=\S/m.test(keys)) {
-      console.error("Yonder: TestFlight has no App Store Connect key in release.env");
-      return void (flightHead = head);
-    }
-    flightHead = head;
-    flight = Bun.spawn(["/bin/sh", "-c", `sh ios/store/testflight.sh >> '${TESTFLIGHT_LOG}' 2>&1`], {
-      cwd: ROOT,
-      env,
-      detached: true,
-      stdin: "ignore",
-      stdout: "ignore",
-      stderr: "ignore",
-    });
-    flight.unref();
-    flight.exited.then((code) => code && console.error(`Yonder: TestFlight did not upload, see ${TESTFLIGHT_LOG}`));
   }, 3000);
 }
 
@@ -9180,7 +9127,7 @@ Bun.serve({
         const config = existsSync(join(CONFIG, "phone.json")) ? statSync(join(CONFIG, "phone.json")).mtimeMs : 0;
         // `channel`: where this environment comes from, dev for a bridge that runs from the source folder, else the
         // channel of its install (channel.json). Settings shows it next to the version.
-        res = Response.json({ build, needs, code, css, testflight, config, channel: SOURCE ? "dev" : updateChannel(), shell: shellChanged(), platform: process.platform, ghostty: hasGhostty(), building: rebuild?.exitCode === null || updating });
+        res = Response.json({ build, needs, code, css, testflight, config, channel: SOURCE ? "dev" : updateChannel(), shell: shellChanged(), platform: process.platform, ghostty: hasGhostty(), building: rebuild?.exitCode === null || updating, ready: readyVersion });
       } else {
         const html = readFileSync(join(dist, "index.html"), "utf8");
         const asset = (re: RegExp) => readFileSync(join(dist, re.exec(html)![1]), "utf8");
@@ -9236,17 +9183,19 @@ if (apps().includes(responsible(process.pid))) {
   void freeDaemon();
 }
 
-// A Linux install updates itself. The Mac app does too, when its window is not in front (check_update in src-tauri/src/main.rs). Else a
-// server gets a fix only from `yonder update` over SSH. One minute after the start, and then
-// each hour, the bridge reads the version of the last release. For another version, and with no live call, it gets
-// the archive of that version, checks the signature of the release key, and runs the installer of the archive. The installer restarts the service, and KillMode=process keeps the installer
-// running. Its output goes to bridge.log. A failed install tries again an hour later. Windows does the same with
+// A native update never installs by itself: it waits for a tap on Update (or rebuild_app by voice or from another
+// device), as on the Mac (check_update in src-tauri/src/main.rs). One minute after the start, and then each hour, the
+// bridge reads the version of the last release and keeps it in `readyVersion`, which /front gives to Settings.
+// update(true) gets the archive of that version, checks the signature of the release key, and runs the installer of
+// the archive. The installer restarts the service, and KillMode=process keeps the installer
+// running. Its output goes to bridge.log. Windows does the same with
 // windows/install.ps1, which stops the loop of `yonder serve` and this bridge, and starts them again.
 // rebuild_app calls it too, so the phone or an agent of another computer can update a download now. It gives the version that it installs, or undefined when the copy is up to date.
 let updating = false;
 // Where the versions and the archives come from. YONDER_DOWNLOADS names another server for a check of the update: the
 // archive still needs the signature of the release key.
 const DOWNLOADS = process.env.YONDER_DOWNLOADS ?? "https://download.yonder.so";
+let readyVersion = "";
 // The random ID of this computer, which the update server hashes into a bucket for a slow rollout. The Mac app keeps
 // the same file.
 function installId() {
@@ -9272,6 +9221,7 @@ async function update(now = false) {
   // stays, and does not go back to the release a minute later.
   const latest = accept(answer, have);
   if (!latest) return;
+  if (!now) return void (readyVersion = latest);
   updating = true;
   console.log(`Updating Yonder ${have || "(no version)"} to ${latest}`);
   // The archive of the version, which the release key signed (bridge/signed.ts), and the installer inside it. So the

@@ -57,7 +57,7 @@ const PATHS = new Set(["/mcp", "/token", "/car", "/grok-usage", "/claude-usage",
 // /claude-usage gives the title bar of the Mac the usage of the computer that its environment dropdown picks.
 // /image takes a picture that the user pastes or drops in the chat of an agent of this computer on the Mac. The tools
 // already let the other computer give an agent any task, so a saved picture gives it no more power.
-const PEER_PATHS = new Set(["/mcp", "/conversation", "/summary", "/commands", "/subagents", "/tool", "/canvas", "/media", "/shot", "/favicon", "/claude-usage", "/image"]);
+const PEER_PATHS = new Set(["/version", "/mcp", "/conversation", "/summary", "/commands", "/subagents", "/tool", "/canvas", "/media", "/shot", "/favicon", "/claude-usage", "/image"]);
 // The paths of the keys in Swift of a phone: the car call and the watch (CarCall.swift), and the share sheet
 // (ShareViewController.swift). They have no Face ID, so they get only these, not the yes of an approval or 1Password.
 const CAR_PATHS = new Set(["/mcp", "/car", "/token", "/awake", "/paste", "/log", "/transcript", "/file", "/video"]);

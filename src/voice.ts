@@ -88,7 +88,7 @@ export async function bridgeToken(provider: VoiceProvider = "grok") {
   const secret = await res.json();
   if (!res.ok) throw new Error(secret.error?.message ?? secret.error ?? `The token request failed with status ${res.status}.`);
   // An older bridge ignores `provider` and gives a Grok token, which has no model.
-  if (provider === "openai" && !secret.session?.model) throw new Error("The bridge is too old for an OpenAI call. Restart the bridge, then start the call again.");
+  if (provider === "openai" && !secret.session?.model) throw new Error("Yonder on this computer is too old for an OpenAI call. Update Yonder on this computer, then start the call again.");
   return secret;
 }
 
@@ -405,7 +405,7 @@ export async function startCall(
       void ctx.close();
       callMic = false;
       if (session) session.type = "auto";
-      throw new Error(data.value ? "The bridge is too old for an ElevenLabs call. Restart the bridge, then start the call again." : data.error ?? "The bridge gave no ElevenLabs URL.");
+      throw new Error(data.value ? "Yonder on this computer is too old for an ElevenLabs call. Update Yonder on this computer, then start the call again." : data.error ?? "The bridge gave no ElevenLabs URL.");
     }
     secret = data;
   }
@@ -425,7 +425,7 @@ export async function startCall(
         res instanceof Error
           ? res.message
           : [403, 404].includes(res.status)
-          ? "The bridge is too old for a Claude call. Restart the bridge, then start the call again."
+          ? "Yonder on this computer is too old for a Claude call. Update Yonder on this computer, then start the call again."
           : `The Claude call did not start: ${(await res.text().catch(() => "")) || `status ${res.status}`}`,
       );
     }
@@ -1173,7 +1173,7 @@ export async function startCall(
       // An older bridge has no /speak: the Mac answers 404, and the relay of the phone 403.
       speak: (text) =>
         bridgeFetch("/speak", json({ text })).then((r) =>
-          [403, 404].includes(r.status) ? Promise.reject(new Error("the bridge is too old for a Claude call. Restart the bridge.")) : ok(r).then((r) => r.arrayBuffer()),
+          [403, 404].includes(r.status) ? Promise.reject(new Error("Yonder on this computer is too old for a Claude call. Update Yonder on this computer.")) : ok(r).then((r) => r.arrayBuffer()),
         ),
       play,
       hush,
