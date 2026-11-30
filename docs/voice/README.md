@@ -34,7 +34,7 @@ flowchart LR
 | Grok realtime (xAI) | xAI cloud, with your own key | Built | [Grok](grok.md) |
 | OpenAI, ElevenLabs, Claude | Their cloud, with your own key | Built | [Other cloud models](cloud.md) |
 | Speech on your own computer | Your Mac, Linux PC or phone | Dictation built, local calls planned | [Local speech](local.md) |
-| Pipecat | Your own computer or server | Planned | [Pipecat](pipecat.md) |
+| Pipecat | Your own computer | In the browser of your Mac, a plugin | [Pipecat](pipecat.md) |
 | Your own voice system | Anywhere | Built: any MCP client | [Your own system](custom.md) |
 
 ## Speech to text without a call

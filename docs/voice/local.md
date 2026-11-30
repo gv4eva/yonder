@@ -19,11 +19,10 @@ A video that you attach or record gets its words from `whisper-cli`
 
 ## Local voice calls
 
-A full call with local speech to text and local text to speech is not
-built yet. The plan is a voice module that runs a local model for each
-step, such as Whisper or Parakeet to hear and Kokoro to talk, and calls
-the tools of the bridge as each voice module does. [Pipecat](pipecat.md)
-is the first candidate for it.
+The [Pipecat](pipecat.md) plugin gives a call with local speech in the
+browser of your Mac: Parakeet hears, the Claude brain of Yonder thinks, and
+Kokoro speaks. A local call from the phone app is not built yet. The plan
+is [#32](https://github.com/heyyonder/yonder/issues/32).
 
-Until then, [your own system](custom.md) can do it: any local voice agent
+Also, [your own system](custom.md) can do it: any local voice agent
 that speaks MCP can drive Yonder.
