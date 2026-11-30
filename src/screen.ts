@@ -4,7 +4,7 @@
 export type Needs = { ios?: number; android?: number };
 export type Front = { build: string; needs?: Needs };
 
-// The place of a build in the order of the commits: N of "2.B.N" (version.ts), above the last number of each version
+// The place of a build in the order of the commits: N of "3.0.N" ("2.B.N" before) (version.ts), above the last number of each version
 // 1 ("1.N" and "1.B.N"). So a phone runs a build of version 2 in place of a saved bundle of version 1.
 // An older bridge gives the count as a number.
 export const count = (build?: string | number) => {
@@ -12,7 +12,7 @@ export const count = (build?: string | number) => {
   return (Number(parts.pop()) || 0) + (Number(parts[0]) >= 2 ? 1_000_000 : 0);
 };
 
-// N of "2.B.N", or undefined for a debug app ("0.1.0"), which runs each screen.
+// N of "3.0.N" or "2.B.N", or undefined for a debug app ("0.1.0"), which runs each screen.
 const nOf = (v?: string) => (Number(String(v).split(".")[0]) >= 2 ? Number(String(v).split(".")[2]) : undefined);
 
 // A screen runs only in a phone app that has the last change of the native shell of its platform: a screen can call a

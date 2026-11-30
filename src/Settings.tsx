@@ -38,6 +38,7 @@ import { channel, installed, SCREEN_FROM } from "./front";
 import logo from "./logo.svg?inline";
 
 declare const __BUILD_ID__: string;
+declare const __COMMIT__: string;
 
 const PULL = 64; // The distance in px that starts a refresh.
 
@@ -142,8 +143,8 @@ const macApp = !phone && "__TAURI_INTERNALS__" in window;
 function Avatar({ account }: { account: Account }) {
   return account.avatar ? <img className="avatar" src={account.avatar} alt="" draggable={false} /> : <i className="avatar">{account.email[0].toUpperCase()}</i>;
 }
-// A version "2.B.N" as its commit number N, with the channel: "707 · Dev".
-const versionText = (v: string, c = "") => [v.split(".")[2] ?? v, c && c[0].toUpperCase() + c.slice(1)].filter(Boolean).join(" · ");
+// A version "3.0.N" as its build number N, with the channel and the commit: "1348 · Staging · 77f6f10".
+const versionText = (v: string, c = "", commit = "") => [v.split(".")[2] ?? v, c && c[0].toUpperCase() + c.slice(1), commit].filter(Boolean).join(" · ");
 export function OnOff({ value, onChange, label, title }: { value: boolean; onChange: (on: boolean) => void; label: string; title?: string }) {
   // A theme other than the default draws its own switch. useLook draws it again when the theme changes.
   useLook();
@@ -1247,14 +1248,14 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
               {/* The version of the app, and the state of the source. The app reads the version of the source every 30 seconds.
                   The update is at the top of General, so the user sees it first. */}
               {/* Environment is the bridge and the screen of the computer in use, which update over the air. The app is
-                  the native shell of this device. Each shows only the commit number N of "2.B.N", with its channel,
+                  the native shell of this device. Each shows only the commit number N of "3.0.N", with its channel,
                   as Discord shows its build: the two numbers are meant to differ, and the line under them says if the
                   app is too old ("Versions" in docs/wiki/install.md). A tap copies both full versions. Full
                   versions with different middle numbers, as "2.104.707" and "2.98.645", make the phone look out of date. */}
               <div className="group">
                 <button className="row nav" onClick={copyVersions}>
                   <span>Yonder</span>
-                  <span className="value">{versionsCopied ? "Copied" : versionText(__BUILD_ID__, channel)}</span>
+                  <span className="value">{versionsCopied ? "Copied" : versionText(__BUILD_ID__, channel, __COMMIT__)}</span>
                 </button>
                 {app && (
                   <button className="row nav" onClick={copyVersions}>

@@ -263,10 +263,10 @@ try {
   assert(a === "" && b.includes("toggle-call"), "/call starts or ends the call in the newest window only");
   for (const reader of [older, newer]) (await reader).cancel();
 
-  // The version "2.B.N" (version.ts), and the commit count N alone for an older screen.
+  // The version "3.0.N" (version.ts), and the commit count N alone for an older screen.
   const full = await fetch(`http://127.0.0.1:${PORT}/version?full`).then((r) => r.json());
   const n = await fetch(`http://127.0.0.1:${PORT}/version`).then((r) => r.json());
-  assert(/^2\.\d+\.\d+$/.test(full) && n === Number(full.split(".")[2]), `/version gives ${full}, and ${n} with no full`);
+  assert(/^3\.0\.\d+$/.test(full) && n === Number(full.split(".")[2]), `/version gives ${full}, and ${n} with no full`);
 
   // The Steer row: off by default, and a POST turns it on.
   const steer = (init?: RequestInit) => fetch(`http://127.0.0.1:${PORT}/steer`, init).then((r) => r.json());
