@@ -43,7 +43,7 @@ import { handoffText } from "./handoff";
 import { check as checkScreen, DEFAULT as DEFAULT_SCREEN, fork as forkScreen, refreshRules, importScreen, lastError, list as listScreens, rename as renameScreen, markBad, remove as removeScreen, read as readScreen, SAMPLES as SCREEN_SAMPLES, screensRoot, starter, take as takeScreen, tryPage, versions as screenVersions, watch as watchScreens, type Look } from "./ui";
 import { syncer } from "./sync";
 import * as People from "./people";
-import { check as checkLink, isIssueLink, issue as issueOf, parse as parseLink, prune as pruneNonces } from "./link";
+import { check as checkLink, isIssueLink, isLink, issue as issueOf, parse as parseLink, prune as pruneNonces } from "./link";
 import { type AgentName, callName, type Naming, prOf, stripNoun, swap, voiceRef } from "../src/names";
 // The compiled bridge of a downloaded app carries a copy of the README for about_yonder. CLAUDE.md and the wiki stay out
 // of the public download, because they name the owner, the city and the servers. From source, the bridge reads them.
@@ -8946,7 +8946,11 @@ Bun.serve({
       const start = url.pathname === "/link/start";
       const model = state.defaultModel !== "auto" ? state.defaultModel : state.models[0] === state.models[1] ? state.models[0] : "auto";
       for (const [key, at] of linkSheets) if (Date.now() - at > 10 * 60_000) linkSheets.delete(key);
-      if (isIssueLink(link)) {
+      // The page gives each yonder:// link that it does not handle itself (src/NewTask.tsx), so that a screen older
+      // than this bridge opens a new kind of task link. 404 tells the page that the link is no task link: it shows
+      // nothing. 403 is a task link that the bridge refuses: the page says so.
+      if (!isIssueLink(link) && !isLink(link)) res = Response.json({ error: "not a task link" }, { status: 404 });
+      else if (isIssueLink(link)) {
         // An issue link (the Open in Yonder button of an issue) has no signature and no nonce, so its sheet is kept by its address, and the bridge
         // writes the name and the prompt. The workspace is the one with the name of the repository, else Clef picks it.
         let gh: ReturnType<typeof issueOf> | undefined;

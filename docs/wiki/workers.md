@@ -1798,6 +1798,15 @@ What changes with two people or more:
   before, and judges the time stamp at the time of that check.
 - A test link: `bun bridge/link.ts make <key file> <source> <folder>
   <name> <prompt>`.
+- The page does not know the kinds of task links. It gives each
+  `yonder://` link that it does not handle itself to `/link` (not an
+  agent link and not a pairing link), and the bridge decides: the card
+  data for a task link, 403 for a task link that it refuses, which the
+  page says, and 404 for a link that is no task link, which the page
+  drops with no notice. Why: the Mac keeps an older screen while a box
+  has text or a call is live, and the first issue link did nothing on a
+  screen from before it. The bridge is never older than the screen, so a
+  new kind of task link needs no newer screen.
 - The "Open in Yonder" button at the top of each issue of this
   repository (`.github/workflows/open-in-yonder.yml` puts it there) links
   to `https://yonder.so/issue/<owner>/<repo>/<number>/`, which sends the
