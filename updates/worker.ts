@@ -1,11 +1,12 @@
 // The update server of Yonder at https://updates.yonder.so: GET /<channel>/<platform>?id=<install ID>&v=<version>.
+// &want=<version> asks for one version that the user picked in Settings, instead of the newest (`wanted` in pick.ts).
 // The Mac gets the JSON of the Tauri updater (the shape of latest.json, with "rollback" in notes), and Linux, Windows
 // and Android get the version as text (pick.ts). 404: no such channel or platform, so the client asks the static file
 // of download.yonder.so. 204: no update. The state and the Mac signatures are in the R2 bucket "yonder-downloads".
 // The same worker answers download.yonder.so (downloads): it sends each file to its GitHub release, and makes
 // latest.json and latest-<platform>.txt from the state. A file of a version before FIRST comes from the bucket.
 // Deploy it with `bun run deploy-updates`. See "Update server" in docs/wiki/install.md.
-import { newer, pick, text, type Platform, type State } from "./pick";
+import { newer, pick, text, wanted, type Platform, type State } from "./pick";
 
 type Bucket = { get(key: string): Promise<{ json<T>(): Promise<T> } | null> };
 type Env = { BUCKET: Bucket };
@@ -78,9 +79,13 @@ export default {
     const state = await readState(env);
     const feed = state[channel]?.[platform as keyof State[string]];
     if (!feed) return new Response("No such feed.\n", { status: 404, headers });
-    const chosen = pick(feed, url.searchParams.get("id"), url.searchParams.get("v"));
+    const want = wanted(url.searchParams.get("want"));
+    const chosen = pick(feed, url.searchParams.get("id"), url.searchParams.get("v"), want);
     if (!chosen) return new Response(null, { status: 204, headers });
+    // shortcut: the server does not check that a picked Linux or Windows version has an archive. The bridge then
+    // shows the 404 of the download on Update. Check the GitHub release here if users pick versions often.
     if (platform !== "mac") return new Response(text(chosen), { headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
-    return (await macFeed(env, chosen.version, chosen.rollback ? "rollback" : undefined)) ?? new Response("No signature for this version.\n", { status: 404, headers });
+    // A picked version with no signature is no update (204), not a 404: on a 404 the Mac asks latest.json, the newest.
+    return (await macFeed(env, chosen.version, chosen.rollback ? "rollback" : undefined)) ?? new Response(want ? null : "No signature for this version.\n", { status: want ? 204 : 404, headers });
   },
 };

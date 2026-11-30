@@ -22,6 +22,9 @@ Yonder runs on Windows 10 and 11.
   itself. **Settings › General** then says that the version is ready:
   click **Update** there, or run `yonder update`. The **Update** button
   installs only an update that the release key signed.
+- To stay on one build, type its number in **Settings › General ›
+  Build**, such as 1390. Clear the field to get each new build again.
+  `yonder update` always installs the newest version.
 - For dictation, press Windows + H in the prompt box.
 - The `yonder` command works as on Linux: `open`, `pair`, `update`,
   `restart`, `logs` and `uninstall`.

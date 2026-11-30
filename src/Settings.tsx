@@ -179,7 +179,8 @@ export function OnOff({ value, onChange, label, title }: { value: boolean; onCha
 // `custom` control, from `parts`. Rows with the same `group` share one box, with the help of the last one under it. So a
 // new setting is one entry of the schema, with no new build, as the Settings of VS Code.
 function SchemaRows({ schema, section, parts = {}, onSet }: { schema: Setting[]; section: string; parts?: Record<string, ReactNode>; onSet: (key: string, value: unknown) => void }) {
-  const shown = schema.filter((s) => s.section === section && !(s.only === "phone" && !phone) && !(s.only === "mac" && !macApp));
+  // A copy built from the source (channel "dev") updates from its source, so a picked build does nothing there.
+  const shown = schema.filter((s) => s.section === section && !(s.only === "phone" && !phone) && !(s.only === "mac" && !macApp) && !(s.key === "build" && channel === "dev"));
   const boxes: Setting[][] = [];
   for (const s of shown) {
     const last = boxes.at(-1);
@@ -232,7 +233,7 @@ function SchemaControl({ s, onSet }: { s: Setting; onSet: (key: string, value: u
   const number = s.control === "number";
   const list = s.control === "list";
   return (
-    <input className="field-input" type={number ? "number" : "text"} min={s.min} max={s.max} step={s.step} aria-label={s.label} autoCorrect="off" autoCapitalize="off" spellCheck={false}
+    <input className="field-input" type={number ? "number" : "text"} min={s.min} max={s.max} step={s.step} placeholder={s.placeholder} aria-label={s.label} autoCorrect="off" autoCapitalize="off" spellCheck={false}
       value={list ? (Array.isArray(draft) ? draft.join(", ") : "") : String(draft ?? "")}
       onChange={(e) => setDraft(list ? e.target.value.split(",").map((x) => x.trim()) : e.target.value)}
       onBlur={() => set(number ? Number(draft) : list ? (draft as string[]).filter(Boolean) : draft)} />

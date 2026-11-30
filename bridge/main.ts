@@ -573,6 +573,8 @@ const SETTINGS: Record<string, { fallback: unknown; ok: (v: any) => boolean }> =
   mode: { fallback: "bypassPermissions", ok: (v) => MODES.includes(v) && v !== "plan" },
   sumUp: { fallback: true, ok: isBool },
   steer: { fallback: false, ok: isBool },
+  // The version of Yonder that the update server gives this copy (`wanted` in updates/pick.ts): "" for the newest, else N or "3.0.N".
+  build: { fallback: "", ok: (v) => typeof v === "string" && /^(\d+|\d+\.\d+\.\d+)?$/.test(v) },
   agentName: {
     fallback: { one: "agent", many: "agents" },
     ok: (v) => !!v && typeof v === "object" && [v.one, v.many].every((w) => typeof w === "string" && !!w.trim()) && (v.icon === undefined || typeof v.icon === "string"),
@@ -9340,14 +9342,17 @@ async function update(now = false) {
   // rollback. 204 is no update. With no answer, the static file of the copies from before it; the query gets past
   // the cache of Cloudflare.
   const platform = WINDOWS ? "windows" : "linux";
+  // `build`: the version that the user picked in Settings. latest-<platform>.txt gives only the newest, so a pick asks
+  // only the server.
+  const want = config().build ?? "";
   const answer =
-    (await fetch(`${UPDATES.server}/${updateChannel()}/${platform}?id=${installId()}&v=${have}`).then((r) => (r.status === 204 ? "" : r.ok ? r.text() : undefined), () => undefined)) ??
-    (await fetch(`${DOWNLOADS}/latest-${platform}.txt?${Date.now()}`).then((r) => (r.ok ? r.text() : undefined), () => undefined));
+    (await fetch(`${UPDATES.server}/${updateChannel()}/${platform}?id=${installId()}&v=${have}&want=${encodeURIComponent(want)}`).then((r) => (r.status === 204 ? "" : r.ok ? r.text() : undefined), () => undefined)) ??
+    (want ? undefined : await fetch(`${DOWNLOADS}/latest-${platform}.txt?${Date.now()}`).then((r) => (r.ok ? r.text() : undefined), () => undefined));
   if (answer === undefined) throw new Error(`${DOWNLOADS} gave no version.`);
   // Only a newer version, or an older one that the server marks as a rollback: a test install from $env:YONDER_ZIP
   // stays, and does not go back to the release a minute later.
   const latest = accept(answer, have);
-  if (!latest) return;
+  if (!latest) return void (readyVersion = "");
   if (!now) return void (readyVersion = latest);
   updating = true;
   console.log(`Updating Yonder ${have || "(no version)"} to ${latest}`);

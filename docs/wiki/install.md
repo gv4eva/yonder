@@ -82,6 +82,15 @@ Linux and Windows, and the Android APK.
 - **An install takes an older version only with the rollback mark** (`version_comparator` in
   `src-tauri/src/main.rs`, `accept` in `updates/pick.ts`). The Mac can go back only to a version whose signature
   the server has. Android cannot go back to an older APK, so `rollback` refuses Android: use `halt` there.
+- **A click on Update asks the server again, and installs the version of that answer.** The Mac downloaded the
+  first version that it saw and installed that download at the click, hours later. The restart then showed the next
+  update at once: 3.0.1391, then 3.0.1397 on the same click. A newer answer now stops the old download.
+- **A build that the user picks (`build` in config.json) comes before the rollout, the stop switch and the
+  rollback, but not under the minimum.** The user chose it. A pick under the minimum would move the install up and
+  down, because the minimum always gives the version out now.
+- **A picked Mac version with no signature gets 204, not 404.** On a 404 the Mac asks `latest.json`, the newest
+  version. A copy with a pick never asks the static files, for the same reason.
+- **A copy built from the source hides the pick.** It updates from its source (`rebuild_app`).
 - **The answers carry `Cache-Control: no-store`.** So a browser never gives an old DMG after a release, and a
   release needs no purge of the cache.
 

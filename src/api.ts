@@ -20,7 +20,7 @@ export type CallState = { phase: string; since?: number; muted: boolean; availab
 // One setting of the schema of the Settings (bridge/settings/), with its value, and one section, a page of the Settings.
 export type Setting = {
   key: string; label: string; section: string; control: string; type?: string; default?: unknown; store?: "config" | "phone" | "claude" | "keys"; help?: string; words?: string;
-  group?: string; options?: { value: string; label: string }[]; min?: number; max?: number; step?: number; component?: string; only?: "phone" | "mac"; value?: unknown;
+  group?: string; options?: { value: string; label: string }[]; min?: number; max?: number; step?: number; component?: string; only?: "phone" | "mac"; placeholder?: string; value?: unknown;
 };
 export type Section = { id: string; name: string; icon: string; only?: "phone" | "mac"; superuser?: boolean; home?: boolean };
 export type Turn = { who: string; text: string; [more: string]: unknown };
