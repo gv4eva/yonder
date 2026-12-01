@@ -3104,6 +3104,7 @@ html[data-bubbles="off"] .convo .user-media .media.stack {
 }
 .viewer-close,
 .viewer-save,
+.viewer-reveal,
 .viewer-pin {
   position: absolute;
   top: calc(env(safe-area-inset-top) + 8px);
@@ -3201,6 +3202,41 @@ html[data-phone] .player > span {
 /* The ↓ that saves the picture sits left of the ×. */
 .viewer-save {
   right: calc(env(safe-area-inset-right) + 52px);
+}
+/* The folder that shows the file in Finder sits left of the ↓, on a computer only. */
+.viewer-reveal {
+  right: calc(env(safe-area-inset-right) + 96px);
+}
+/* A sound or a PDF of this computer, with the folder that shows it in Finder after it. */
+:is(.convo, .shown) .media .with-reveal {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+:is(.convo, .shown) .media .with-reveal:has(audio) {
+  width: 100%;
+}
+:is(.convo, .shown) .media .with-reveal audio {
+  flex: 1;
+  min-width: 0;
+}
+:is(.convo, .shown) .media .reveal {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 14px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+:is(.convo, .shown) .media .reveal:hover {
+  background: var(--hover);
+  color: var(--text);
 }
 :is(.convo, .shown) .media audio {
   width: 100%;
