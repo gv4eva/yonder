@@ -2482,6 +2482,9 @@ async function lastTurn(cwd: string, sessionId: string) {
   turn.prompt = events.find((e) => e.type === "last-prompt")?.lastPrompt ?? "";
   const flagged = classified(events);
   for (const event of events) {
+    // A compaction that is newer than the last answer sets the context use. Else the app shows the use from before
+    // the compaction until the next answer.
+    if (event.subtype === "compact_boundary") turn.used ||= event.compactMetadata?.postTokens ?? 0;
     if (event.type !== "assistant") continue;
     turn.at ||= Date.parse(event.timestamp) || 0;
     turn.used ||= event.message?.usage ? used(event.message.usage) : 0;
@@ -2538,6 +2541,7 @@ const named = (w: Worker) =>
       `When a word of the name is wrong, or the task changes so that the name does not fit the task of the user, ` +
       `call rename_worker with worker "${w.num}" and a new name of two to six words. ` +
       'A task about one pull request has the name "PR <number> - <its topic in one or two words>", such as "PR 359 - Date picker". ') +
+  `To know how much context you use, call get_worker with worker "${w.num}": its context has the tokens used and the window. ` +
   `To change your own effort, model, mode or profile when the user asks, call message_worker with worker "${w.num}", ` +
   'the new value, and the message "." as your last step. Your turn then continues on the new value. ' +
   // Else an agent writes "I close myself now" and stays open.
