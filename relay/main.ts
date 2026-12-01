@@ -11,21 +11,31 @@
 //                  discovery paths with the id inside, such as /.well-known/oauth-protected-resource/<id>/mcp. The relay
 //                  ends HTTPS for these requests, so it can read them. They are not end to end encrypted.
 // To the bridge, a binary frame starts with the number of the phone (4 bytes). Text frames are control
-// messages: {"open":n} and {"close":n} from the relay, {"close":n,"reason":"..."} and "ping" from the bridge.
+// messages: {"open":n} and {"close":n} from the relay, {"close":n,"reason":"..."} and "ping" from the bridge, and
+// {"next":bytes} from both before a large frame (see allow).
 // A request of the connector is one text frame {"http":n,"method","path","origin","headers","body"}, and the bridge
 // answers with one text frame {"http":n,"status","headers","body"}. The bodies are text: the connector sends JSON,
 // forms and HTML only.
 import type { ServerWebSocket } from "bun";
 import { connect, type SecureClientSessionOptions } from "node:http2";
 
-// seen: the time of the last ping of a bridge. device: the end of the public key of a phone, for the statistics.
+// seen: the time of the last frame of a bridge, or later while a large frame of it is on its way. device: the end of
+// the public key of a phone, for the statistics.
 // country: the country of the socket, from the header of Cloudflare. The relay never sends the IP address, the city or
 // the position.
 type Peer = { room: string; id: number; host: boolean; seen: number; connector?: string; device?: string; app?: string; country?: string };
 
 // The bridge pings every 3 seconds. A Mac that sleeps sends nothing, but its socket can stay open for minutes.
-// So a bridge with no ping for 15 seconds is offline, and the phones show it.
+// So a bridge with no frame for 15 seconds is offline, and the phones show it.
 const SILENT = 15_000;
+
+// A frame arrives only when it is complete, and the pings and the pongs wait behind it. On a slow link a frame of 1 MB
+// takes a minute or more. So each side sends {"next":bytes} before a frame of LARGE bytes or more, and the other side
+// waits that long before it counts the silence: at 8 KB a second, about half of the slowest link we measured.
+// `allow` gives the new end of the wait, 2 minutes ahead at most, the time that a request of the phone lives. So a
+// socket that dies under a large frame still closes. bridge/relay.ts uses these too.
+export const LARGE = 16_384;
+export const allow = (until: number, bytes: number) => Math.min(Math.max(until, Date.now()) + bytes / 8, Date.now() + 120_000);
 
 // A phone that knows the room cannot act as the Mac, because only the Mac knows the token. bridge/relay.ts imports this
 // function for the QR code. Docker builds the relay from this folder only, so the relay imports nothing of the bridge.
@@ -170,12 +180,16 @@ export function serveRelay(port: number, { rooms, tap, silent = SILENT, push = p
   // The room of each connector id, and the requests of the connectors that wait for the answer of their bridge.
   const connectors = new Map<string, string>();
   const waiting = new Map<number, { room: string; done: (res: Response) => void }>();
-  // The bridge of the room, if it pinged in time.
+  // The bridge of the room, if it sent a frame in time.
   const live = (room: string) => {
     const host = hosts.get(room);
     return host && Date.now() - host.data.seen < silent ? host : undefined;
   };
   let next = 0;
+  const toMac = (mac: ServerWebSocket<Peer>, data: string | Uint8Array) => {
+    if (data.length >= LARGE) mac.send(JSON.stringify({ next: data.length }));
+    mac.send(data);
+  };
   // A request of a Claude connector goes to its bridge over the open socket of the bridge, so it needs no new
   // connection to the computer.
   async function forward(id: string, req: Request, url: URL) {
@@ -189,7 +203,7 @@ export function serveRelay(port: number, { rooms, tap, silent = SILENT, push = p
       const timer = setTimeout(() => done(text(504, "The computer did not answer in time.")), CONNECTOR_TIME);
       const done = (res: Response) => (clearTimeout(timer), waiting.delete(n), resolve(res));
       waiting.set(n, { room, done });
-      mac.send(JSON.stringify({ http: n, method: req.method, path: url.pathname + url.search, origin: `https://${req.headers.get("host")}`, headers, body }));
+      toMac(mac, JSON.stringify({ http: n, method: req.method, path: url.pathname + url.search, origin: `https://${req.headers.get("host")}`, headers, body }));
     });
   }
   return Bun.serve<Peer>({
@@ -241,6 +255,8 @@ export function serveRelay(port: number, { rooms, tap, silent = SILENT, push = p
       },
       message(ws, msg) {
         const { room, id, host } = ws.data;
+        // Each frame of the bridge shows that it is alive, not only a ping.
+        if (host) ws.data.seen = Math.max(ws.data.seen, Date.now());
         if (!host) {
           if (typeof msg === "string") return;
           const mac = live(room);
@@ -249,17 +265,17 @@ export function serveRelay(port: number, { rooms, tap, silent = SILENT, push = p
           const out = new Uint8Array(4 + msg.length);
           new DataView(out.buffer).setUint32(0, id);
           out.set(msg, 4);
-          mac.send(out);
+          toMac(mac, out);
         } else if (typeof msg !== "string") {
           tap?.(msg.subarray(4));
           const phone = phones.get(new DataView(msg.buffer, msg.byteOffset).getUint32(0));
           if (phone?.data.room === room) phone.send(msg.subarray(4));
         } else if (msg === "ping") {
-          ws.data.seen = Date.now();
           ws.send("pong");
         } else {
           try {
-            const { close, reason, http, status, headers, body } = JSON.parse(msg);
+            const { close, reason, http, status, headers, body, next } = JSON.parse(msg);
+            if (typeof next === "number") ws.data.seen = allow(ws.data.seen, next);
             // Only the bridge of the room answers a request of its connector.
             const req = waiting.get(http);
             if (req?.room === room) {
