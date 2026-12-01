@@ -1900,6 +1900,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                 <small>{t.busy ? "Installing…" : t.error ?? t.about}</small>
               </span>
               {!t.busy && t.path && t.skill && <span className="value">Installed</span>}
+              {t.busy && <span className="value spin"><Icon name="refresh" size={14} /></span>}
               <Icon name="forward" size={16} />
             </button>
           ))}
@@ -1927,6 +1928,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                       {tool.error && <small>{tool.error}</small>}
                     </span>
                     {!tool.busy && !(tool.path && tool.skill) && <button onClick={() => install(tool)}>Install</button>}
+                    {tool.busy && <span className="value spin"><Icon name="refresh" size={14} /></span>}
                   </div>
                   {tool.folder && (
                     <div className="row">

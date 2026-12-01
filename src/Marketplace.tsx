@@ -29,6 +29,12 @@ const own = (e: Entry) =>
 // The iPhone lists a theme that is not built in only when it is a style: an app of the App Store downloads no page. An
 // orb is data, so each phone lists it.
 const listed = (e: Entry) => e.kind !== "theme" || own(e) || android || !phone || !(e.theme.screen || e.theme.files.some((f) => f.name === "page.html"));
+// The turning icon of an install in progress. The bridge reports no percent, so the icon only shows that it works.
+const SPIN = (
+  <span className="spin" role="img" aria-label="Installing">
+    <Icon name="refresh" size={14} />
+  </span>
+);
 const KINDS = { theme: "Themes", sounds: "Sounds", orb: "Orbs", speech: "Speech" };
 const value = (key: string) => localStorage.getItem(key);
 // Sets each key of a choice (the sounds or the orb), or the default for null, and gives the values before, for Back. A
@@ -306,7 +312,7 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
       const on = st === "" && inUseOf(e) === sourceOf(e);
       return (
         <button className={on ? "market-get" : "market-get primary"} disabled={on || !!busy || (st !== "" && st !== "install")} onClick={() => get(e)}>
-          {busy === e.id || st === "busy" ? "…" : on ? "In use" : st === "install" ? "Install" : "Use"}
+          {busy === e.id || st === "busy" ? SPIN : on ? "In use" : st === "install" ? "Install" : "Use"}
         </button>
       );
     }
@@ -315,7 +321,7 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
     const on = pack ? packInUse(pack, value, soundPacks()) : e.kind === "orb" ? screen === orbFor(value("orb"), orbs()).name : e.kind === "theme" && screen === inUse;
     return (
       <button className={on ? "market-get" : "market-get primary"} disabled={on || !!busy} onClick={() => get(e)}>
-        {busy === e.id ? "…" : on ? "In use" : screen ? "Use" : "Install"}
+        {busy === e.id ? SPIN : on ? "In use" : screen ? "Use" : "Install"}
       </button>
     );
   };
