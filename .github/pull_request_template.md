@@ -14,7 +14,7 @@
 
 ## Screenshots or recordings
 
-<!-- Only for a change that you can see: before and after. -->
+<!-- Required for each change that you can see on a screen: a screenshot or a recording, before and after. Write "No visible change" if there is none. -->
 
 ## Issue
 
@@ -24,5 +24,6 @@ Closes #
 
 - [ ] One change, against `dev`.
 - [ ] The [checks](https://github.com/heyyonder/yonder/blob/dev/CONTRIBUTING.md#run-the-checks) pass on my computer.
+- [ ] A screenshot or a recording shows each visible change, or the change has no visible part.
 - [ ] The [docs](https://github.com/heyyonder/yonder/blob/dev/CONTRIBUTING.md#update-the-docs) tell the new behavior, if the behavior changed.
 - [ ] No keys, tokens or private data in the diff or the screenshots.
