@@ -75,6 +75,13 @@ address. The last section is the connector for the Claude app. The code: `bridge
 - **The address is not the lock: the token is the only lock on the agents.** The bridge is an OAuth 2.1
   authorization server. `remote.json` keeps only the hash of each token, and each answer has `no-store`. The token
   does not expire, because there are no refresh tokens: `connect_claude` with `revoke` ends each token.
+- **Add to Claude uses a link of claude.ai that fills in Add custom connector, and it ends in `#no_universal_links`.**
+  Anthropic does not document the link, so it can stop working. The Claude app on the iPhone takes the plain link but
+  opens no form for it. With the ending, the form opens filled in.
+- **The MCP page asks for Face ID or Touch ID each time that it opens, and makes no code before a yes.** A person who
+  picks up the open app must not connect a Claude app to the computer. An app with no check (Linux, Windows, an older
+  app) and a phone with no passcode open the page with none. The `connect_claude` tool has no such check, because the
+  voice agent and the agents use it.
 - **The open code goes to the phones as a push when the page of Claude opens.** The user stays in Claude. Only Yonder
   makes a code, so a stranger who opens the page with no open code sends nothing.
 - **Each tool has MCP annotations (`READ_ONLY` and `DESTRUCTIVE` in `bridge/main.ts`).** MCP takes a tool with no
