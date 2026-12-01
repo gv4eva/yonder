@@ -16,7 +16,7 @@ import { basename, delimiter, dirname, extname, isAbsolute, join, normalize, res
 import { pathToFileURL } from "node:url";
 import { dlopen } from "bun:ffi";
 import { clipboardFiles } from "./clipboard";
-import { closePanel, closePanels, openPanel, panelStep } from "./panel";
+import { closePanel, closePanels, openPanel, panelStep, watchScreen } from "./panel";
 import { findMedia, keepPages, keepShown, type Media, serve, shown, uncut } from "./media";
 import { signed as signedRelease } from "./signed";
 import { logApproval, MAX_BYTES, openCanvas, parseElapsed } from "./canvas";
@@ -2318,17 +2318,18 @@ async function typeIn(w: Worker, text: string) {
   // An open panel of the app (bridge/panel.ts) hides the prompt box, and its terminal would take the keys.
   await closePanel(w.id);
   const since = Date.now();
-  const decoder = new TextDecoder();
-  let screen = "";
+  const screen = watchScreen(120, 40);
   const proc = Bun.spawn([CLAUDE, "attach", w.sessionId.slice(0, 8)], {
     cwd: w.path,
     env: { ...envOf(profileOf(w.profile)), TERM: "xterm-256color" },
-    terminal: { cols: 120, rows: 40, data: (_t, d) => void (screen += decoder.decode(d, { stream: true })) },
+    terminal: { cols: 120, rows: 40, data: (_t, d) => screen.write(d) },
   });
   try {
-    // The prompt box is ready when the line under it shows.
-    for (let i = 0; i < 40 && !screen.includes("for agents"); i++) await Bun.sleep(200);
-    if (!screen.includes("for agents")) throw new Error("the prompt box of the session did not show");
+    // The prompt box is ready when the screen shows it. The words of the line under it do not tell: Claude Code writes
+    // "← for agents" there with no other agent, and "← 5 agents" with five, so a wait for the words never ended.
+    let ready = false;
+    for (let i = 0; i < 40 && !(ready = await screen.box()); i++) await Bun.sleep(200);
+    if (!ready) throw new Error("the prompt box of the session did not show");
     await Bun.sleep(300);
     // A space at the end closes the menu of an @ file or a path in the last word.
     const keys = `${text} `;
@@ -2353,6 +2354,7 @@ async function typeIn(w: Worker, text: string) {
     return false;
   } finally {
     proc.kill();
+    screen.end();
   }
 }
 

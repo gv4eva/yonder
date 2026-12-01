@@ -41,6 +41,9 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
   box, Esc stops the turn of the agent, and text becomes a message. The prompt box is a line that starts with `❯` under
   a rule. A panel is the lines under the last rule. A message to the agent closes its panel first, and a panel with no
   request for a minute closes.
+- **A typed message (`typeIn`) waits for the prompt box on the screen, not for the words of the line under it.**
+  Claude Code writes "← for agents" there with no other agent, and "← 5 agents" with five. A wait for the words never
+  ended with a second agent open: each message to a running agent took 8 seconds and then went to the queue.
 - **A tap on a line moves the choice one line at a time, then Enter,** because Claude Code has no key for "go to this
   line". Each key that the last line of a panel names is a button.
 - **`/model` and `/effort` have no card, and the app does not send them.** Their panel sets the default of each new

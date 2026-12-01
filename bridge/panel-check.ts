@@ -1,6 +1,6 @@
 // Check how the bridge reads a panel of Claude Code from a screen (read in panel.ts): `bun run check-panel`. It uses no
 // session and no credits. The rows are from real screens of Claude Code 2.1.333.
-import { read } from "./panel";
+import { promptBox, read } from "./panel";
 const ok = (c: unknown, what: string) => { if (!c) throw new Error(`FAIL: ${what}`); console.log(`ok: ${what}`); };
 const rule = (c: string) => c.repeat(100);
 
@@ -34,4 +34,10 @@ ok(box2.input, "a box takes text");
 ok(box2.lines.map((l) => l.text).join("|") === "Directory path|../other", "the frame of a box goes, and its text stays as a line");
 const config = read([rule("▔"), "  Settings  Status   Config", "  ❯ Auto-compact      on", "  ↓ to navigate · ↑ to switch tabs · Esc to go back"]);
 ok(config.hints.map((h) => h.label).join() === "↓,↑,Go back" && config.hints[0].keys === "\x1b[B", "one arrow is its own label");
+// The prompt box, for a typed message (typeIn in main.ts): the line under it changes with the number of other agents.
+const idle = (under: string) => ["❯ Reply with the single word: ok", "⏺ ok", "✻ Cooked for 4s · done 9:20 AM", `${"─".repeat(100)} Bench 0 ─`, "❯ ", rule("─"), "  Haiku 5.5 | low", under];
+ok(promptBox(idle("  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents")), "the prompt box shows with no other agent");
+ok(promptBox(idle("  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← 5 agents")), "the prompt box shows with five other agents");
+ok(promptBox(idle("  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent · esc to interrupt")), "the prompt box shows while the agent runs");
+ok(!promptBox([rule("▔"), "  MCP servers", "  ❯ ✔ claude.ai Figma   50 tools", "  ↑/↓ to navigate · Enter to view · Esc to close"]), "a panel is not the prompt box");
 console.log("panel-check passed");
