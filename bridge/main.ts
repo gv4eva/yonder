@@ -34,8 +34,9 @@ import { inTab, itemIn, itemOf, REF, runWith, siteFits, startVault, type Values 
 import { elevenToken, speak } from "./eleven";
 import { appTool, brainRoute, hangUp, startBrain } from "./brain";
 import { voicePlugins, voiceRoute } from "./voice-plugins";
+import { fits, forgetPlugin, pluginSettings, setEnvLine, setPluginValue } from "./plugin-settings";
 import { addedCli, CLIS, type Found, grokLimits, inspect, locate, run, sessionOf, steps as runSteps, type Turn as CliTurn } from "./runtimes";
-import { hostTools, installTool, toolsInfo } from "./tools";
+import { hostTools, installTool, removeTool, toolsInfo, updateTool } from "./tools";
 import { answer, install as installRun, loginOf, logins, type SignIn, signedOut, signIn, stopLogin } from "./runtimes/logins";
 import { type Added, BUILT_IN, install, registry } from "./runtimes/acp/registry";
 import { acpHost } from "./runtimes/acp/client";
@@ -625,12 +626,7 @@ const keybindings = (): Record<string, unknown> => {
 // True when a value fits the type of its setting, and the check of SETTINGS for a key that the bridge uses.
 const fitsSetting = (s: Setting, v: any) => {
   // A key with no type, such as agentName, uses the check in SETTINGS.
-  const typed = s.type === "boolean" ? typeof v === "boolean"
-    : s.type === "number" ? typeof v === "number" && Number.isFinite(v) && !(v < (s.min ?? -Infinity)) && !(v > (s.max ?? Infinity))
-    : s.type === "enum" ? !!s.options?.some((o) => o.value === v)
-    : s.type === "list" ? Array.isArray(v) && v.every((x) => typeof x === "string")
-    : s.type === "string" ? typeof v === "string"
-    : !s.type && !!SETTINGS[s.key]?.ok(v);
+  const typed = s.type ? fits(s, v) : !!SETTINGS[s.key]?.ok(v);
   return typed && (!SETTINGS[s.key] || SETTINGS[s.key].ok(v));
 };
 // The update channel of this copy: production, or staging with `"channel": "staging"` in config.json, for a tester. One
@@ -7900,10 +7896,7 @@ let relay = joinRelay(dotenv("YONDER_RELAY") ?? DEFAULT_RELAY);
 async function setRelay(url: string) {
   url = url.trim().replace(/\/+$/, "");
   if (url && !/^wss?:\/\/[^\s/?#]+(\/[^\s?#]*)?$/.test(url)) throw new Error("The relay must be a wss:// address.");
-  const file = join(CONFIG, ".env");
-  const lines = (existsSync(file) ? readFileSync(file, "utf8") : "").split("\n").filter((l) => !l.startsWith("YONDER_RELAY="));
-  if (url && url !== DEFAULT_RELAY) lines.splice(lines.at(-1) === "" ? -1 : lines.length, 0, `YONDER_RELAY=${url}`);
-  writeFileSync(file, lines.join("\n"), { mode: 0o600 });
+  setEnvLine(CONFIG, "YONDER_RELAY", url === DEFAULT_RELAY ? "" : url);
   await relay?.stop("The relay changed");
   relay = joinRelay(url || DEFAULT_RELAY);
 }
@@ -8724,7 +8717,10 @@ Bun.serve({
       const all = settingsSchema();
       const body = req.method === "POST" ? await req.json() : undefined;
       const one = body && all.find((s) => s.key === body.key && (s.store === "config" || s.store === "claude" || s.store === "keys"));
-      if (body && (!one || !fitsSetting(one, body.value))) res = Response.json({ error: `${String(body.key)} cannot be ${JSON.stringify(body.value)}.` }, { status: 400 });
+      // A row of a plugin (bridge/plugin-settings.ts) writes only plugins.<id> of config.json, or its own line of .env.
+      const plugin = typeof body?.key === "string" && body.key.startsWith("plugin:");
+      if (plugin && !setPluginValue(CONFIG, PLUGINS, body.key, body.value, (change) => (editJson(CONFIG_FILE, change), save()))) res = Response.json({ error: `${body.key} cannot have this value.` }, { status: 400 });
+      else if (body && !plugin && (!one || !fitsSetting(one, body.value))) res = Response.json({ error: `${String(body.key)} cannot be ${JSON.stringify(body.value)}.` }, { status: 400 });
       else {
         if (one?.store === "claude") {
           // A key of settings.json of Claude Code, in each of its config folders. A switch with `on` writes that value, and
@@ -8759,7 +8755,9 @@ Bun.serve({
         const values = all.filter((s) => s.store === "config" || s.store === "claude" || s.store === "keys").map((s) => [s.key, s.store === "claude" ? (s.on === undefined ? (claude[s.key] ?? s.default) : !!claude[s.key])
           : s.store === "keys" ? (keys[s.key] ?? c[s.key] ?? s.default)
           : s.key === "computerName" ? computerName(CONFIG) : s.key in SETTINGS ? (state as Record<string, unknown>)[s.key] : (c[s.key] ?? s.default)]);
-        res = Response.json({ sections, schema: all.map((s) => (s.key === "sync" ? { ...s, help: sync.note() } : s)), values: Object.fromEntries(values) });
+        // The rows of the plugins are no part of `all`: they have no section of the list, and they never sync.
+        const plugins = pluginSettings(CONFIG, PLUGINS);
+        res = Response.json({ sections, schema: [...all.map((s) => (s.key === "sync" ? { ...s, help: sync.note() } : s)), ...plugins.schema], values: { ...Object.fromEntries(values), ...plugins.values } });
       }
     } else if (url.pathname === "/summaries") {
       // The Summaries row of the Settings: GET it, or POST { on }.
@@ -8958,8 +8956,13 @@ Bun.serve({
     } else if (url.pathname === "/tools") {
       // The Tools section of the Settings: GET the tools on this computer, or POST { id } to install one (bridge/tools.ts).
       // A tool that is a folder, such as The Mind, becomes a workspace, as add_workspace does.
-      if (req.method === "POST")
-        installTool(String((await req.json()).id), env, (folder) => {
+      // POST { id, action: "update" } gets the newest version of a plugin, and "remove" deletes its folder and its values.
+      const body = req.method === "POST" ? await req.json() : undefined;
+      const id = String(body?.id);
+      if (body?.action === "update") updateTool(id, env);
+      else if (body?.action === "remove") removeTool(id, () => forgetPlugin(CONFIG, PLUGINS, id, (change) => (editJson(CONFIG_FILE, change), save())));
+      else if (body)
+        installTool(id, env, (folder) => {
           if (!state.extra.includes(folder)) state.extra.push(folder);
           state.hidden = state.hidden.filter((p) => p !== folder);
           save();

@@ -137,8 +137,13 @@ in heyyonder/pipecat-yonder.
 - **The Settings Tools list installs Pipecat, with `uv sync` at once.** Before, the first call installed 200 MB and
   answered 503. Now a call starts the program only, and `uv run` syncs a changed lock by itself.
 - **Yonder never picks a voice plugin by itself (`voiceProvider`).** The user picks it.
-- **The brain model is a choice of the user (Settings › Voice › Brain): Haiku, Sonnet or Opus.** It was always Sonnet.
-  A bigger model makes each answer later, and in a call the user waits in silence for it. Sonnet stays the default.
+- **The brain model is a choice of the user: Haiku, Sonnet or Opus.** It was always Sonnet. A bigger model makes each
+  answer later, and in a call the user waits in silence for it. Sonnet stays the default.
+- **The model is a choice of the caller of `/brain`.** The Claude call is built in, so its Brain row is in Settings ›
+  Voice. A voice plugin starts the brain itself, with `model` in its first `POST /brain`, so its Brain row is one of its
+  own settings (`plugins/README.md#settings`). The app starts no brain for a call of a voice plugin: a plugin with its
+  own model then starts none. Limit: a plugin from before this change starts the brain at the first turn, with Sonnet,
+  so its first answer comes later.
 - **While the bot speaks, a frame of the microphone under 15 % of full scale goes as silence.** Else the echo of the
   bot stops the bot.
 - **One answer of `GET /voice` carries 10 seconds of sound at most.** So it stays under the 1 MiB of the relay.

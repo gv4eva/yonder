@@ -15,17 +15,18 @@ The layout of the Settings: the sections, the words, and the place of each row. 
   both gets longer with each feature.
 - **The settings of one thing are on the page of that thing.** The Advisor is a setting of Claude Code, so it is on
   the page of Claude Code: the rows of the schema with `"store": "claude"`. A theme that brings its own settings
-  shows them on its own page, never in General (issue #93).
+  shows them on its own page, never in General. No theme has one yet.
 - **Each plugin has a page, and its settings are there.** A row of the schema with `"plugin": "<id>"` shows on the
   page of that plugin and not in its section. The Vault row is on the page of 1Password. An older screen does not
   know the key, and keeps the row in its section. Install is on the page too: a row that opens a page cannot hold a
   second button.
 - **The Mods stay under the list of Plugins.** They are a setting of all the plugins, not of one.
-- **Whisper file and Brain stay in Voice.** Whisper file has the note of the Walkie-talkie box, and Brain is a
-  setting of the call, not of one plugin.
-- **No plugin gives its own rows yet.** The bridge reads no file of a plugin. The rows of the user in
-  `~/.config/yonder/settings.json` can have `plugin`. A row that a plugin gives could sync, so that step waits for
-  its own design (issue #93).
+- **Whisper file stays in Voice.** It has the note of the Walkie-talkie box.
+- **The Brain row of Voice is for the Claude call, which is built in.** The Brain of a voice plugin is a row that the
+  plugin declares, on the page of the plugin ([voice-agent](voice-agent.md)). A user reads a row of Voice as a setting
+  of each call, and a plugin with its own model has no brain.
+- **A plugin gives its own rows in `settings.json` of its folder.** See "The settings of a plugin" below. The rows of
+  the user in `~/.config/yonder/settings.json` can have `plugin` too.
 - **The list of Runtimes has only runtimes, and the page of a runtime lists each of its profiles.** The first row
   under Profiles is the runtime itself. Before, one list had runtimes and profiles in rows that look the same, and
   the page of Claude Code listed Work and Fast but not Claude Code, which each menu of profiles offers. A new
@@ -38,6 +39,45 @@ The layout of the Settings: the sections, the words, and the place of each row. 
 - **Usage opens from Runtimes, and Feedback from General.** Usage is the limit of the plan of a runtime. It is no
   number of the Yonder account. Feedback needs no account, and its row in Account showed only after a sign-in.
 - **Super user opens from Voice.** Most of its rows are the voice and the cost of the calls.
+
+## The settings of a plugin
+
+The code: `bridge/plugin-settings.ts`, `bridge/tools.ts`. The format: `plugins/README.md#settings`.
+
+- **A plugin declares its rows in `settings.json` of its folder, in the form of `bridge/settings/`.** So `SchemaRows`
+  draws them with no new control, and a person who knows the rows of the user knows the rows of a plugin.
+- **Not `userConfig` of Claude Code.** Only the parts that Claude Code starts can read it, and its values are in the
+  settings of Claude Code. The program of a voice plugin cannot read it, and a user with only Codex has no Claude Code.
+- **The values are in `config.json` under `plugins.<id>`, not in the folder of the plugin.** An update replaces that
+  folder, and a folder that is a git checkout stays clean. The export of the setup takes them with `config.json`.
+- **The program reads a value from its environment, as `<ID>_<KEY>`.** This was the contract before the rows: the
+  bridge gave each line of `.env` with the prefix of the plugin. So a plugin reads a row with no new code, and the
+  place of the values stays a matter of the bridge.
+- **The order for one row is the value of the Settings, then the line of `.env`, then the default.** So a line that
+  a person wrote before the rows still applies, and the bridge moves no value.
+- **A row of a plugin is data, never a command.** The bridge takes only the known fields of a row, and gives it the
+  store `plugin` and the section `plugin:<id>`. So a row cannot write another key of `config.json`, a setting of Claude
+  Code or a key binding, cannot name its variable, and cannot use a part of the app as its control. The variables of
+  the bridge (`YONDER_BRIDGE`, `YONDER_TOKEN`) come last in the environment.
+- **Nothing of a plugin goes to the account.** The sync takes only the rows of the stores `config` and `phone`, and
+  the rows of a plugin are no part of that schema. A secret is a line of `.env`, which never syncs, and the Settings
+  get only that it is set.
+- **A value that does not fit its row does not count.** The bridge checks it at the save and again at each read,
+  because a person or an import can write `config.json`.
+- **The section of the rows is `plugin:<id>`, which is no section of the list.** So an older screen shows nothing of
+  them. A row of the schema with `"plugin": "<id>"` shows in its section on an older screen, and a row of a plugin
+  would show there with no value.
+- **Settings › Plugins lists each folder of the plugins, also one that a person put there by hand.** Before, only the
+  tools of the list in the code had a row.
+- **Update keeps the folder before it one time, in `plugins-old/`.** A person can change a file of a plugin, such as
+  `bot.py` of Pipecat. Update shows only for a plugin whose whole folder came from the install of Yonder, and not for
+  a git checkout. Before, the install refused a folder that was there, so a plugin never got a new version.
+- **Remove deletes only the folder in the plugins of Yonder, its values and its secrets.** It never deletes a CLI, a
+  model file or the folder of The Mind. The Mind has no Remove, because no install gets its skills again.
+- Limit: only a program that the bridge starts gets the values. A skill, a hook or an MCP server of a plugin runs
+  inside an agent, and cannot read a row yet.
+- Limit: the Settings cannot clear a secret. A new value replaces it, and Remove deletes it.
+- Limit: Update has no list of versions. It gets the newest version each time, also when the plugin has it already.
 
 ## The words
 

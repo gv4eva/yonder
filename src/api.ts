@@ -19,7 +19,7 @@ import { PATHS } from "./icons";
 export type CallState = { phase: string; since?: number; muted: boolean; available?: boolean };
 // One setting of the schema of the Settings (bridge/settings/), with its value, and one section, a page of the Settings.
 export type Setting = {
-  key: string; label: string; section: string; control: string; type?: string; default?: unknown; store?: "config" | "phone" | "claude" | "keys"; help?: string; words?: string;
+  key: string; label: string; section: string; control: string; type?: string; default?: unknown; store?: "config" | "phone" | "claude" | "keys" | "plugin"; help?: string; words?: string;
   group?: string; options?: { value: string; label: string }[]; min?: number; max?: number; step?: number; component?: string; only?: "phone" | "mac"; placeholder?: string; value?: unknown; plugin?: string;
 };
 export type Section = { id: string; name: string; icon: string; group?: number; only?: "phone" | "mac"; superuser?: boolean; home?: boolean };
@@ -313,6 +313,9 @@ export const yonder = {
   tools: {
     list: () => bridgeFetch("/tools").then((r) => r.json()),
     install: (id: string) => bridgeFetch("/tools", post({ id })).then((r) => r.json()),
+    // A plugin with a folder: the newest version, or the removal of its folder and its values.
+    update: (id: string) => bridgeFetch("/tools", post({ id, action: "update" })).then((r) => r.json()),
+    remove: (id: string) => bridgeFetch("/tools", post({ id, action: "remove" })).then((r) => r.json()),
   },
   // The agents of the ACP registry (bridge/runtimes/acp/registry.ts), and the add of one. Add gives the answer of the bridge.
   agents: {
@@ -379,7 +382,7 @@ export const yonder = {
       };
       return {
         sections: sections ?? SECTIONS.map(({ settings: _, ...s }) => s),
-        settings: schema.map((s) => ({ ...s, value: s.store === "phone" ? own(s) : s.store === "config" || s.store === "claude" || s.store === "keys" ? values[s.key] : undefined })),
+        settings: schema.map((s) => ({ ...s, value: s.store === "phone" ? own(s) : s.store === "config" || s.store === "claude" || s.store === "keys" || s.store === "plugin" ? values[s.key] : undefined })),
       };
     },
     // The settings of all the sections, with their values.

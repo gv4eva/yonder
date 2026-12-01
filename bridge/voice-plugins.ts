@@ -5,6 +5,7 @@
 import { closeSync, existsSync, openSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import type { Subprocess } from "bun";
+import { pluginEnv } from "./plugin-settings";
 import { locate } from "./runtimes";
 
 // The sound of the bot is PCM16 at 24 kHz. One answer of GET carries 10 s at most, so it stays under the 1 MiB of a
@@ -169,11 +170,9 @@ export async function voiceRoute(req: Request, url: URL, config: string, plugins
     const p = voicePlugins(plugins).find((x) => x.id === id);
     if (!p) return new Response(`The voice plugin ${id} is not on this computer. Install it in Settings › Plugins.`, { status: 404 });
     if (session) close(session);
-    // The settings of a plugin are its lines of .env: PIPECAT_VOICE=bf_emma for the plugin pipecat.
-    const prefix = `${id.toUpperCase().replaceAll("-", "_")}_`;
-    const dotenv = existsSync(join(config, ".env")) ? readFileSync(join(config, ".env"), "utf8") : "";
-    const own = Object.fromEntries([...dotenv.matchAll(/^(\w+)=(.*)$/gm)].filter((m) => m[1].startsWith(prefix)).map((m) => [m[1], m[2].trim()]));
-    session = await start(call, p, { ...env, ...own }, join(config, `${id}.log`));
+    // The settings of a plugin (bridge/plugin-settings.ts): PIPECAT_VOICE=bf_emma for the row `voice` of the plugin
+    // pipecat. The variables of the bridge come last, so a setting cannot replace its address or its token.
+    session = await start(call, p, { ...env, ...pluginEnv(config, plugins, id), YONDER_BRIDGE: env.YONDER_BRIDGE, YONDER_TOKEN: env.YONDER_TOKEN }, join(config, `${id}.log`));
   }
   session.usedAt = Date.now();
   if (sound.byteLength && session.ws?.readyState === WebSocket.OPEN) session.ws.send(sound);

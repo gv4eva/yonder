@@ -6,7 +6,7 @@ restart.
 
 | File | What it holds |
 |---|---|
-| `config.json` | The settings of the computer: the workspaces, the profiles, the people, the model range, the permissions, the word for an agent, the name of the computer, and the `port` and `token` of the bridge. |
+| `config.json` | The settings of the computer: the workspaces, the profiles, the people, the model range, the permissions, the word for an agent, the name of the computer, the settings of each plugin (`plugins`), and the `port` and `token` of the bridge. |
 | `phone.json` | The settings of the phone, such as the theme and the fonts. |
 | `.env` | The keys, such as `XAI_API_KEY`, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` for Clef, and `YONDER_RELAY` for your own relay. |
 | `state.json` | The agents, the stars and the schedules. |
@@ -44,6 +44,11 @@ another computer, read [Back up and move](backup.md).
   computer.
 - **Runtimes › Claude Code**: **Default model**, and the model range in
   **Minimum** and **Maximum**.
+- **Plugins › a plugin**: a plugin that is installed has its own page,
+  with its version, its own settings, **Update** and **Remove**. Update
+  keeps the folder before it in `~/.config/yonder/plugins-old/`. Remove
+  deletes the folder of the plugin and its settings. It does not delete
+  a CLI, a model file or your folder of The Mind.
 - **Plugins › Mods** (on by default): show what the Claude Code mods of
   each agent draw.
 - **Voice › Call history**: the transcripts of your calls

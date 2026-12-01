@@ -2,7 +2,7 @@
 // looks for each tool. It installs one only when the user taps Install, and a tool that is already there stays as it is.
 // An install runs on the computer of the bridge, so a tap on the phone installs on the paired Mac, Linux or Windows
 // computer.
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { MODELS } from "./recording";
@@ -33,6 +33,7 @@ type Tool = {
   install: { sh: string; win?: string };
   skill?: { sh: string; win?: string };
   text?: string; // The SKILL.md of the tool, when the bridge writes it and no command does.
+  update?: boolean; // The whole folder of the plugin comes from the install, so Update can get it again.
 };
 
 // The 1Password CLI: the newest version from the update server of 1Password, as the zip for this system, into
@@ -138,6 +139,7 @@ export const TOOLS: Tool[] = [
     bins: [],
     marker: () => join(PLUGINS, "pipecat", "voice.json"),
     skills: [],
+    update: true,
     install: {
       sh: `d="$YONDER_PLUGINS/pipecat"; [ -e "$d" ] && { echo "There is a folder at $d already" >&2; exit 1; }; command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh; t=$(mktemp -d) && curl -fsSL ${PIPECAT_ZIP} | tar -xz -C "$t" && mkdir -p "$YONDER_PLUGINS" && mv "$t/pipecat-yonder-main" "$d" && "$(command -v uv || echo "$HOME/.local/bin/uv")" sync --frozen --project "$d"`,
     },
@@ -201,13 +203,66 @@ export function hostTools(plugins: string, move: boolean) {
 const busy = new Set<string>();
 const errors: Record<string, string> = {};
 
-export const toolsInfo = () =>
-  shown().map((t) => ({ id: t.id, name: t.name, about: t.about, url: t.url, path: path(t), skill: skilled(t), busy: busy.has(t.id), error: errors[t.id] }));
+const json = (file: string): Record<string, unknown> => {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return {};
+  }
+};
+const word = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+// A link to a folder counts, as for a person who builds a plugin in another place. Remove then deletes only the link.
+const folder = (id: string) => /^[a-z0-9][a-z0-9-]*$/.test(id) && !!statSync(join(PLUGINS, id), { throwIfNoEntry: false })?.isDirectory();
+// A git checkout updates with git, and the bridge does not replace it.
+const canUpdate = (id: string) => !!shown().find((t) => t.id === id)?.update && folder(id) && !existsSync(join(PLUGINS, id, ".git"));
+// The skills of The Mind have no install that gets them again, so they have no Remove.
+const canRemove = (id: string) => folder(id) && !TOOLS.find((t) => t.id === id)?.project;
+
+// The rows of Settings › Plugins: the tools of the list, and each other folder of the plugins, which a person put there
+// by hand. `folder` tells the version, the voice and the number of the skills of a plugin that has a folder.
+export const toolsInfo = () => {
+  const page = (id: string) => {
+    if (!folder(id)) return undefined;
+    const dir = join(PLUGINS, id);
+    const skills = existsSync(join(dir, "skills")) ? readdirSync(join(dir, "skills")).filter((s) => existsSync(join(dir, "skills", s, "SKILL.md"))).length : 0;
+    return { version: word(json(join(dir, ".claude-plugin/plugin.json")).version), voice: existsSync(join(dir, "voice.json")), skills, update: canUpdate(id), remove: canRemove(id) };
+  };
+  const tools = shown().map((t) => ({ id: t.id, name: t.name, about: t.about, url: t.url, path: path(t), skill: skilled(t), busy: busy.has(t.id), error: errors[t.id], folder: page(t.id) }));
+  const own = (existsSync(PLUGINS) ? readdirSync(PLUGINS) : []).filter((id) => folder(id) && !TOOLS.some((t) => t.id === id)).map((id) => {
+    const dir = join(PLUGINS, id);
+    const manifest = json(join(dir, ".claude-plugin/plugin.json"));
+    return { id, name: word(json(join(dir, "voice.json")).name) ?? word(manifest.name) ?? id, about: (word(manifest.description) ?? "").replace(/\.$/, ""), url: "", path: dir, skill: true, busy: false, error: undefined as string | undefined, folder: page(id) };
+  });
+  // The plugins that are installed come first.
+  return [...tools, ...own].sort((a, b) => Number(!!b.folder) - Number(!!a.folder));
+};
+
+// Update: the newest version of a plugin. The folder before it stays one time in plugins-old/, because a person can
+// change a file of a plugin, such as bot.py of Pipecat. The values of its settings are not in the folder, so they stay.
+export function updateTool(id: string, env: Record<string, string | undefined>) {
+  if (!canUpdate(id) || busy.has(id)) return;
+  const dir = join(PLUGINS, id);
+  const old = join(dirname(PLUGINS), "plugins-old", id);
+  rmSync(old, { recursive: true, force: true });
+  mkdirSync(dirname(old), { recursive: true });
+  renameSync(dir, old);
+  // An install that made no folder puts the folder back.
+  installTool(id, env, undefined, () => !existsSync(dir) && renameSync(old, dir));
+}
+
+// Remove: only the folder of the plugin in the plugins of Yonder. It never deletes a folder of the user such as The
+// Mind, a CLI or a model file. `forget` removes the values of its settings first (bridge/plugin-settings.ts).
+export function removeTool(id: string, forget: () => void) {
+  if (!canRemove(id) || busy.has(id)) return;
+  forget();
+  rmSync(join(PLUGINS, id), { recursive: true, force: true });
+  delete errors[id];
+}
 
 // Installs the tool and its skill, or only the skill when the tool is there. It runs in the background, so that it also
 // works on a computer with no screen, and the Settings ask again until `busy` ends. `added` gets the folder of a tool that
 // is a folder, so that it becomes a project.
-export function installTool(id: string, env: Record<string, string | undefined>, added?: (folder: string) => void) {
+export function installTool(id: string, env: Record<string, string | undefined>, added?: (folder: string) => void, failed?: () => void) {
   const t = shown().find((x) => x.id === id);
   if (!t || busy.has(id)) return;
   const skill = t.skill ?? { sh: "true", win: "$null" };
@@ -226,8 +281,10 @@ export function installTool(id: string, env: Record<string, string | undefined>,
       } catch (e) {
         err = (e as Error).message;
       }
-    if (code !== 0 || !path(t) || !skilled(t)) errors[id] = (err.trim() || out.trim()).split("\n").pop()?.slice(-200) || `Exit ${code}`;
-    else if (t.project) added?.(path(t)!);
+    if (code !== 0 || !path(t) || !skilled(t)) {
+      failed?.();
+      errors[id] = (err.trim() || out.trim()).split("\n").pop()?.slice(-200) || `Exit ${code}`;
+    } else if (t.project) added?.(path(t)!);
     busy.delete(id);
   });
 }
