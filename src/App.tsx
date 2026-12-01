@@ -6816,26 +6816,23 @@ function UserTurn({ text, pictures, waits }: { text: string; pictures?: ReactNod
 // The pictures, videos and sounds that one turn names. A URL loads as it is, and the bridge serves a local file.
 // A page of the Canvas tab shows as a card at the width of the chat, over the row of the other media.
 // Five or more pictures and videos stack as a grid of 2 by 2, as in WhatsApp: the fourth tile shows "+N", and a tap on
-// it opens the whole grid. Sounds and PDFs stay in the row after the grid.
+// it opens the fourth in the viewer. The tiles after the fourth are in the page but hidden, so the swipe of the viewer
+// goes through all of them, and on to the other pictures of the chat. Sounds and PDFs stay in the row after the grid.
 function MediaRow({ media, owner }: { media: Media[]; owner?: string }) {
   const link = useContext(LinkOf);
-  const [open, setOpen] = useState(false);
   const rest = media.filter((m) => m.kind !== "page");
   const pics = rest.filter((m) => m.kind === "image" || m.kind === "video");
   const stack = pics.length > 4;
   const others = stack ? rest.filter((m) => !pics.includes(m)) : rest;
-  const more = open ? 0 : pics.length - 4;
   return (
     <>
       {media.filter((m) => m.kind === "page").map((m) => <ArtifactCard key={m.src} path={m.src} owner={owner} far={link.far ? link.fetch : undefined} />)}
       {stack && (
         <div className="media stack">
-          {(more ? pics.slice(0, 4) : pics).map((m) => <MediaItem key={m.src} {...m} owner={owner} />)}
-          {more > 0 && (
-            <button className="more" aria-label={`Show ${more} more`} onClick={() => setOpen(true)}>
-              +{more}
-            </button>
-          )}
+          {pics.map((m) => <MediaItem key={m.src} {...m} owner={owner} />)}
+          <button className="more" aria-label={`Open all ${pics.length}`} onClick={(e) => e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button.thumb")[3]?.click()}>
+            +{pics.length - 4}
+          </button>
         </div>
       )}
       {others.length > 0 && (
