@@ -4,7 +4,7 @@ import * as Sentry from "@sentry/react";
 import { invoke } from "@tauri-apps/api/core";
 import { saved } from "./account";
 import { brainCall } from "./brain";
-import { pipecatCall } from "../voice/pipecat/client";
+import { pluginCall } from "./voicePlugin";
 import { onOther } from "./elsewhere";
 import { bridgeFetch, callTool, phone, shell, showSite, stt } from "./bridge";
 import { showArtifact } from "./Canvas";
@@ -19,27 +19,34 @@ export const PRICE_PER_MINUTE = 0.08; // grok-voice-3.0 (grok-voice-latest), htt
 const ELEVEN_PRICE_PER_MINUTE = 0.1;
 // The realtime voice model of the calls, from the Voice section of the settings. The next call uses it. Claude: the
 // speech model of Apple on the Mac hears, a Claude Code session in the bridge decides, and ElevenLabs speaks (src/brain.ts).
-// Pipecat: the bot of voice/pipecat/ hears with the speech to text of the bridge, asks the brain of the Claude call, and
-// speaks with Kokoro, all on the computer.
-export const VOICE_PROVIDERS = { grok: "Grok", openai: "OpenAI", elevenlabs: "ElevenLabs", claude: "Claude", pipecat: "Pipecat" } as const;
-export type VoiceProvider = keyof typeof VOICE_PROVIDERS;
-// The providers and speech to text models whose key the computer has (`keys` of /token?check of the bridge). App.tsx
-// sets it, and the Settings offer only these. Undefined until the bridge answers: then each provider counts.
+// A voice plugin, such as Pipecat, is a program on the computer that hears, finds the turns and speaks
+// (bridge/voice-plugins.ts). The computer tells which plugins it has, so they are not in this list.
+export const VOICE_PROVIDERS: Record<string, string> = { grok: "Grok", openai: "OpenAI", elevenlabs: "ElevenLabs", claude: "Claude" };
+export type VoiceProvider = string;
+// The providers and speech to text models whose key the computer has (`keys` of /token?check of the bridge), and the
+// names of its voice plugins (`plugins`). App.tsx sets them, and the Settings offer only these. Undefined until the
+// bridge answers: then each provider counts.
 let keys: string[] | undefined;
-export const setVoiceKeys = (k?: string[]) => void (keys = k);
+let plugins: Record<string, string> = {};
+export const setVoiceKeys = (k?: string[], p: Record<string, string> = {}) => void ((keys = k), (plugins = p));
 export const hasVoiceKey = (id: string) => !keys || keys.includes(id);
+export const isVoicePlugin = (id: string) => id in plugins;
+// The built-in providers, then the voice plugins of the computer.
+export const voiceProviders = () => [...Object.keys(VOICE_PROVIDERS), ...Object.keys(plugins)];
+export const providerName = (id: string) => VOICE_PROVIDERS[id] ?? plugins[id] ?? id;
+// The model of the brain of a Claude call or a voice plugin: haiku, sonnet or opus (bridge/brain.ts). Sonnet is the default.
+export const brainModel = () => localStorage.getItem("brainModel") || "sonnet";
 // The voices of the Grok realtime API (GET https://api.x.ai/v1/tts/voices), as VOICES of yonder.so.
 export const GROK_VOICES = "altair ara atlas aurora carina castor celeste cosmo eve helios helix iris kepler leo liora lumen luna lux naksh orion perseus rex rigel sal sirius ursa zagan zenith".split(" ");
-// The chosen provider, else the first one whose key the computer has, else Grok. Pipecat is never the default: its
-// first call installs about 200 MB.
-// The test call button of the Mac forces Pipecat for the one startCall that it starts (toggleCall in src/App.tsx).
+// The chosen provider, else the first built-in one whose key the computer has, else Grok. A voice plugin is never the
+// default: the user picks it.
+// The test call button of the Mac forces a voice plugin for the one startCall that it starts (toggleCall in src/App.tsx).
 let pinned: VoiceProvider | undefined;
 export const pinProvider = (p?: VoiceProvider) => void (pinned = p);
 export function voiceProvider(): VoiceProvider {
   if (pinned) return pinned;
-  const all = Object.keys(VOICE_PROVIDERS) as VoiceProvider[];
-  const chosen = localStorage.getItem("voiceProvider") as VoiceProvider;
-  return all.includes(chosen) && hasVoiceKey(chosen) ? chosen : all.find((p) => p !== "pipecat" && hasVoiceKey(p)) ?? "grok";
+  const chosen = localStorage.getItem("voiceProvider") ?? "";
+  return voiceProviders().includes(chosen) && hasVoiceKey(chosen) ? chosen : Object.keys(VOICE_PROVIDERS).find(hasVoiceKey) ?? "grok";
 }
 // The OpenAI call (gpt-realtime-2.1, bridge/main.ts makes its token) takes and gives PCM16 at 24 kHz only, in base64 in
 // JSON events. OpenAI bills tokens, US dollars for 1M: https://developers.openai.com/api/docs/models/gpt-realtime-2.1
@@ -276,11 +283,12 @@ export async function startCall(
   // itself after a tool result (onEleven below).
   const eleven = voiceProvider() === "elevenlabs";
   // Claude: no socket and no voice model. The app hears, the brain of the bridge decides, and ElevenLabs speaks (src/brain.ts).
-  // Pipecat: the same brain, but the bot of voice/pipecat/ on the computer hears, finds the turns and speaks. So most of
+  // A voice plugin: the same brain, but the program of the plugin on the computer hears, finds the turns and speaks. So most of
   // the branches of `claude` apply to it too.
-  const pipe = voiceProvider() === "pipecat";
+  const plugin = isVoicePlugin(voiceProvider()) ? voiceProvider() : "";
+  const pipe = !!plugin;
   const claude = voiceProvider() === "claude" || pipe;
-  const vendor = openai ? "OpenAI" : eleven ? "ElevenLabs" : pipe ? "Pipecat" : claude ? "Claude" : "Grok";
+  const vendor = providerName(voiceProvider());
   // The function tools of the call. Grok gets them with its own web search and X search, OpenAI without them, and
   // ElevenLabs keeps them on its side (bridge/eleven.ts).
   const functions = [
@@ -433,7 +441,7 @@ export async function startCall(
   // Claude: the bridge starts the brain of this call now, so that the first answer does not wait for it. An older
   // bridge has no /brain.
   if (claude) {
-    const res = await bridgeFetch("/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: String(id) }) }).catch((e: Error) => e);
+    const res = await bridgeFetch("/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: String(id), model: brainModel() }) }).catch((e: Error) => e);
     if (res instanceof Error || !res.ok) {
       void ctx.close();
       callMic = false;
@@ -447,8 +455,8 @@ export async function startCall(
           : `The Claude call did not start: ${(await res.text().catch(() => "")) || `status ${res.status}`}`,
       );
     }
-    // Pipecat: the bridge starts the bot of this call. Its first call installs Pipecat, and answers 503 meanwhile.
-    const bot = pipe ? await bridgeFetch(`/pipecat?call=${id}`, { method: "POST" }).catch((e: Error) => e) : undefined;
+    // A voice plugin: the bridge starts its program for this call.
+    const bot = pipe ? await bridgeFetch(`/voice?plugin=${plugin}&call=${id}`, { method: "POST" }).catch((e: Error) => e) : undefined;
     if (bot instanceof Error || (bot && !bot.ok)) {
       void bridgeFetch("/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: String(id), end: true }) }).catch(() => {});
       void ctx.close();
@@ -458,8 +466,8 @@ export async function startCall(
         bot instanceof Error
           ? bot.message
           : [403, 404].includes(bot.status)
-          ? "Yonder on this computer is too old for a Pipecat call. Update Yonder on this computer, then start the call again."
-          : (await bot.text().catch(() => "")) || `The Pipecat call did not start: status ${bot.status}`,
+          ? `Yonder on this computer is too old for a ${vendor} call. Update Yonder on this computer, then start the call again.`
+          : (await bot.text().catch(() => "")) || `The ${vendor} call did not start: status ${bot.status}`,
       );
     }
   }
@@ -951,7 +959,7 @@ export async function startCall(
   // until the next response starts.
   let interrupted = false;
   // Claude: the app hears and speaks, and the brain decides. Made below, when all the parts of the call are ready.
-  let brain: ReturnType<typeof brainCall> | ReturnType<typeof pipecatCall> | undefined;
+  let brain: ReturnType<typeof brainCall> | ReturnType<typeof pluginCall> | undefined;
   const quiet = (ms = QUIET_MS) => !responding && !brain?.talking() && !userSpeaking && !playing.size && !calls.length && Date.now() - lastSound > ms;
   // ElevenLabs: the event id of the last interruption. The audio of earlier turns is dropped, as in the ElevenLabs SDK.
   let cutAt = 0;
@@ -1173,7 +1181,7 @@ export async function startCall(
     logLoudness();
     // The brain of a Claude call stops with the call, also when the call ended before the brain was made.
     if (claude) brain ? brain.end() : void bridgeFetch("/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: String(id), end: true }) }).catch(() => {});
-    if (pipe && !brain) void bridgeFetch(`/pipecat?call=${id}&end`, { method: "POST" }).catch(() => {});
+    if (pipe && !brain) void bridgeFetch(`/voice?call=${id}&end`, { method: "POST" }).catch(() => {});
     document.removeEventListener("visibilitychange", onVisibility);
     navigator.mediaDevices.removeEventListener("devicechange", onRoute);
     ws?.close();
@@ -1198,7 +1206,7 @@ export async function startCall(
   if (claude) {
     const json = (body: object) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const ok = async (r: Response) => (r.ok ? r : Promise.reject(new Error((await r.text()) || `status ${r.status}`)));
-    // The parts that the Claude call and the Pipecat call share: the speaker, the transcript and the tools of the screen.
+    // The parts that the Claude call and the call of a voice plugin share: the speaker, the transcript and the tools of the screen.
     const io = {
       play,
       hush,
@@ -1222,7 +1230,7 @@ export async function startCall(
           record(id, "tool", e.text!);
         }
       },
-      log: (text: string) => log(`${pipe ? "pipecat" : "claude"} call: ${text}`),
+      log: (text: string) => log(`${plugin || "claude"} call: ${text}`),
       // The tools of the screen run as those of Grok do. The brain does not wait for them (appTool in bridge/brain.ts).
       app: (name: string, input: Record<string, string>) =>
         void Promise.resolve(
@@ -1237,16 +1245,16 @@ export async function startCall(
       fail: (message: string) => end(message),
     };
     brain = pipe
-      ? pipecatCall({
+      ? pluginCall({
           ...io,
           rate,
           // 100 ms of the microphone at 16 kHz. An older bridge answers 404 on the Mac, and its relay 403 to the phone.
-          send: (pcm) => bridgeFetch(`/pipecat?call=${id}`, { method: "POST", body: pcm }).then(ok),
-          poll: (after) => bridgeFetch(`/pipecat?call=${id}&after=${after}`).then(ok).then((r) => r.json()),
+          send: (pcm) => bridgeFetch(`/voice?call=${id}`, { method: "POST", body: pcm }).then(ok),
+          poll: (after) => bridgeFetch(`/voice?call=${id}&after=${after}`).then(ok).then((r) => r.json()),
           // The bot holds the note until a pause, so it never speaks over the user.
-          tell: (text) => void bridgeFetch(`/pipecat?call=${id}&note`, { method: "POST", body: text }).catch(() => {}),
+          tell: (text) => void bridgeFetch(`/voice?call=${id}&note`, { method: "POST", body: text }).catch(() => {}),
           end: () => {
-            void bridgeFetch(`/pipecat?call=${id}&end`, { method: "POST" }).catch(() => {});
+            void bridgeFetch(`/voice?call=${id}&end`, { method: "POST" }).catch(() => {});
             void bridgeFetch("/brain", json({ call: String(id), end: true })).catch(() => {});
           },
         })

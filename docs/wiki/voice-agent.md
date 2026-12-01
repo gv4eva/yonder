@@ -9,9 +9,10 @@ user docs are in `docs/voice/`.
 - **The audio goes direct from the app to the provider.** The bridge gives only an ephemeral token, so the API key
   stays out of the window. Only the tool calls go to the bridge.
 - **Calls are only on the phone.** A computer has no call button, and `toggleCall` starts no call there.
-  The exception is a test button for the people who work on the Pipecat call: a super user with uv gets a phone
-  button at the top right of the Mac (`macCall`). It always starts a Pipecat call, whatever the Model setting is, so
-  a change to the pipeline can be tried at the Mac with no phone. Other users see no change.
+  The exception is a test button for the people who work on a voice plugin: a super user with a voice plugin gets a
+  phone button at the top right of the Mac (`macCall`). It always starts a call of that plugin (Pipecat first),
+  whatever the Model setting is, so a change to a plugin can be tried at the Mac with no phone. Other users see no
+  change.
 - **A call needs no account and no plan**, only the key of a voice provider in `.env` of the computer.
 - **The voice agent only talks.** It does not do the work, and it never waits for an agent: each tool returns at
   once. See `architecture.md`.
@@ -116,16 +117,31 @@ user docs are in `docs/voice/`.
 - **The call shows no cost**, because ElevenLabs and Claude count it against the plans of the user.
 - **The phone reaches `/brain`, `/dictate` and `/speak` only through `PATHS` of `bridge/relay.ts`.** Else it gets 403.
 
-## Pipecat
+## Voice plugins
 
-The Pipecat call has the brain of the Claude call, and a Pipecat bot on the computer hears, finds the turns and speaks.
-The code: `voice/pipecat/`.
+A voice plugin has the brain of the Claude call, and its own program on the computer hears, finds the turns and
+speaks. The host: `bridge/voice-plugins.ts`. The format: `plugins/README.md#voice-plugins`. Pipecat is the first one,
+in heyyonder/pipecat-yonder.
 
-- **Yonder never picks Pipecat by itself (`voiceProvider`),** because its first call installs about 200 MB. The first
-  call answers 503 until that install is done.
+- **The voice of a call is a plugin slot, and the core keeps only what each call shares:** the microphone, the
+  speaker, the echo gate, the sound link through the relay, the call screen, the tools of the screen, the news notes
+  and the brain. Pipecat was code of the core, and a second voice (a Grok pipeline, a fully local model, a voice of a
+  person) would have been more code there. The contract between the bridge and Pipecat (a WebSocket with PCM16 and
+  JSON events) had no part that only Pipecat needs, so it became the interface.
+- **A voice plugin is a folder in the plugins of Yonder, with a `voice.json`.** It is the same folder as an agent
+  plugin, so one install gives the voice and the skills of the plugin, and the Marketplace (#80) needs no second kind
+  of install.
+- **Grok, OpenAI and ElevenLabs stay in the app.** The phone talks to their servers with one hop. As a plugin, the sound
+  goes from the phone to the relay, to the computer, to the provider and back. Nobody measured that delay yet. Move
+  them only when the delay through the relay is known to be small.
+- **The Settings Tools list installs Pipecat, with `uv sync` at once.** Before, the first call installed 200 MB and
+  answered 503. Now a call starts the program only, and `uv run` syncs a changed lock by itself.
+- **Yonder never picks a voice plugin by itself (`voiceProvider`).** The user picks it.
+- **The brain model is a choice of the user (Settings › Voice › Brain): Haiku, Sonnet or Opus.** It was always Sonnet.
+  A bigger model makes each answer later, and in a call the user waits in silence for it. Sonnet stays the default.
 - **While the bot speaks, a frame of the microphone under 15 % of full scale goes as silence.** Else the echo of the
   bot stops the bot.
-- **One answer of `GET /pipecat` carries 10 seconds of sound at most.** So it stays under the 1 MiB of the relay.
+- **One answer of `GET /voice` carries 10 seconds of sound at most.** So it stays under the 1 MiB of the relay.
 
 ## The location and the abilities of the phone
 

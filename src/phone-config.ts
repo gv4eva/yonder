@@ -12,7 +12,7 @@ import { loadPairing, loadPairings, pickMac, switchPairing } from "./link";
 // computer to forget the others, and other_computer then finds no computer.
 // `onboarded` is "on" when the Agent and the Look steps of the first run (src/Setup.tsx) ended or were skipped, once for each computer.
 // `push` is the Notifications switch of the iPhone (src/bridge.ts), so that an agent on the Mac can turn the pushes off.
-export const KEYS = ["ui", "theme", "chatFont", "chatSize", "summaryFont", "summarySize", "usageBar", "voiceProvider", "stt", "appsView", "onboarded", "push"];
+export const KEYS = ["ui", "theme", "chatFont", "chatSize", "summaryFont", "summarySize", "usageBar", "voiceProvider", "brainModel", "stt", "appsView", "onboarded", "push"];
 // phone.json at the last sync, to tell a change in the file from a change on this phone. Each computer has its own
 // phone.json, so a switch of the computer forgets it (PER_MAC in src/link.ts).
 const SEEN = "phoneConfigSeen";

@@ -88,7 +88,7 @@ its limits, and its code.
 | Environments and people | [Computers](manual/computers.md), [People](manual/people.md) | [phone](wiki/phone.md), [workers](wiki/workers.md) | [`src/elsewhere.ts`](../src/elsewhere.ts), [`bridge/people.ts`](../bridge/people.ts) |
 | The phone, the relay and the encryption | [Getting started](manual/getting-started.md) | [phone](wiki/phone.md) | [`src/link.ts`](../src/link.ts), [`bridge/relay.ts`](../bridge/relay.ts), [`relay/`](../relay/README.md) |
 | The MCP server | [The MCP server](mcp.md) | [bridge](wiki/bridge.md) | [`bridge/main.ts`](../bridge/main.ts) |
-| Voice calls | [Voice](voice/README.md) | [voice-agent](wiki/voice-agent.md) | [`src/voice.ts`](../src/voice.ts) |
+| Voice calls | [Voice](voice/README.md) | [voice-agent](wiki/voice-agent.md) | [`src/voice.ts`](../src/voice.ts), [`bridge/voice-plugins.ts`](../bridge/voice-plugins.ts) |
 | Themes and screens | [Look and themes](manual/themes.md) | [screens](wiki/screens.md) | [`themes/`](../themes/README.md), [`bridge/ui.ts`](../bridge/ui.ts) |
 | Plugins | [`plugins/README.md`](../plugins/README.md) | [workers](wiki/workers.md) | [`plugins/yonder/`](../plugins/yonder/), [`bridge/mod.ts`](../bridge/mod.ts) |
 | Schedules and triggers | [Schedules and triggers](manual/automation.md) | [workers](wiki/workers.md) | [`bridge/main.ts`](../bridge/main.ts) |

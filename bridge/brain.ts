@@ -125,20 +125,21 @@ export function startBrain(claude: string, mcp: string, model: string, call: str
   };
 }
 
-// POST /brain {call, text?, stop?, end?} sends to the brain of the call, and starts it when it does not run. A POST with
+// POST /brain {call, text?, stop?, end?, model?} sends to the brain of the call, and starts it when it does not run. `model`
+// is the model of a new brain: haiku, sonnet or opus. A POST with
 // no text starts it early, so that the first answer does not wait for it. GET /brain?call=<id>&after=<n> gives its new
 // events. A new call starts a new brain, as each call of Grok starts fresh (docs/wiki/voice-agent.md).
 // shortcut: one brain for the bridge, so a second device that calls at the same time takes it over. Keep one for each call if that happens.
 let brain: Brain | undefined;
 let usedAt = 0;
-export async function brainRoute(req: Request, url: URL, start: (call: string) => Brain) {
+export async function brainRoute(req: Request, url: URL, start: (call: string, model?: string) => Brain) {
   usedAt = Date.now();
   if (req.method !== "POST") {
     // No brain for this call: wait a little, so that the poll of the app does not spin.
     if (brain?.call !== url.searchParams.get("call")) return Bun.sleep(2000).then(() => Response.json([]));
     return Response.json(await brain!.after(Number(url.searchParams.get("after")) || 0));
   }
-  const body = (await req.json().catch(() => ({}))) as { call?: string; text?: string; stop?: boolean; end?: boolean };
+  const body = (await req.json().catch(() => ({}))) as { call?: string; text?: string; stop?: boolean; end?: boolean; model?: string };
   const call = String(body.call ?? "");
   if (body.end) {
     if (brain?.call === call) {
@@ -149,7 +150,7 @@ export async function brainRoute(req: Request, url: URL, start: (call: string) =
   }
   if (!brain || brain.call !== call || !brain.alive()) {
     brain?.close();
-    brain = start(call);
+    brain = start(call, body.model);
     // A first turn puts the prompt and the tools in the cache, so the first answer to the user comes sooner. In a
     // check, the first note of a cold brain came 2.3 s after the words of the user.
     if (!body.text) brain.send("[Yonder app] The call started. Answer only: (quiet)");

@@ -1,10 +1,11 @@
-// The check of the Pipecat test call of the Mac (macCall and toggleCall in src/App.tsx): `bun bridge/maccall-e2e.ts`.
-// It needs uv and Chrome for Testing, so GitHub does not run it. It uses no credits: a test bridge with its own config
-// folder, and a Mac page in headless Chrome with a fake microphone. The brain gets no words, so it sends nothing to
-// Claude. It does not touch the bridge on port 7787. The first run installs Pipecat into the test folder from the cache
-// of uv. A page with no super user has no phone button. A super user gets it, and a click starts a Pipecat call, whatever
-// the Model setting is. "End call" ends it, and the bot stops. SHOTS=<folder> keeps the pictures there.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// The check of the test call of the Mac (macCall and toggleCall in src/App.tsx): `bun bridge/maccall-e2e.ts`. It needs
+// uv, Chrome for Testing and the voice plugin Pipecat in ~/.config/yonder/plugins/pipecat (Settings › Tools), so GitHub
+// does not run it. It uses no credits: a test bridge with its own config folder, and a Mac page in headless Chrome with
+// a fake microphone. The brain gets no words, so it sends nothing to Claude. It does not touch the bridge on port 7787.
+// It copies the plugin into the test folder, and uv installs its packages there from its cache. A page with no super
+// user has no phone button. A super user gets it, and a click starts a Pipecat call, whatever the Model setting is.
+// "End call" ends it, and the bot stops. SHOTS=<folder> keeps the pictures there.
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { CHROME, closeChrome } from "./test-chrome";
@@ -32,10 +33,14 @@ mkdirSync(CONFIG, { recursive: true });
 const TOKEN = crypto.randomUUID();
 writeFileSync(join(CONFIG, "config.json"), JSON.stringify({ token: TOKEN }));
 writeFileSync(join(CONFIG, ".env"), "");
+const PLUGIN = join(homedir(), ".config/yonder/plugins/pipecat");
+cpSync(PLUGIN, join(CONFIG, "plugins/pipecat"), { recursive: true, filter: (f) => !f.includes("/.venv") && !f.includes("__pycache__") });
 
 const chromePort = free();
 const chrome = Bun.spawn([CHROME, "--headless=new", `--remote-debugging-port=${chromePort}`, `--user-data-dir=${join(TMP, "chrome")}`, "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required", "--disable-web-security", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdout: "ignore", stderr: "ignore" });
 // The caches of uv and of the models stay those of the user, so the install of Pipecat takes seconds, not 200 MB.
+const synced = Bun.spawnSync(["uv", "sync", "--frozen", "--project", join(CONFIG, "plugins/pipecat")], { env: { ...process.env, UV_CACHE_DIR: process.env.UV_CACHE_DIR ?? join(homedir(), ".cache/uv") }, stdout: "ignore", stderr: "pipe" });
+if (synced.exitCode) throw new Error(`uv sync of the plugin failed: ${synced.stderr.toString().slice(-300)}`);
 const vitePort = free();
 // The page keeps its Origin, as the window of the Mac app does, because the bridge refuses /token from a page with none.
 const { CLAUDE_CONFIG_DIR: _, ...own } = process.env; // The test bridge must not see the sessions of the user.
@@ -52,7 +57,7 @@ try {
     await Bun.sleep(200);
   }
   const { keys } = (await (await fetch(`http://127.0.0.1:${PORT}/token?check`)).json()) as { keys: string[] };
-  assert(keys.includes("pipecat"), "the bridge offers pipecat, because uv is on the computer");
+  assert(keys.includes("pipecat"), "the bridge offers the voice plugin pipecat, because its folder is there and uv is on the computer");
 
   const targets = (await (await fetch(`http://127.0.0.1:${chromePort}/json/list`)).json()) as { type: string; webSocketDebuggerUrl: string }[];
   const ws = new WebSocket(targets.find((t) => t.type === "page")!.webSocketDebuggerUrl);
@@ -118,7 +123,7 @@ try {
   await until(`!!${button}`, "a super user gets the phone button at the top right");
   await shot("mac-call-button.png");
 
-  // The first call installs Pipecat and answers 503 with a toast, so the check presses again until the call is live.
+  // A cold start of the plugin can take longer than the start of the bridge allows, so the check presses again until the call is live.
   for (let t = Date.now(); !(await page(`${callText}.startsWith('End call')`)); await Bun.sleep(3000)) {
     if (Date.now() - t > 200_000) (await shot("failed.png"), assert(false, "the Pipecat call goes live"));
     if (await page(`!!${button} && !${button}.disabled`)) await page(`(${button}.click(), true)`);

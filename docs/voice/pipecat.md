@@ -1,8 +1,8 @@
 # Voice with Pipecat
 
 [Pipecat](https://github.com/pipecat-ai/pipecat) is an open-source Python
-framework for voice agents. The Pipecat call of Yonder keeps the sound on
-your computer:
+framework for voice agents. The Pipecat call keeps the sound on your
+computer:
 
 - **Hear:** the speech to text of the bridge, Parakeet by default.
 - **Think:** the brain of the Claude call, with the tools of Yonder.
@@ -10,14 +10,27 @@ your computer:
 - **Turns:** Silero VAD and Smart Turn v3 find the end of each turn from
   the sound.
 
+Pipecat is a voice plugin: it is not part of Yonder, and you install it
+when you want it. Its code is in
+[heyyonder/pipecat-yonder](https://github.com/heyyonder/pipecat-yonder).
+
 ## Set it up
 
-1. Install [uv](https://docs.astral.sh/uv/) on the computer that runs
-   Yonder.
-2. On the phone, open Settings › Voice, and pick Pipecat in Model.
-3. Tap the call button. The first call installs Pipecat (about 200 MB),
-   and asks you to start the call again in a minute.
+1. Open Settings › Tools, and tap Install on the Pipecat row. The install
+   gets uv when the computer has none, and the Python packages of Pipecat
+   (about 200 MB).
+2. Open Settings › Voice, and pick Pipecat in Model.
+3. In Brain, pick the model that thinks: Haiku answers sooner, and Opus
+   gives better answers. Sonnet is the default.
+4. Tap the call button.
 
 To change the voice or the speech to text, put `PIPECAT_VOICE` or
 `PIPECAT_STT` in `~/.config/yonder/.env`. The
-[README of the setup](../../voice/pipecat/README.md) tells each value.
+[README of the plugin](https://github.com/heyyonder/pipecat-yonder#settings)
+tells each value.
+
+## Make your own
+
+A voice plugin is a folder with a `voice.json`. You can change Pipecat, or
+write a plugin with another framework.
+[Voice plugins](../../plugins/README.md#voice-plugins) tells the format.
