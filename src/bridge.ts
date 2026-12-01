@@ -503,12 +503,16 @@ export async function keepSound(pcm: Int16Array) {
 const dropSound = (id: string) => store("readwrite", (s) => s.delete(id), "sounds").catch(() => {});
 // The speech to text model of the dictation and the Claude call (Settings, Voice). Empty: the speech model of the Mac.
 // Parakeet is a better model on the Mac (src-tauri/parakeet/main.swift), in three versions. Each device keeps its own in
-// localStorage. Only a super user chooses it.
+// localStorage. Each choice but "" runs on the computer of the bridge, so a phone sends its sound there through the
+// relay. "mac" is the speech model of Apple on the Mac, for a phone that must not make the words itself. "whisper" is a
+// whisper.cpp model on the computer (the Whisper tool, or `speechModel`): it gives the words only at the end.
 export const STT = {
   "": "Apple",
+  mac: "Apple on the Mac",
   parakeet: "Parakeet v2",
   "parakeet-v3": "Parakeet v3",
   "parakeet-ultra": "Parakeet ultra",
+  whisper: "Whisper",
   soniox: "Soniox",
   deepgram: "Deepgram",
 } as const;
@@ -523,6 +527,8 @@ export const setWalkie = (on: unknown) => void (walkieOn = on === true);
 export const stt = (talk = false) => {
   if (talk && walkie()) return "&stt=whisper";
   const s = localStorage.getItem("stt");
+  // A call needs the words while the user talks, and whisper gives them only at the end, so a call keeps the default.
+  if (s === "whisper" && !talk) return "";
   return s && s in STT ? `&stt=${s}` : "";
 };
 // The text of a whole sound in one part (bridge/dictate.ts). An answer of the bridge that is not OK is `final`: the same

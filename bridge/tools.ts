@@ -5,6 +5,7 @@
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { MODELS } from "./recording";
 import { locate } from "./runtimes";
 // @ts-ignore: a text import, which tsc does not type.
 import KOKORO_MD from "../plugins/kokoro/skills/kokoro/SKILL.md" with { type: "text" };
@@ -22,6 +23,7 @@ type Tool = {
   url: string; // The page of the tool, under its row.
   bins: string[];
   marker?: string; // A tool that is a folder, not a CLI: a file in the folder that shows that it is there. Then `bins` is empty.
+  models?: string[]; // A tool that needs a model file next to its CLI: it is there only when one of these files is.
   // The skills that teach agents the tool: folders in the plugin of the tool, or in ~/.claude/skills when the user has
   // an own copy there. Any one of them counts. None: no skill.
   skills: string[];
@@ -47,6 +49,11 @@ const MIND_ZIP = "https://github.com/heyyonder/the-mind/archive/refs/heads/main"
 // (337 MB) from KOKORO, and the skill (plugins/kokoro/) tells agents where they are.
 const KOKORO = join(HOME, ".local/share/kokoro");
 const KOKORO_FILES = "https://github.com/nazdridoy/kokoro-tts/releases/download/v1.0.0";
+// Whisper: a speech to text model on this computer, for dictation and Walkie-talkie (bridge/dictate.ts). whisper-cli of
+// whisper.cpp, from Homebrew, runs the model. The model is large-v3-turbo, quantized to about 550 MB, in the first path of
+// MODELS. A model that another app downloaded counts too. A phone that picks Whisper sends its sound to this computer.
+// shortcut: the 5 minutes of `installTool` can end a slow download; the next tap starts it again.
+const WHISPER_MODEL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin";
 export const TOOLS: Tool[] = [
   {
     id: "browser-harness",
@@ -94,6 +101,18 @@ export const TOOLS: Tool[] = [
     text: (KOKORO_MD as unknown as string).replaceAll("{kokoro}", KOKORO),
   },
   {
+    id: "whisper",
+    name: "Whisper",
+    about: "Turns your speech into text on this computer, also for the phone",
+    url: "https://github.com/ggml-org/whisper.cpp",
+    bins: ["whisper-cli"],
+    models: MODELS,
+    skills: [],
+    install: {
+      sh: `command -v whisper-cli >/dev/null || { command -v brew >/dev/null || { echo 'Whisper needs Homebrew, or whisper-cli of whisper.cpp' >&2; exit 1; }; brew install whisper-cpp; } && { ${MODELS.map((m) => `[ -s '${m}' ]`).join(" || ")} || { mkdir -p '${dirname(MODELS[0])}' && curl -fsSL ${WHISPER_MODEL} -o '${MODELS[0]}.part' && mv '${MODELS[0]}.part' '${MODELS[0]}'; }; }`,
+    },
+  },
+  {
     id: "the-mind",
     name: "The Mind",
     about: "A second brain that agents keep for you: notes, sources and to-dos",
@@ -109,7 +128,8 @@ export const TOOLS: Tool[] = [
 ];
 
 const shown = () => TOOLS.filter((t) => !WINDOWS || t.install.win);
-const path = (t: Tool) => (t.marker ? (existsSync(t.marker) ? dirname(t.marker) : undefined) : t.bins.map(locate).find(Boolean));
+const path = (t: Tool) =>
+  t.marker ? (existsSync(t.marker) ? dirname(t.marker) : undefined) : t.models && !t.models.some((m) => existsSync(m)) ? undefined : t.bins.map(locate).find(Boolean);
 const skilled = (t: Tool) =>
   !t.skills.length || t.skills.some((s) => existsSync(join(PLUGINS, t.id, "skills", s, "SKILL.md")) || existsSync(join(HOME, ".claude/skills", s, "SKILL.md")));
 

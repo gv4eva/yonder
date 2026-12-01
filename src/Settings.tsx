@@ -382,7 +382,7 @@ const INDEX: Entry[] = [
   { section: "voice", name: "Pause music", words: "music media spotify pause airpods quality", mac: true },
   { section: "voice", name: "Call history", words: "calls transcripts past log history" },
   { section: "voice", name: "Voice model", row: "Model", words: "grok openai elevenlabs claude realtime provider speech key" },
-  { section: "voice", name: "Speech to text", words: "stt soniox deepgram apple parakeet dictation dictate transcribe hear words" },
+  { section: "voice", name: "Speech to text", words: "stt soniox deepgram apple parakeet whisper mac computer dictation dictate transcribe hear words" },
   { section: "keys", get name() { return swap("New agent"); }, words: "key keys shortcut hotkey keyboard right left command option shift control tap custom record any notch", mac: true },
   { section: "keys", name: "Voice note", words: "key keys shortcut hotkey keyboard right left command option shift control tap custom record any dictate dictation type paste text field", mac: true },
   { section: "general", name: "Default profile", words: "default profile new tasks cli codex gemini cursor" },
@@ -398,6 +398,7 @@ const INDEX: Entry[] = [
   { section: "mcp", name: "Claude app", row: "Address", words: "mcp connector custom url address code pin verification claude ai web desktop phone plugins tools copy add qr scan lock touch id face id" },
   { section: "tools", name: "Browser Harness", words: "browser chrome harness tab click install plugin tool skill" },
   { section: "tools", name: "Kokoro", words: "kokoro text to speech tts voice speak read aloud free install plugin tool skill" },
+  { section: "tools", name: "Whisper", words: "whisper speech to text stt model dictation transcribe local install tool" },
   { section: "tools", name: "The Mind", words: "mind second brain notes wiki log todo to-do tasks knowledge install plugin tool" },
   { section: "appearance", name: "Theme", words: "dark mode light night look" },
   { section: "appearance", name: "Word for an agent", words: "word name task mouse rename plural" },
@@ -1964,20 +1965,24 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
         </div>
         <p className="page-note">Add the key of a provider to ~/.config/yonder/.env to talk with it.</p>
         {/* The speech to text of the dictation and of the Claude call: the speech model of Apple, Parakeet on a Mac that
-            has its helper, or a model of the cloud whose key is in .env. `parakeet` in `keys` stands for the three
-            Parakeet models. Apple is "apple" in the dropdown, because a menu item with an empty value is no choice. */}
+            has its helper, whisper.cpp, or a model of the cloud whose key is in .env. `parakeet` in `keys` stands for the
+            three Parakeet models. Apple is "apple" in the dropdown, because a menu item with an empty value is no choice.
+            On the phone, the empty choice is the recognizer of the phone, and each other choice sends the sound to the
+            computer. "mac" is only for the phone: on the Mac, which gets it through phone.json, it shows as Apple. */}
         <h2 className="page-section">Speech to text</h2>
         <div className="group">
           <div className="row">
             <span>Model</span>
             <Dropdown
-              value={sttModel || "apple"}
+              value={!sttModel || (sttModel === "mac" && !phone) ? "apple" : sttModel}
               onChange={(m) => chooseStt(m === "apple" ? "" : m)}
-              options={Object.entries(STT).filter(([value]) => !value || hasVoiceKey(value.split("-")[0])).map(([value, label]) => ({ value: value || "apple", label }))}
+              options={Object.entries(STT)
+                .filter(([value]) => !value || ((phone || value !== "mac") && hasVoiceKey(value.split("-")[0])))
+                .map(([value, label]) => ({ value: value || "apple", label: !value && phone ? "On the phone" : label }))}
             />
           </div>
         </div>
-        <p className="page-note">For dictation and Claude calls.</p>
+        <p className="page-note">{phone ? "For dictation and Claude calls. Each model but On the phone runs on the computer." : "For dictation and Claude calls."}</p>
         {/* Walkie-talkie and its own speech model (bridge/settings/voice.json). */}
         <SchemaRows schema={schema} section="voice" onSet={setOne} />
         <div className="group">

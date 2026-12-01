@@ -23,7 +23,7 @@ import { logApproval, MAX_BYTES, openCanvas, parseElapsed } from "./canvas";
 import { shot } from "./shot";
 import { applyPending, exportSetup, keepBefore, KEY_FILES, moveBroken, parseSetup, planImport, readSafe, writeFiles, writeSafe } from "./backup";
 import { buildVideo, recordScreen, stopRecording, VIDEOS } from "./recording";
-import { dictate, hasParakeet } from "./dictate";
+import { dictate, hasMacDictation, hasParakeet, hasWhisper } from "./dictate";
 import { labelOf, setBridgePort, startPreview, type Site } from "./preview";
 import { startRemote } from "./remote";
 import { startUploads } from "./upload";
@@ -7273,7 +7273,8 @@ function shellChanged() {
 }
 
 // The key in .env of each voice provider (VOICE_PROVIDERS of src/voice.ts) and each speech to text of the cloud (STT of
-// bridge/dictate.ts). A Claude call speaks with ElevenLabs. `parakeet` in `keys` is the helper of the three Parakeet models.
+// bridge/dictate.ts). A Claude call speaks with ElevenLabs. `parakeet` in `keys` is the helper of the three Parakeet models,
+// `mac` the speech model of Apple on this Mac, and `whisper` a whisper.cpp model with whisper-cli.
 const VOICE_KEYS = { grok: "XAI_API_KEY", openai: "OPENAI_API_KEY", elevenlabs: "ELEVENLABS_API_KEY", claude: "ELEVENLABS_API_KEY", soniox: "SONIOX_API_KEY", deepgram: "DEEPGRAM_API_KEY" };
 
 // Gives the app a short-lived token for the realtime API of Grok or of OpenAI, so that the
@@ -8243,7 +8244,7 @@ Bun.serve({
       // call button (src/App.tsx). `key` is the xAI key alone, for a phone app from before `keys`.
       // `?provider=openai`: a token for an OpenAI call, from the OPENAI_API_KEY of this Mac.
       res = url.searchParams.has("check")
-        ? Response.json({ key: !!dotenv("XAI_API_KEY"), keys: [...Object.entries(VOICE_KEYS).filter(([, name]) => dotenv(name)).map(([id]) => id), ...(hasParakeet() ? ["parakeet"] : []), ...(locate("uv") ? ["pipecat"] : [])] })
+        ? Response.json({ key: !!dotenv("XAI_API_KEY"), keys: [...Object.entries(VOICE_KEYS).filter(([, name]) => dotenv(name)).map(([id]) => id), ...(hasParakeet() ? ["parakeet"] : []), ...(hasMacDictation() ? ["mac"] : []), ...(hasWhisper(String(config().speechModel ?? "")) ? ["whisper"] : []), ...(locate("uv") ? ["pipecat"] : [])] })
         : await token(url.searchParams.get("provider") === "openai");
     } else if (url.pathname === "/car") {
       res = Response.json(await car(url.searchParams.get("zone") ?? "", (url.searchParams.get("screen") ?? "car") as Screen));
@@ -8502,7 +8503,7 @@ Bun.serve({
     } else if (url.pathname === "/dictate" && req.method === "POST") {
       // The microphone button of the prompt box and the Claude call: the sound in parts, and the text so far
       // (bridge/dictate.ts). `stt` picks another speech to text model: parakeet on this Mac, one of the cloud, such
-      // as soniox, or "whisper", the own model of Walkie-talkie (`speechModel`).
+      // as soniox, "whisper", the own model of Walkie-talkie (`speechModel`), or "mac", the model of Apple here for a phone.
       const id = url.searchParams.get("id") ?? "";
       if (!/^[a-z0-9]{8,40}$/.test(id)) return new Response("Send the sound with an id of 8 to 40 lowercase letters and digits.", { status: 400, headers: cors });
       res = await dictate(id, new Uint8Array(await req.arrayBuffer()), url.searchParams.has("end"), url.searchParams.get("stt") ?? "", dotenv, String(config().speechModel ?? "")).then(
