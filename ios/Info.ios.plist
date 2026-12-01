@@ -43,7 +43,7 @@
     </dict>
   </array>
   <!-- The quick action of the icon: the screen of the install with no custom look, a floor that no screen can hide
-       (QuickAction in Abilities.swift, docs/wiki/screens.md). -->
+       (QuickAction in Abilities.swift, docs/shell.md). -->
   <key>UIApplicationShortcutItems</key>
   <array>
     <dict>
@@ -55,17 +55,17 @@
       <string>arrow.counterclockwise</string>
     </dict>
   </array>
-  <!-- The voice call goes on while the screen is locked. See docs/wiki/phone.md. -->
+  <!-- The voice call goes on while the screen is locked. See "The locked screen" in docs/mobile.md. -->
   <key>UIBackgroundModes</key>
   <array>
     <string>audio</string>
   </array>
-  <!-- The Yonder icon and the counts of the agents in the Dynamic Island during a call. See docs/wiki/phone.md. -->
+  <!-- The Yonder icon and the counts of the agents in the Dynamic Island during a call. See "The Dynamic Island" in docs/mobile.md. -->
   <key>NSSupportsLiveActivities</key>
   <true/>
   <!-- The CarPlay screen (CarPlay.swift). Only the car scene is here: the phone window gets its configuration from tao,
        which keeps the delegate of a scene that this manifest names (ios/tao). Do not add
-       UIApplicationSupportsMultipleScenes: tao places its window in another way with it. See docs/wiki/carplay.md. -->
+       UIApplicationSupportsMultipleScenes: tao places its window in another way with it. See docs/carplay.md. -->
   <key>UIApplicationSceneManifest</key>
   <dict>
     <key>UISceneConfigurations</key>

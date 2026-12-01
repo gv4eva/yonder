@@ -1,4 +1,4 @@
-// A native sheet from props (the ability "sheet", src/abilities.ts): an approval of the Canvas (docs/wiki/apps.md) or any
+// A native sheet from props (the ability "sheet", src/abilities.ts): an approval of the Canvas (docs/canvas.md) or any
 // short form. The page gives a title, the agent, rows of a label and a value, an amount, a field for a one-time code,
 // choices, a terms link, the buttons, Face ID before the answer, and an end time. The answer is
 // { button, value, choice }, or { canceled } when the user closes it, or { expired } at the end time. The page draws its

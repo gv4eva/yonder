@@ -1,6 +1,7 @@
 # yonder: Yonder on Windows (docs/wiki/windows.md). The loop of `yonder serve` runs the bridge from the log-in.
 #
 #   yonder open       Bring the Yonder window to the front, or open it.
+#   yonder call       Start or end a call (Ctrl + Alt + Y). With no window open, it opens one first.
 #   yonder pair       Show the QR code that pairs a phone, and wait until a phone scans it.
 #   yonder update     Install the newest Yonder.
 #   yonder restart    Start the bridge again.
@@ -25,13 +26,18 @@ function Get-Bridge([string]$Path, [string]$Method = 'Get') {
   Invoke-RestMethod -UseBasicParsing -Method $Method -Uri "$Bridge$Path" -TimeoutSec 5
 }
 
-# The open windows (GET /events of the bridge).
+# The windows that listen for the call key (GET /events of the bridge).
 function Get-Windows {
   try { (Get-Bridge '/call').windows } catch { 0 }
 }
 
+# A short message for a command with no console, such as the call key: it closes after 5 seconds.
+function Show-Note([string]$Text) {
+  $null = (New-Object -ComObject WScript.Shell).Popup($Text, 5, 'Yonder', 48)
+}
+
 # The window: the page of the bridge in Edge, with a profile of its own. So the browser of the user does not take the
-# window, and the flags apply: --autoplay-policy lets the window play a sound with no click.
+# window, and the flags apply: --autoplay-policy lets the call key start the sound of a call with no click.
 function Open-Window {
   if ((Get-Windows) -gt 0) {
     $null = (New-Object -ComObject WScript.Shell).AppActivate('Yonder')
@@ -90,6 +96,22 @@ function Hide-Lines($Top) {
 switch ($Command) {
   'open' {
     Open-Window
+  }
+  'call' {
+    try {
+      $reply = Get-Bridge '/call' 'Post'
+    } catch {
+      Show-Note 'The bridge does not run. Run: yonder restart'
+      exit 1
+    }
+    # No window heard the key: open one, wait until it listens, and send the key again.
+    if ($reply.windows -eq 0) {
+      Open-Window
+      for ($i = 0; $i -lt 50 -and (Get-Windows) -eq 0; $i++) { Start-Sleep -Milliseconds 200 }
+      # The window loads the account and the projects before a call can start.
+      Start-Sleep 1
+      $null = Get-Bridge '/call' 'Post'
+    }
   }
   'pair' {
     # A new install waits a moment for the bridge.
@@ -157,6 +179,6 @@ switch ($Command) {
     Write-Host 'Yonder is removed. Its settings and pairings stay in ~\.config\yonder.'
   }
   default {
-    Get-Content $PSCommandPath | Select-Object -Skip 2 -First 6 | ForEach-Object { $_ -replace '^# ', '' }
+    Get-Content $PSCommandPath | Select-Object -Skip 2 -First 7 | ForEach-Object { $_ -replace '^# ', '' }
   }
 }

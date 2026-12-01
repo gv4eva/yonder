@@ -100,3 +100,11 @@ export function writeMock(home: string, config: string, projects: string, pid = 
   writeFileSync(join(bin, "claude"), `#!/bin/sh\ncase "$1" in\n  agents) cat ${JSON.stringify(join(bin, "agents.json"))} ;;\n  --version) echo "2.1.0 (Claude Code)" ;;\n  *) exit 1 ;;\nesac\n`, { mode: 0o755 });
   return bin;
 }
+
+// The agents of the stand-in page in the check of the surprise looks (tryPage in bridge/ui.ts): an old agent with a look
+// (a1), a young one with none (a2) and an old one with none (a3).
+export const tryAgents = (now = Date.now()) => [
+  { id: "a1", num: 14, name: "Landing hero", project: "yonder-landing", status: "running", activity: "Editing src/Hero.jsx", model: "claude-opus-5-5", effort: "high", context: 34, startedAt: now - 120_000, updatedAt: now, avatar: { shape: "cloud", color: "#ff6700" } },
+  { id: "a2", num: 11, name: "Live UI", project: "yonder", status: "waiting", next: "Build the iPhone app now?", attention: true, model: "claude-opus-5-5", context: 58, startedAt: now - 2_460_000, updatedAt: now - 60_000 },
+  { id: "a3", num: 9, name: "October invoice", project: "time", status: "done", summary: "- Sent invoice 2026-031.", model: "claude-haiku-5-5", context: 12, startedAt: now - 3_600_000, updatedAt: now - 3_000_000 },
+];

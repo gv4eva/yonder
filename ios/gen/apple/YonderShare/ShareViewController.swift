@@ -1,7 +1,7 @@
 // The share extension of Yonder: share a link, such as a post on X or Instagram, or photos, videos and documents, from
 // any app, with a message. It starts a new agent with them, or sends them to an agent. It talks to the bridge as the car call does: CarLink with
 // the pairing and the key of CarStore. The app keeps them in the shared Keychain group, which this extension can read
-// (YonderShare.entitlements). See docs/wiki/phone.md.
+// (YonderShare.entitlements). See "The share extension" in docs/mobile.md.
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers

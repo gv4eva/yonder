@@ -10,7 +10,7 @@ import qrcode from "qrcode-generator";
 import { b64, channel, linkFetch, newKeys, pack, rawKey, unb64, unpack, type Channel } from "../src/link";
 import { DEFAULT_PORT } from "./peer";
 import { pusher } from "./push";
-import { allow, connectorOf, LARGE, roomOf } from "../relay/main";
+import { connectorOf, roomOf } from "../relay/main";
 
 const ECDH = { name: "ECDH", namedCurve: "P-256" } as const;
 
@@ -157,8 +157,6 @@ export function connectRelay(
   let connected = false;
   let stopped = false;
   let delay = 1000;
-  // Until when the large frames of the socket can still be on their way, in either direction (`allow` in relay/main.ts).
-  let busy = 0;
   let pending: { secret: Bytes; until: number } | undefined;
   // The code that paired a phone last, until it runs out. A second scan of it gets a true answer: the code paired that
   // phone already. So the answer agrees with `yonder pair`, which says that the phone paired.
@@ -213,16 +211,13 @@ export function connectRelay(
     const socket = new WebSocket(`${url}/host?${query}`, { headers: { "x-yonder-token": config!.token } } as never);
     socket.binaryType = "arraybuffer";
     ws = socket;
-    // The relay answers each ping, and it shows the Mac as offline to the phones after 15 seconds with no frame.
-    // Without an answer for 6 seconds, for example after a sleep, connect again. While a large frame is on its way, the
-    // pongs wait behind it, so the pings go on but count no miss.
+    // The relay answers each ping, and it shows the Mac as offline to the phones after 15 seconds with no ping.
+    // Without an answer for 6 seconds, for example after a sleep, connect again.
     let missed = 0;
-    busy = 0;
     const beat = setInterval(() => {
       if (socket.readyState !== WebSocket.OPEN) return;
       // The code 4001 tells the relay statistics that this is a drop, not a normal close.
-      if (Date.now() < busy) missed = 0;
-      else if (++missed > 2) return socket.close(4001, "No answer to the pings");
+      if (++missed > 2) return socket.close(4001, "No answer to the pings");
       socket.send("ping");
     }, 3000);
     socket.onopen = () => {
@@ -236,7 +231,6 @@ export function connectRelay(
         if (m.data === "pong") return;
         try {
           const msg = JSON.parse(m.data);
-          if (typeof msg.next === "number") busy = allow(busy, msg.next);
           if (msg.open) sessions.set(msg.open, viaRelay(socket, msg.open));
           if (msg.close) sessions.delete(msg.close);
           if (msg.http) void forward(socket, msg);
@@ -281,15 +275,7 @@ export function connectRelay(
         )
       : new Response("Not found", { status: 404 });
     const headers = Object.fromEntries(res.headers);
-    toRelay(socket, JSON.stringify({ http: msg.http, status: res.status, headers, body: await res.text() }));
-  }
-
-  // A frame to the relay. A large one goes after its size, so the relay waits for it, and so does the count of the pings.
-  function toRelay(socket: WebSocket, data: string | Uint8Array<ArrayBuffer>) {
-    if (socket.readyState !== WebSocket.OPEN) return;
-    if (data.length >= LARGE) socket.send(JSON.stringify({ next: data.length }));
-    socket.send(data);
-    busy = allow(busy, data.length);
+    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ http: msg.http, status: res.status, headers, body: await res.text() }));
   }
 
   // A phone through the relay: its frames start with its number, and the relay closes its socket.
@@ -299,7 +285,7 @@ export function connectRelay(
       const data = new Uint8Array(4 + frame.length);
       new DataView(data.buffer).setUint32(0, id);
       data.set(frame, 4);
-      toRelay(socket, data);
+      if (socket.readyState === WebSocket.OPEN) socket.send(data);
     },
     end(reason) {
       sessions.delete(id);

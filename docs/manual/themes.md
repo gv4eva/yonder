@@ -17,6 +17,11 @@ dark terminal look". The agent builds it on your computer, and the phone
 gets each new version in seconds. Your themes are in
 `~/.config/yonder/themes/<name>/`.
 
+To see a theme with each kind of agent, open
+`http://127.0.0.1:7787/?playground&screen=<name>` on the computer. The
+demo has sample agents in each state, sub-agents, the usage of the week
+and an approval, and nothing runs.
+
 ## Go back
 
 On the phone, shake it. Yonder asks "Undo the screen change?", and on an

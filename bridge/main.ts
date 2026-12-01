@@ -1001,8 +1001,8 @@ const push = (title: string, body: string, w?: { owner?: string }) => {
 let callUntil = 0;
 // The device of those pings: get_location asks the phone of the live call first.
 let callDevice = "";
-// The windows of the app on Linux and Windows (a page of this bridge, not Tauri), each with an open /events stream.
-// `yonder open` counts them (GET /call).
+// The windows of the app on Linux and Windows (a page of this bridge, not Tauri). The call key (POST /call) reaches them
+// through /events.
 const windows = new Set<ReadableStreamDefaultController<Uint8Array>>();
 const encoder = new TextEncoder();
 function toWindows(text: string) {
@@ -8369,13 +8369,22 @@ Bun.serve({
       hereUntil = Date.now() + 90_000;
       res = new Response(null, { status: 204 });
     } else if (url.pathname === "/events") {
-      // The stream that tells that a window on Linux or Windows is open. The idle timeout of Bun (10 seconds) is off for it.
+      // The stream of the call key for the windows on Omarchy. The idle timeout of Bun (10 seconds) is off for it.
       http.timeout(req, 0);
       let self: ReadableStreamDefaultController<Uint8Array>;
       const stream = new ReadableStream<Uint8Array>({ start: (c) => void windows.add((self = c)), cancel: () => void windows.delete(self) });
       res = new Response(stream, { headers: { "content-type": "text/event-stream", "cache-control": "no-cache" } });
     } else if (url.pathname === "/call") {
-      // The number of open windows. A call starts only on the phone, so no key of a computer starts one (src/App.tsx).
+      // The call key of Linux and Windows (`yonder call`): POST starts or ends the call in the newest open window, so two
+      // windows never start two calls. GET only counts the windows.
+      if (req.method === "POST")
+        for (const w of [...windows].reverse())
+          try {
+            w.enqueue(encoder.encode("event: toggle-call\ndata: {}\n\n"));
+            break;
+          } catch {
+            windows.delete(w);
+          }
       res = Response.json({ windows: windows.size });
     } else if (url.pathname === "/status") {
       // The Yonder module of the Omarchy bar (`yonder status`): Waybar-style JSON. The class "active" lights it during a call.

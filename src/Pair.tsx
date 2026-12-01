@@ -135,7 +135,7 @@ export function Pair({ onCancel }: { onCancel?: () => void }) {
         {paired ? "Paired" : busy ? "Pairing…" : "Scan the code"}
       </button>
       {onCancel && (
-        // A phone with no computer leaves this screen to the demo, the sample tasks of src/demo.ts.
+        // A phone with no computer leaves this screen to the demo (src/playground/).
         <button className="pair-cancel" onClick={onCancel} disabled={busy}>
           {isPaired() ? "Cancel" : "Try the demo"}
         </button>

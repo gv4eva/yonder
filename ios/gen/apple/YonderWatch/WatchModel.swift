@@ -1,4 +1,4 @@
-// The Apple Watch app of Yonder (docs/wiki/watch.md): a Talk button, the call, and the list of the agents. The call is the
+// The Apple Watch app of Yonder (docs/watch.md): a Talk button, the call, and the list of the agents. The call is the
 // Swift call of CarPlay (CarCall.swift) inside a CallKit call: watchOS opens a WebSocket only during a CallKit call
 // (TN3135), and the relay and Grok both use WebSockets. Outside a call, the watch cannot reach the Mac, so it shows the
 // list of the agents from its last call. The phone gives the watch its pairing (WatchLink.swift in the iPhone app).

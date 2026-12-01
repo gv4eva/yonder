@@ -10,6 +10,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { saved } from "./account";
 import { guard, guardedPost, isPeerRead, linkFetch, PEER_READ_MS, store, type Pairing } from "./link";
 import { word } from "./names";
+import { playground, playFetch, playSrc, playTool } from "./playground";
 
 // The address of each request on the wire of the relay (LOCAL in bridge/relay.ts): a phone and another computer name
 // the bridge with it, whatever its port.
@@ -17,13 +18,15 @@ export const WIRE = "http://127.0.0.1:7787";
 // The bridge of this user. The Mac app loads its page from the bridge, so the page itself is at the bridge. The first
 // page of the Mac app (tauri://) asks the app for the port (bridgeReady), because it is not always 7787: another user of
 // the Mac can have that port (bridge/peer.ts). A phone and the dev server use 7787.
-export let BRIDGE = location.protocol === "http:" && location.hostname === "127.0.0.1" ? location.origin : WIRE;
+// The playground (src/playground/) answers each request itself, so its address goes nowhere: a request that misses
+// toBridge fails, and never reaches the real bridge of this computer.
+export let BRIDGE = playground ? "http://playground.invalid" : location.protocol === "http:" && location.hostname === "127.0.0.1" ? location.origin : WIRE;
 
 // The phone has no bridge of its own. Each request goes to the bridge on the Mac through the relay (src/link.ts).
 export const phone = /iPhone|iPad|Android/.test(navigator.userAgent);
 // An app from before has no bridge_port, and keeps 7787.
 export const bridgeReady: Promise<void> =
-  location.protocol === "tauri:" && !phone ? invoke<number>("bridge_port").then((port) => void (BRIDGE = `http://127.0.0.1:${port}`), () => {}) : Promise.resolve();
+  location.protocol === "tauri:" && !phone && !playground ? invoke<number>("bridge_port").then((port) => void (BRIDGE = `http://127.0.0.1:${port}`), () => {}) : Promise.resolve();
 export const android = /Android/.test(navigator.userAgent);
 // A tap of the Taptic Engine on the phone (tauri-plugin-haptics). The Mac has none. A phone app installed before the
 // plugin rejects the call, so the catch keeps a new front end working on an old app.
@@ -142,7 +145,7 @@ guard.sign = async (challenge) => {
 let relayFetch: ((input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) | undefined;
 let paired: Pairing | undefined;
 // False on a phone with no pairing yet: the app shows its screens, and the call button pairs a computer (App.tsx).
-export const isPaired = () => !!paired;
+export const isPaired = () => playground || !!paired;
 // main.tsx calls this before the app renders, when the phone has a pairing. The phone also asks for
 // notifications and gives its APNs device token to the Mac, which sends a push when an agent finishes.
 export function connectPhone(p: Pairing) {
@@ -189,7 +192,7 @@ export function linkCar() {
 // A phone with no pairing has no computer to ask. Without this, the simulator reached the bridge of this Mac at
 // 127.0.0.1 and showed its numbers before a pairing.
 const toBridge = (input: RequestInfo | URL, init?: RequestInit) =>
-  relayFetch ? relayFetch(onWire(input), init) : phone ? Promise.reject(new Error("Pair this phone with a computer first.")) : fetch(input, init);
+  playground ? playFetch(input, init) : relayFetch ? relayFetch(onWire(input), init) : phone ? Promise.reject(new Error("Pair this phone with a computer first.")) : fetch(input, init);
 // A request that goes through the relay names the bridge with WIRE.
 export function onWire(input: RequestInfo | URL): RequestInfo | URL {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -247,6 +250,7 @@ export function useBridgeSrc(path?: string, owner?: string, far?: (path: string)
     };
   }, [path]);
   if (!path) return undefined;
+  if (playground) return playSrc(path);
   // A file of another computer comes through its link, also on the Mac.
   if (!relayFetch && !far) return `${BRIDGE}${path}`;
   return (far ? undefined : kept.get(path)?.url) ?? (loaded?.path === path ? loaded.url : undefined);
@@ -460,7 +464,7 @@ export function movePhone(p: Pairing) {
 // again only a call that did not leave the phone, so an agent never starts two times. `call` does not wait,
 // because the poll uses it and must show "Bridge offline".
 export async function callTool(name: string, args: Record<string, unknown> = {}, wait = phone ? 120_000 : 0) {
-  if (phone && QUEUED.has(name)) return queue(name, args);
+  if (phone && !playground && QUEUED.has(name)) return queue(name, args);
   const until = Date.now() + wait;
   for (;;) {
     try {
@@ -638,6 +642,7 @@ export async function onceMore<T>(once: () => Promise<T>): Promise<T> {
 }
 
 async function toolText(name: string, args: Record<string, unknown>) {
+  if (playground) return playTool(name, args);
   const once = async () => {
     const res = await (await connect()).callTool({ name, arguments: args });
     const text = (res.content as { text?: string }[]).map((c) => c.text ?? "").join("");
@@ -652,6 +657,7 @@ export const call = async <T>(name: string, args?: Record<string, unknown>): Pro
   JSON.parse(await callTool(name, args, 0));
 
 export async function listTools() {
+  if (playground) return [];
   return (await (await connect()).listTools()).tools;
 }
 

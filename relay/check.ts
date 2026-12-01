@@ -3,9 +3,7 @@
 // The relay is main.ts of this folder. With RELAY_URL=ws://..., the check uses that relay instead, for example
 // wss://relay.yonder.so.
 import { mkdtempSync, readFileSync, statSync } from "node:fs";
-import { createServer, connect as tcp, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
-import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { connectorOf, connectRelay, deviceId, qrCode, qrText, roomOf } from "../bridge/relay";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -277,54 +275,7 @@ if (local) {
   const opened = new Promise<string>((r) => (host.onmessage = (m) => r(String(m.data))));
   at(`/phone?room=${await roomOf(token)}`);
   assert((await opened).startsWith('{"open":'), "a ping makes the bridge live again");
-  // Each frame of the bridge shows that it is alive, not only a ping. The size of a large frame keeps it live as long
-  // as the frame can take, at 8 KB a second (`allow` in main.ts).
-  const live = async (send: string, wait: number, what: string) => {
-    await Bun.sleep(300);
-    host.send(send);
-    await Bun.sleep(wait);
-    const open = new Promise<string>((r) => (host.onmessage = (m) => r(String(m.data))));
-    at(`/phone?room=${await roomOf(token)}`);
-    assert((await open).startsWith('{"open":'), what);
-  };
-  await live('{"close":0}', 0, "a frame that is not a ping makes the bridge live");
-  await live('{"next":16000}', 600, "the size of a large frame keeps the bridge live while the frame is on its way");
   quiet.stop(true);
-
-  // A slow link between the Mac and the relay: a frame of 500 KB takes about 12 seconds each way, longer than 3 pings
-  // with no answer, and longer than `silent`. The phone has a fast link to the relay. `hosts`: the sockets of the Mac.
-  const slow = serveRelay(0, { silent: 5000 });
-  let hosts = 0;
-  const proxy = createServer((a) => {
-    const b = tcp(slow.port!, "127.0.0.1");
-    a.once("data", (chunk) => void (chunk.toString().startsWith("GET /host") && hosts++));
-    // A queue for each direction sends 4 KB each 100 ms, 40 KB a second, and stops the read while it holds 64 KB, so
-    // the sender fills its buffers as on a slow link.
-    const pipe = (from: Socket, into: Socket) => {
-      let held = Buffer.alloc(0);
-      from.on("data", (chunk: Buffer) => void ((held = Buffer.concat([held, chunk])).length > 65536 && from.pause()));
-      const tick = setInterval(() => {
-        if (held.length) (into.write(held.subarray(0, 4096)), (held = held.subarray(4096)));
-        if (held.length < 65536) from.resume();
-      }, 100);
-      from.on("close", () => clearInterval(tick));
-    };
-    pipe(a, b);
-    pipe(b, a);
-    for (const s of [a, b]) s.on("error", () => {}).on("close", () => (a.destroy(), b.destroy()));
-  });
-  await new Promise<void>((r) => proxy.listen(0, "127.0.0.1", r));
-  const far = connectRelay(`ws://127.0.0.1:${(proxy.address() as AddressInfo).port}`, mkdtempSync(join(tmpdir(), "yonder-slow-")), "TEAM", async (req) => new Response(await req.arrayBuffer()), {}, undefined, undefined);
-  await until(() => far.status().connected, "the Mac connects through a slow link");
-  const farPhone = { ...(await pair((await far.pair()).link, "Far phone")), relay: `ws://127.0.0.1:${slow.port}` };
-  const half = new Uint8Array(randomBytes(500_000));
-  const t0 = Date.now();
-  const slowEcho = await linkFetch(farPhone)(`${bridge}/image`, { method: "POST", body: half }).then((r) => r.arrayBuffer(), (e: Error) => e);
-  assert(slowEcho instanceof ArrayBuffer && Buffer.compare(new Uint8Array(slowEcho), half) === 0, `a frame of 500 KB goes both ways on a slow link (${(slowEcho as Error).message ?? Date.now() - t0})`);
-  assert(hosts === 1 && far.status().connected, `the Mac stays on the relay while a large frame takes longer than the pings (${hosts} connects)`);
-  await far.stop("The check ends");
-  proxy.close();
-  slow.stop(true);
 }
 
 const policy = await fetch(`${url.replace(/^ws/, "http")}/privacy`);
