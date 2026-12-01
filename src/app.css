@@ -4254,6 +4254,15 @@ img.avatar {
 }
 /* The address of the Claude connector, under its row in Settings, Agents, and the URL of a trigger in Settings,
    Schedules: one long word that breaks onto the next line. */
+/* The QR code of Add to Claude in Settings, MCP, for the camera of the phone. */
+.group .row.connector-qr {
+  justify-content: center;
+  padding: 16px;
+}
+.group .row.connector-qr .qr {
+  width: 180px;
+  height: 180px;
+}
 .group .row small.connector-url {
   overflow-wrap: anywhere;
   user-select: text;

@@ -17,12 +17,18 @@ flowchart LR
 
 ## Connect the Claude app
 
-1. In Yonder, open **Settings › Environments › MCP**, and tap **Copy**. Or
-   tell an agent: "connect Claude".
-2. In Claude, open **Customize › Connectors › Add › Add custom connector**.
-3. Paste the address.
+1. In Yonder, open **Settings › Environments › MCP**. Yonder asks for
+   Face ID on the phone, or Touch ID on the Mac.
+2. Tap **Add to Claude**. On the Mac, you can also scan the QR code with
+   the camera of the phone. Claude opens with the name and the address
+   filled in.
+3. In Claude, tap **Add**.
 4. Type the code of 6 digits that Yonder shows. The code works one time,
    for 5 minutes.
+
+You can also add the connector yourself. Tap **Copy** in Yonder. In
+Claude, open **Customize › Connectors › Add › Add custom connector**, and
+paste the address. Or tell an agent: "connect Claude".
 
 The address is `https://mcp.yonder.so/<id>`. The `<id>` belongs to your
 computer only. The connector works in Claude on the web, on the desktop

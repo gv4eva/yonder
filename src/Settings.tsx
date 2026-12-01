@@ -21,6 +21,8 @@ import { ago, CallRow, type CallLog, type ClaudeUsage, EFFORTS, Logins, MODELS, 
 import { ask as nativeAsk, message as nativeMessage } from "./ask";
 import { themed, useLook } from "./look";
 import { invoke } from "@tauri-apps/api/core";
+import qrcode from "qrcode-generator";
+import { authenticate, checkStatus } from "@tauri-apps/plugin-biometric";
 import { android, bridgeFetch, type Cli, type Clis, linkVia, openLink, pollTime, phone, pushOn, setPush, shell, STT, useReport } from "./bridge";
 import { type Account, refreshAccount, saved, sendFeedback, setAvatar, setEmail, setVoice } from "./account";
 import { Icon } from "./icons";
@@ -393,7 +395,7 @@ const INDEX: Entry[] = [
   { section: "agents", name: "Permissions", agent: "claude", words: "permission mode bypass accept edits ask auto" },
   { section: "agents", name: "Yonder plugins", agent: "claude", words: "mcp plugins tools server claude code sessions" },
   { section: "agents", name: "Profiles", agent: "claude", words: "profile account work personal flags variables add" },
-  { section: "mcp", name: "Claude app", row: "Address", words: "mcp connector custom url address code pin verification claude ai web desktop phone plugins tools copy" },
+  { section: "mcp", name: "Claude app", row: "Address", words: "mcp connector custom url address code pin verification claude ai web desktop phone plugins tools copy add qr scan lock touch id face id" },
   { section: "tools", name: "Browser Harness", words: "browser chrome harness tab click install plugin tool skill" },
   { section: "tools", name: "Kokoro", words: "kokoro text to speech tts voice speak read aloud free install plugin tool skill" },
   { section: "tools", name: "The Mind", words: "mind second brain notes wiki log todo to-do tasks knowledge install plugin tool" },
@@ -474,6 +476,31 @@ function ProfileRow({ onClick, onDefault, children }: { onClick: () => void; onD
     </ContextMenu.Root>
   );
 }
+
+// The link that opens Add custom connector in Claude with the name and the address filled in. The Claude app on the
+// iPhone takes this link but opens no form for it. With #no_universal_links, the form opens filled in. The connector
+// then shows in each Claude app of the account.
+const claudeLink = (url: string) =>
+  `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Yonder&connectorUrl=${encodeURIComponent(url)}#no_universal_links`;
+function qrImage(text: string) {
+  const q = qrcode(0, "M");
+  q.addData(text);
+  q.make();
+  return q.createDataURL(1, 0);
+}
+// The MCP page lets a person connect a Claude app to this computer, so it asks for Face ID on the phone, Touch ID or the
+// password on the Mac. A no keeps the page closed.
+// shortcut: an app with no check (Linux, Windows, an older app) and a phone with no passcode open the page with none.
+// Add Windows Hello or polkit when those apps get a check of the owner.
+// macOS puts the reason after "Yonder is trying to", so it starts in lower case. The passcode of the phone is the
+// fallback, also when Face ID is locked after wrong tries.
+const ownerYes = (reason: string) =>
+  phone
+    ? checkStatus().then(
+        (s) => s.errorCode === "passcodeNotSet" || authenticate(reason[0].toUpperCase() + reason.slice(1), { allowDeviceCredential: true }).then(() => true, () => false),
+        () => true,
+      )
+    : invoke<boolean>("owner_check", { reason }).catch(() => true);
 
 export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mode, setMode, claudeMcp, setClaudeMcp, clis, setClis, setProfile, onCheckClis, claude, grok, online, update, onRefresh, onCalls, onOpenAgent, onPair, account, start = "", onClose }: { theme: string; setTheme: (t: string) => void; keys: Keys; setKeys: (keys: Keys) => void; ranges: { models: string[]; efforts: string[]; defaultModel: string }; setRanges: (ranges: { models?: string[]; efforts?: string[]; defaultModel?: string }) => void; mode: string; setMode: (mode: string) => void; claudeMcp: boolean; setClaudeMcp: (on: boolean) => void; clis: Clis; setClis: (change: Record<string, unknown>) => Promise<unknown>; setProfile: (body: object) => Promise<string>; onCheckClis: () => Promise<unknown>; claude: ClaudeUsage; grok: { spend: string; minutes: number; tokens?: number }; online: boolean; update: Update; onRefresh: () => Promise<unknown>; onCalls: () => void; onOpenAgent: (id: string) => void; onPair: () => void; account: { account?: Account; keys?: string[]; onSignIn: (mode: "signup" | "login") => void; onSignOut: () => void; onDelete: () => void }; start?: string; onClose: () => void }) {
   const [pairing, setPairing] = useState<Pairing>();
@@ -1022,7 +1049,30 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   const loadConnector = () =>
     yonder.tool<{ url: string; code: string; connected: string[] }>("connect_claude", {}, 0)
       .then(setConnector, (e) => setConnector((c) => ({ url: c?.url ?? "", connected: c?.connected ?? [], error: (e as Error).message })));
-  useEffect(() => void (section === "mcp" && loadConnector()), [section]);
+  // The page asks for the owner each time that it opens, and makes a code only after a yes.
+  const [mcpOpen, setMcpOpen] = useState<boolean>();
+  const mcpAsk = useRef(0); // A yes that comes after the user left the page opens nothing.
+  const openMcp = () => {
+    const ask = ++mcpAsk.current;
+    setMcpOpen(undefined);
+    void ownerYes("show the Claude connector").then((yes) => {
+      if (ask !== mcpAsk.current) return;
+      setMcpOpen(yes);
+      if (yes) void loadConnector();
+    });
+  };
+  useEffect(() => {
+    if (section === "mcp") return openMcp();
+    mcpAsk.current++;
+    setMcpOpen(undefined);
+    setConnector(undefined);
+  }, [section]);
+  const qr = connector?.url && !phone ? qrImage(claudeLink(connector.url)) : "";
+  // The browser opens Claude with the form filled in, and the bridge makes a new code for the page of Claude.
+  const addToClaude = () => {
+    openLink(claudeLink(connector!.url));
+    void loadConnector();
+  };
   // The address goes to the clipboard at once, in the tap, and the bridge makes a new code.
   const copyConnector = (text: string) => {
     setCopiedAddress(true);
@@ -1617,11 +1667,16 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           <SchedulePage key={schedule} start={schedule === "new" || schedule === "new-trigger" ? undefined : schedule} trigger={schedule === "new-trigger"} list={schedules} onSaved={reloadSchedules} onOpenAgent={onOpenAgent} onClose={() => setSchedule("")} />
         )}
 
-        {/* MCP: the Claude app on the phone, the web or the desktop, with the plugins of Yonder. The page makes a code when it
-            opens, and Copy makes a new one. The rows have a page of their own, because they are hard to find in Agents. */}
+        {/* MCP: the Claude app on the phone, the web or the desktop, with the plugins of Yonder. The page asks for the owner
+            and makes a code when it opens, and Add to Claude and Copy make a new one. The rows have a page of their own,
+            because they are hard to find in Agents. */}
         {section === "mcp" && <div className="settings-panel">
         <div className="group">
-          {connector?.error && !connector.url ? (
+          {mcpOpen === false ? (
+            <button className="row act" onClick={openMcp}>
+              <span>Unlock with {phone ? lockName : "Touch ID"}</span>
+            </button>
+          ) : !mcpOpen ? null : connector?.error && !connector.url ? (
             <div className="row">
               <span>
                 Connector
@@ -1630,6 +1685,16 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
             </div>
           ) : (
             <>
+              <button className="row act" disabled={!connector?.url} onClick={addToClaude}>
+                <span>Add to Claude</span>
+              </button>
+              {qr && (
+                <div className="row connector-qr">
+                  <div className="qr">
+                    <img src={qr} alt="Add to Claude on the phone" />
+                  </div>
+                </div>
+              )}
               <div className="row">
                 <span>
                   Address
@@ -1652,7 +1717,11 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
             </>
           )}
         </div>
-        <p className="page-note">In Claude, open Customize, Connectors, Add custom connector, paste the address, and type the code.</p>
+        {mcpOpen && (
+          <p className="page-note">
+            {phone ? "Tap Add to Claude." : "Click Add to Claude, or scan the QR code with the phone."} In Claude, tap Add, then type the code.
+          </p>
+        )}
         </div>}
         {section === "tools" && <div className="settings-panel">
         <div className="group">
