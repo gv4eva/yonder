@@ -88,6 +88,7 @@ through a relay, with QR pairing and end-to-end encryption. The code: `src/link.
 - **The bridge keeps the push token and the push key with the phone in `relay.json`.** So a revoke stops the pushes.
 - **The relay sends 60 pushes in 10 minutes for each pairing.** This stops a bridge that loops. A relay with no APNs
   key answers 501, so its phones get no push.
+- **A push of a finished agent can play a sound of a pack.** See [the sounds](marketplace.md#the-sounds).
 - **An agent with queued messages sends no push.** Its next turn starts at once. iOS shows no push in an open app.
 - **The Android app has no push yet.** It needs Firebase.
 

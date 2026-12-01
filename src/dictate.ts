@@ -8,7 +8,7 @@
 // outbox (src/bridge.ts) makes the text when the Mac connects again.
 import * as Sentry from "@sentry/react";
 import { invoke } from "@tauri-apps/api/core";
-import { android, bridgeFetch, keepSound, phone, shareAudio, shell, stt, transcribe, type Recorded } from "./bridge";
+import { android, bridgeFetch, chimeWord, keepSound, phone, shareAudio, shell, stt, transcribe, type Recorded } from "./bridge";
 import { downsample, join } from "./pcm";
 import { addMic, chime, frameOf, log, micInCall } from "./voice";
 
@@ -408,6 +408,8 @@ async function dictateOnPhone(run: Native, onText: (text: string) => void, onErr
   };
   let error: string;
   try {
+    // The iPhone: the start tone of the choice (Dictate.swift). Android plays it in the page.
+    if (!android) await run(chimeWord());
     error = await run("start");
     // Android: the web view asks for the microphone, as at the first call, and the recognizer starts again.
     if (error === "permission") {

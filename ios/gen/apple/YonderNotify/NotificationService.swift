@@ -20,6 +20,9 @@ final class NotificationService: UNNotificationServiceExtension {
            let text = (try? JSONSerialization.jsonObject(with: plain)) as? [String: String] {
           content.title = text["title"] ?? content.title
           content.body = text["body"] ?? content.body
+          // The sound of a pack (seal in bridge/push.ts): a file that the app saved in Library/Sounds of its container
+          // (save_sound in ios/src/lib.rs). iOS plays the default sound when the file is not there.
+          if let sound = text["sound"] { content.sound = UNNotificationSound(named: UNNotificationSoundName(sound)) }
         } else {
           content.body += " (2)"
         }

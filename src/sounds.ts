@@ -28,6 +28,11 @@ export const BUILTIN: Record<string, Pack> = {
 // The file of a pack for an event.
 export const fileFor = (pack: Pick<Pack, "files"> | undefined, event: string) => pack?.files.find((f) => f.events.includes(event));
 
+// The name of the file of an event in Library/Sounds of the iPhone app: the pack and the file with "_" between them. No
+// name of a pack or a file has "_", so two packs never give one name. The push of the bridge names it, and the phone
+// saves it (`saveSounds` in src/bridge.ts).
+export const phoneSound = (pack: Pick<Pack, "name" | "files">, event: string) => `${pack.name}_${fileFor(pack, event)!.name}`;
+
 // The pack that plays an event, from the value of its key: the chosen pack when this computer has it, else the default
 // of the event, so a choice from another computer or of a removed pack plays the sound of today. undefined is Off.
 export function packFor(event: SoundEvent, value: string | null, packs: Pack[]): Pack | undefined {

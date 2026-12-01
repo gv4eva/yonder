@@ -362,11 +362,12 @@ export function connectRelay(
 
   // A push notification to each paired phone that gave a device token. Gives the number of phones that got it. `to`: only
   // the phones with these device IDs (deviceId), such as the phones of the person who started a task (docs/wiki/workers.md).
-  async function push(title: string, body: string, to?: string[]) {
+  // `sound`: a file in Library/Sounds of each phone (seal in bridge/push.ts).
+  async function push(title: string, body: string, to?: string[], sound?: string) {
     await ready.catch(() => {});
     let sent = 0;
     for (const phone of config?.phones.filter((p) => p.push && (!to || to.includes(deviceId(p.pub)))) ?? []) {
-      const took = await sendPush(phone.push!, phone.pushKey, title, body).catch((e) => void console.error(`Yonder push: ${(e as Error).message}`));
+      const took = await sendPush(phone.push!, phone.pushKey, title, body, sound).catch((e) => void console.error(`Yonder push: ${(e as Error).message}`));
       if (took === false) (phone.push = undefined), save();
       if (took) sent++;
     }

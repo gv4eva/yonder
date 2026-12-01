@@ -9,11 +9,13 @@ import { join } from "node:path";
 import { apns, sealedPush, type Apns } from "../relay/main";
 
 // The title and the text, sealed with the 32-byte key of the phone: base64 of the IV (12 bytes), then the ciphertext
-// with its tag. This is the "combined" form of AES.GCM.SealedBox in CryptoKit.
-export async function seal(key: string, title: string, body: string) {
+// with its tag. This is the "combined" form of AES.GCM.SealedBox in CryptoKit. `sound` is the name of a file in
+// Library/Sounds of the phone (phoneSound in src/sounds.ts). The extension of the phone plays it, and with no `sound` the
+// push keeps the default sound of the phone. An extension from before it ignores the key.
+export async function seal(key: string, title: string, body: string, sound?: string) {
   const k = await crypto.subtle.importKey("raw", Buffer.from(key, "base64"), "AES-GCM", false, ["encrypt"]);
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const box = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, new TextEncoder().encode(JSON.stringify({ title, body })));
+  const box = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, new TextEncoder().encode(JSON.stringify({ title, body, ...(sound && { sound }) })));
   return Buffer.concat([iv, new Uint8Array(box)]).toString("base64");
 }
 
@@ -28,11 +30,11 @@ export function pusher(dir: string, team: string, relay: string, token: () => st
 
   // Returns true when Apple took the push, false when the device token is dead, so that the caller forgets it, and
   // undefined when nothing went.
-  return async (device: string, key: string | undefined, title: string, body: string) => {
+  return async (device: string, key: string | undefined, title: string, body: string, sound?: string) => {
     let sent: { status: number; reason: string };
     if (own) {
       // An app from before the push key gets the text as it is: the key of this computer is its own.
-      sent = await own(device, key ? sealedPush(await seal(key, title, body)) : JSON.stringify({ aps: { alert: { title, body }, sound: "default" } }));
+      sent = await own(device, key ? sealedPush(await seal(key, title, body, sound)) : JSON.stringify({ aps: { alert: { title, body }, sound: "default" } }));
     } else if (!key) {
       if (!told) (told = true), console.error("Yonder push: a phone has no push key. Update the Yonder app on it.");
       return undefined;
@@ -40,7 +42,7 @@ export function pusher(dir: string, team: string, relay: string, token: () => st
       const res = await fetch(url, {
         method: "POST",
         headers: { "content-type": "application/json", "x-yonder-token": token() },
-        body: JSON.stringify({ device, sealed: await seal(key, title, body) }),
+        body: JSON.stringify({ device, sealed: await seal(key, title, body, sound) }),
         signal: AbortSignal.timeout(15_000),
       });
       sent = res.headers.get("content-type")?.includes("json") ? await res.json() : { status: res.status, reason: await res.text() };

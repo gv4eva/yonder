@@ -57,7 +57,7 @@ fn main() {
     println!("cargo:rustc-link-lib=framework=LocalAuthentication");
     println!("cargo:rustc-link-lib=framework=AppKit");
     tauri_build::try_build(
-        tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&["set_call_live", "set_mic", "set_audio", "call_level", "set_wake", "set_keys", "auth_sheet", "check_update", "install_update", "opened", "owner_check", "bridge_port"])),
+        tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&["set_call_live", "set_mic", "set_audio", "call_level", "set_wake", "set_keys", "set_sounds", "auth_sheet", "check_update", "install_update", "opened", "owner_check", "bridge_port"])),
     )
     .expect("failed to run the Tauri build script")
 }

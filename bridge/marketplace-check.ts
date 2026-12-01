@@ -11,6 +11,8 @@ import { join } from "node:path";
 import { marketList, RAW, sha256 } from "./fixtures/marketplace";
 import { clean, here, install, installSounds, list, packs, soundFiles, wavSeconds, type Sounds, type Theme } from "./marketplace";
 import { fork, list as screens, read, versions } from "./ui";
+import { seal } from "./push";
+import { BUILTIN, phoneSound } from "../src/sounds";
 
 const COMMIT = "ab".repeat(20);
 // A wav: 16-bit mono at 8 kHz of `seconds`, with a LIST chunk of an odd size before the data, as afconvert adds one.
@@ -236,6 +238,21 @@ try {
   await refusedPack(packOf("other/yonder", [ding])!, /This Yonder has a pack with the name yonder already/);
   await refusedPack(packOf("other/bells", [ding])!, /You have a pack with the name bells already/);
   console.log("ok: a good pack of sounds installs, and a bad name, an address outside public/sounds/, a wrong hash, a large, a long or a wrong file save nothing");
+
+  // The push of a finished agent names the file of `finish` in the sealed text, and with Off it has no `sound`, so its
+  // bytes are as before. The name of the file keeps two packs apart.
+  const key = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");
+  const open = async (sealed: string) => {
+    const box = Buffer.from(sealed, "base64");
+    const k = await crypto.subtle.importKey("raw", Buffer.from(key, "base64"), "AES-GCM", false, ["decrypt"]);
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: box.subarray(0, 12) }, k, box.subarray(12))));
+  };
+  const name = phoneSound(BUILTIN.yonder, "finish");
+  assert.equal(name, "yonder_drip.wav");
+  assert.notEqual(phoneSound({ name: "a-b", files: [{ name: "c.wav", events: ["finish"] }] }, "finish"), phoneSound({ name: "a", files: [{ name: "b-c.wav", events: ["finish"] }] }, "finish"));
+  assert.deepEqual(await open(await seal(key, "T", "B", name)), { title: "T", body: "B", sound: name });
+  assert.deepEqual(await open(await seal(key, "T", "B")), { title: "T", body: "B" });
+  console.log("ok: the sealed push names the sound of finish, and none for Off");
 
 } finally {
   server.stop(true);
