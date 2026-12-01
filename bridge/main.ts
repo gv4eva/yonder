@@ -6823,7 +6823,8 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         "It also gets the newest commit of the source, and tells each phone to load the new screen now. " +
         "The result names the build of each part: the source, the screen, the bridge, the Mac app and each phone. A phone with `hold` waits, and `hold` tells why: " +
         "`call` or `talk` until it ends, `in use` until the user stops typing, `closed` until the user opens the app, `old screen` until the user leaves the app once, " +
-        "`needs app N` until the user installs the newer app from TestFlight, which no tool can do. " +
+        "`needs app N` until the user installs the newer app from TestFlight, which no tool can do, `other computer` when the phone takes its screen from another computer (Settings, Environment), " +
+        "`download failed` when the screen did not reach the phone. " +
         "Call it again for the state while it builds.",
       inputSchema: { build: z.string().optional().describe("The Yonder app fills this in. Leave it out.") },
     },

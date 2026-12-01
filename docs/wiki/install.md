@@ -17,8 +17,10 @@ The code: `src/front.ts`, `src/screen.ts`, `src/link.ts`, `version.ts`, `updates
   screen for more than 40 minutes after a merge.
 - **So the phone says that a new screen waits, and tells the bridge why** (`report` in `src/front.ts`). Settings
   shows "N is ready" with Update in place of "Up to date". Each ask of `/front` sends the build that runs, the
-  build that waits, and one word for the hold: `call`, `talk`, `in use`, `needs app N`, `failed`, `no room` or
-  `other computer`. The hello of a phone gives only the screen build at its connection.
+  build that waits, and one word for the hold: `call`, `talk`, `in use`, `needs app N`, `failed`, `no room`,
+  `download failed` or `other computer`. The hello of a phone gives only the screen build at its connection. The
+  last two also go in the start record, one time in a page: an iPhone on 3.0.1411 never saved the screen of
+  3.0.1419, also through a cold start, and neither cause left a trace.
 - **`rebuild_app` is the one update command** (by voice, by an agent, by Update, and from another computer). It
   gets the newest commit of the branch with `git merge --ff-only`, builds what changed, restarts the bridge when
   `bridge/` changed, and touches `update-take`. For 10 minutes, `/front` then gives `take`, and each device loads
