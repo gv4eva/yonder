@@ -132,7 +132,7 @@ try {
   const early = await use({ why: "Publish the release", run: "true", env: { GH: "op://Agent/GitHub/token" } });
   assert(early.isError && /not connected/.test(text(early)), "with no token, use_secret says how to connect");
 
-  // 2. The phone gives the token in Settings, Plugins, 1Password.
+  // 2. The phone gives the token in Settings, Plugins, 1Password, Vault.
   const tokenOk = await page(`(async () => {
     const B = await import('/src/bridge.ts');
     const r = await B.bridgeFetch('/vault', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: 'ops_FAKE_TOKEN' }) });
@@ -289,14 +289,16 @@ try {
   assert(["yes", "kept", "no"].every((a) => lines.some((l) => l.answer === a)) && lines.every((l) => l.kind === "secret"), `the log has the answers (${lines.map((l) => l.answer).join(", ")})`);
   assert(![SECRETS.token, SECRETS.user, SECRETS.pass, "ops_FAKE_TOKEN"].some((v) => log.includes(v)) && !readFileSync(join(TMP, "bridge.log"), "utf8").includes(SECRETS.token), "no value or token in the log or the output of the bridge");
 
-  // The 1Password row in Settings, Plugins, on the phone.
+  // The Vault row on the page of 1Password in Settings, Plugins, on the phone.
   await page("document.querySelector('button[aria-label=Settings]').click()");
   await until("[...document.querySelectorAll('button.row.nav')].some(b => b.textContent.trim().startsWith('Plugins'))", "the settings open");
   await page("[...document.querySelectorAll('button.row.nav')].find(b => b.textContent.trim().startsWith('Plugins')).click()");
-  await until("[...document.querySelectorAll('.group .row span')].some(e => e.firstChild?.textContent === '1Password')", "the 1Password row shows");
-  await page("[...document.querySelectorAll('.group .row span')].find(e => e.firstChild?.textContent === '1Password').scrollIntoView({ block: 'center' })");
-  await until("[...document.querySelectorAll('.group .row span')].find(e => e.firstChild?.textContent === '1Password').textContent.includes('items')", "the 1Password row loads its state", 10_000).catch(() => {});
-  const row = await page("[...document.querySelectorAll('.group .row span')].find(e => e.firstChild?.textContent === '1Password').textContent");
+  await until("[...document.querySelectorAll('.page .page button.row.nav')].some(b => b.textContent.trim().startsWith('1Password'))", "Plugins lists 1Password");
+  await page("[...document.querySelectorAll('.page .page button.row.nav')].find(b => b.textContent.trim().startsWith('1Password')).click()");
+  await until("[...document.querySelectorAll('.group .row span')].some(e => e.firstChild?.textContent === 'Vault')", "the Vault row shows");
+  await page("[...document.querySelectorAll('.group .row span')].find(e => e.firstChild?.textContent === 'Vault').scrollIntoView({ block: 'center' })");
+  await until("[...document.querySelectorAll('.group .row span')].find(e => e.firstChild?.textContent === 'Vault').textContent.includes('items')", "the Vault row loads its state", 10_000).catch(() => {});
+  const row = await page("[...document.querySelectorAll('.group .row span')].find(e => e.firstChild?.textContent === 'Vault').textContent");
   assert(row.includes("Agent") && row.includes("3 items"), `the settings row shows the vault (${row})`);
   await shot("settings-row.png");
   await client.close();

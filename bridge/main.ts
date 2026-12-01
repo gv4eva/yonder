@@ -8209,7 +8209,7 @@ async function useSecret(caller: string, a: SecretUse, signal: AbortSignal) {
   if (values) vault.log({ ...line, answer: "kept" });
   else {
     if (!vault.status().connected)
-      throw new Error("1Password is not connected. Ask the user to paste the token of the 1Password service account on the phone: Settings, Plugins, 1Password.");
+      throw new Error("1Password is not connected. Ask the user to paste the token of the 1Password service account on the phone: Settings, Plugins, 1Password, Vault.");
     // The websites of the items from the last yes, so a fill that cannot go to this site asks nothing. The read checks again.
     const known = vault.items();
     const early = site && refs.find((r) => {

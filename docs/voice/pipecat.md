@@ -16,7 +16,7 @@ when you want it. Its code is in
 
 ## Set it up
 
-1. Open Settings › Plugins, and tap Install on the Pipecat row. The install
+1. Open Settings › Plugins › Pipecat, and tap Install. The install
    gets uv when the computer has none, and the Python packages of Pipecat
    (about 200 MB).
 2. Open Settings › Voice, and pick Pipecat in Model.

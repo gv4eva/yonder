@@ -372,7 +372,8 @@ const place = (all: Setting[]) => all.map((s) => (MOVED[s.key] ? { ...s, section
 // The settings that the search finds (src/find.ts). `words` are other words for the setting, so that "dark mode" finds
 // Theme. `row` is the text of the row or the heading that the section scrolls to, when it is not the name. An empty
 // `row` opens the section at the top. `mac` and `phone` give the rows that show on one device only. `superuser` gives the
-// rows that show only to a super user of yonder.so. `agent` opens the page of that CLI in the Agents section.
+// rows that show only to a super user of yonder.so. `agent` opens the page of that CLI in the Agents section, or of
+// that plugin in the Plugins section.
 type Entry = { section: string; name: string; words: string; row?: string; agent?: string; mac?: boolean; phone?: boolean; superuser?: boolean };
 const INDEX: Entry[] = [
   { section: "environment", name: "Pair a computer", words: "pair add switch unpair mac computer server linux ssh connect environment relay room", phone: true },
@@ -380,7 +381,7 @@ const INDEX: Entry[] = [
   { section: "general", name: "Version", words: "update upgrade check build new commits rebuild source" },
   { section: "environment", name: "Pair a phone", words: "pair qr code iphone android connect", mac: true },
   { section: "general", name: lockName, words: "lock unlock face id touch id fingerprint passcode privacy secure ask again grace minutes", phone: true },
-  { section: "tools", name: "1Password", words: "password secret login key token vault service account approve agents", phone: true },
+  { section: "tools", name: "1Password", row: "Vault", agent: "op", words: "password secret login key token vault service account approve agents cli install" },
   { section: "account", name: "Backup file", words: "backup export import restore save config setup keys move new computer file" },
   { section: "general", name: "Config file", row: "Config file", words: "config json file open edit settings workspaces agents" },
   { section: "schedules", name: "New schedule", words: "schedule recurring repeat every hours daily weekdays cron timer routine automatic run profile" },
@@ -404,10 +405,10 @@ const INDEX: Entry[] = [
   { section: "agents", name: "Profiles", agent: "claude", words: "profile account work personal flags variables add" },
   { section: "marketplace", name: "Themes", words: "marketplace store gallery install download get more new theme style look screen official community" },
   { section: "mcp", name: "Claude app", row: "Address", words: "mcp connector custom url address code pin verification claude ai web desktop phone plugins tools copy add qr scan lock touch id face id" },
-  { section: "tools", name: "Browser Harness", words: "browser chrome harness tab click install plugin tool skill" },
-  { section: "tools", name: "Kokoro", words: "kokoro text to speech tts voice speak read aloud free install plugin tool skill" },
-  { section: "tools", name: "Whisper", words: "whisper speech to text stt model dictation transcribe local install tool" },
-  { section: "tools", name: "The Mind", words: "mind second brain notes wiki log todo to-do tasks knowledge install plugin tool" },
+  { section: "tools", name: "Browser Harness", row: "", agent: "browser-harness", words: "browser chrome harness tab click install plugin tool skill" },
+  { section: "tools", name: "Kokoro", row: "", agent: "kokoro", words: "kokoro text to speech tts voice speak read aloud free install plugin tool skill" },
+  { section: "tools", name: "Whisper", row: "", agent: "whisper", words: "whisper speech to text stt model dictation transcribe local install tool" },
+  { section: "tools", name: "The Mind", row: "", agent: "the-mind", words: "mind second brain notes wiki log todo to-do tasks knowledge install plugin tool" },
   { section: "appearance", name: "Mode", words: "dark mode light night look theme" },
   { section: "appearance", name: "Word for an agent", words: "word name task mouse rename plural" },
   { section: "appearance", name: "Themes", words: "screen style styles theme look gallery sample terminal omarchy playful big button dashboard default reset undo ui" },
@@ -648,7 +649,8 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   // Open a section, or the page of a CLI in it, and scroll to one row or heading of it, which flashes once.
   const open = (id: string, row = "", cli = "") => {
     setSection(id);
-    setAgent(cli);
+    setAgent(id === "tools" ? "" : cli);
+    setPlugin(id === "tools" ? cli : "");
     setEditing("");
     setQuery("");
     requestAnimationFrame(() => {
@@ -915,6 +917,10 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   // yes, and the row shows "Installing…" at once.
   type Tool = { id: string; name: string; about: string; url: string; path?: string; skill: boolean; busy: boolean; error?: string };
   const [tools, setTools] = useState<Tool[]>([]);
+  // The plugin whose page is open over the Plugins section: its ID, or "".
+  const [plugin, setPlugin] = useState("");
+  const tool = tools.find((t) => t.id === plugin);
+  const pluginEdge = useSwipeBack(() => setPlugin(""));
   const loadTools = () => yonder.tools.list().then(setTools, () => {});
   useEffect(() => {
     if (section === "tools") void loadTools();
@@ -1785,22 +1791,58 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           </p>
         )}
         </div>}
+        {/* Plugins: a row opens the page of its plugin. The rows of all the plugins, such as the Mods, are under the list. */}
         {section === "tools" && <div className="settings-panel">
         <div className="group">
           {tools.map((t) => (
-            <div key={t.id} className="row">
+            <button key={t.id} className="row nav" onClick={() => setPlugin(t.id)}>
               <span>
                 {t.name}
-                <small>{t.busy ? "Installing…" : t.error ?? (t.path && !t.skill ? "No skill" : t.about)}</small>
-                {t.url && <small><a href={t.url} onClick={(e) => (e.preventDefault(), openLink(t.url))}>{t.url.replace(/^https:\/\//, "")}</a></small>}
+                <small>{t.busy ? "Installing…" : t.error ?? t.about}</small>
               </span>
-              {t.busy ? null : t.path && t.skill ? <span className="value">Installed</span> : <button onClick={() => install(t)}>Install</button>}
-            </div>
+              {!t.busy && t.path && t.skill && <span className="value">Installed</span>}
+              <Icon name="forward" size={16} />
+            </button>
           ))}
         </div>
         <p className="page-note">{swap("Plugins let agents do more on")} {phone ? "your computer" : "this computer"}.</p>
-        <SchemaRows schema={schema} section="tools" parts={parts} onSet={setOne} />
+        <SchemaRows schema={schema} section="tools" pick={(s) => !s.plugin} parts={parts} onSet={setOne} />
         </div>}
+        {/* The page of one plugin, over the Plugins section, as the page of a runtime: its install, its website, and its
+            own settings, which are the rows of the schema with `plugin` (docs/wiki/settings.md). Install is here and
+            not on the row of the list, because a row that opens a page cannot hold a second button. */}
+        {section === "tools" && tool && (
+          <div className="page">
+            <div ref={pluginEdge} className="page-body">
+              <div className="page-head">
+                <button className="icon page-back" data-native="agent-back" data-icon="back" data-glyph="22" onClick={() => setPlugin("")} title={nameOf("tools")} aria-label={`Back to ${nameOf("tools")}`}>
+                  <Icon name="back" />
+                </button>
+                <h1 className="page-title">{tool.name}</h1>
+              </div>
+              <div className="settings-panel">
+                <div className="group">
+                  <div className="row">
+                    <span>
+                      {tool.busy ? "Installing…" : tool.path && tool.skill ? "Installed" : tool.path ? "No skill" : "Not installed"}
+                      {tool.error && <small>{tool.error}</small>}
+                    </span>
+                    {!tool.busy && !(tool.path && tool.skill) && <button onClick={() => install(tool)}>Install</button>}
+                  </div>
+                  {tool.url && (
+                    <button className="row nav" onClick={() => openLink(tool.url)}>
+                      <span>Website</span>
+                      <span className="value">{new URL(tool.url).host.replace(/^www\./, "")}</span>
+                      <Icon name="forward" size={16} />
+                    </button>
+                  )}
+                </div>
+                <p className="page-note">{swap(tool.about)}.</p>
+                <SchemaRows schema={schema} section="tools" pick={(s) => s.plugin === tool.id} parts={parts} onSet={setOne} />
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* The theme and the color. They have a tab of their own, so General stays short. */}
         {/* Below them, the font and the size of the Markdown in the chat and of the points of the summary. */}

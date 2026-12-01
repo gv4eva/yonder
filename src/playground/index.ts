@@ -201,9 +201,16 @@ export async function playTool(name: string, args: Record<string, unknown> = {})
   return out({});
 }
 
+// The plugins of the Settings: one that is installed, and three that are not.
+const TOOLS = [
+  { id: "browser-harness", name: "Browser Harness", about: "Lets agents click, type and read pages in your Chrome", url: "https://github.com/browser-use/browser-harness", path: "/usr/local/bin/browser-harness", skill: true, busy: false },
+  { id: "op", name: "1Password", about: "Lets agents get passwords and keys from 1Password", url: "https://developer.1password.com/docs/cli", skill: false, busy: false },
+  { id: "kokoro", name: "Kokoro", about: "Lets agents speak text aloud for free, on this computer", url: "https://huggingface.co/hexgrad/Kokoro-82M", skill: false, busy: false },
+  { id: "the-mind", name: "The Mind", about: "A second brain that agents keep for you: notes, sources and to-dos", url: "https://github.com/heyyonder/the-mind", skill: false, busy: false },
+];
 // The paths of the bridge that answer with no data in the playground, as on a computer with nothing there.
 const EMPTY: Record<string, unknown> = {
-  "/commands": [], "/mods": {}, "/logins": [], "/calls": [], "/show": [], "/tools": [], "/front": {}, "/version": "", "/token": {},
+  "/commands": [], "/mods": {}, "/logins": [], "/calls": [], "/show": [], "/front": {}, "/version": "", "/token": {},
   "/people": { people: [], me: null }, "/grok-usage": {}, "/relay": { phones: [] }, "/vault": { connected: false }, "/agents/registry": [],
   "/phone-config": {}, "/sync": {}, "/omarchy-theme": {}, "/clipboard-files": { paths: [] }, "/claude-mcp": { on: true }, "/talk": { text: "" }, "/preview": {},
 };
@@ -255,6 +262,7 @@ export async function playFetch(input: RequestInfo | URL, init?: RequestInit): P
     if (w) body.allow ? run(w, body.choice ?? body.value ?? "Yes") : change(w, { ask: undefined, status: "done", attention: false });
     return json({ ok: true });
   }
+  if (p === "/tools") return json(TOOLS);
   if (p in EMPTY) return json(EMPTY[p]);
   if (post && POSTS.has(p)) return ok();
   misses.add(`${post ? "POST" : "GET"} ${p}`);
