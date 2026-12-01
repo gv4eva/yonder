@@ -1,10 +1,11 @@
-// The timing of a schedule (the schedule tool in main.ts): every N hours, or a cron line of 5 fields
+// The timing of a schedule (the schedule tool below): every N hours, or a cron line of 5 fields
 // ("minute hour day month weekday") in the local time of the computer. Daily at 9:00 is "0 9 * * *", and weekdays
 // at 9:00 is "0 9 * * 1-5". A trigger has `script` or `hook` in place of a timing, as Claude Code sets it up
 // (designPrompt). `script` is a shell script that the bridge runs each minute, and each new line of its output starts
-// the agent (pollScript in main.ts). `hook` is the secret in its address, and each web request to that address starts
-// the agent (hookAt in main.ts).
+// the agent (pollScript). `hook` is the secret in its address, and each web request to that address starts
+// the agent (hookAt).
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { appendFileSync, readFileSync } from "node:fs";
 
 export type Timing = { every?: number; cron?: string; hook?: string; script?: string };
 
@@ -136,7 +137,7 @@ export const SLEPT = /^API Error: Your computer went to sleep mid-response/;
 // for the network) has no Graphics, and the Mac sleeps again soon. An output with no capabilities counts as awake.
 export const fullWake = (out: string) => !/Capabilities are:/.test(out) || /Capabilities are:.*\bGraphics\b/.test(out);
 
-// The retry of a run of a schedule when its turn ends (settle in main.ts): the message that continues it in the same
+// The retry of a run of a schedule when its turn ends (runEnded): the message that continues it in the same
 // session, and whether it uses one of the retries of the schedule. Undefined when the run ended well or has no retry
 // left. `failed` is the verdict of Clef on a done turn (worthTelling), undefined when Clef could not judge it. A sleep
 // is not a fault of the run, so its retry is free. Else a run that ends on SLEPT closes with no retry.
@@ -169,7 +170,7 @@ export const designPrompt = (t: { id: string; name: string; task: string; event?
     "The trigger stays off until the user turns it on. At the end, say in short what the script checks, and tell the user to turn the trigger on in Settings, Automations.",
   ].join("\n");
 
-// The time of a reminder (the remind tool in main.ts), in ms: `minutes` from `now`, or `at` in the local time of the
+// The time of a reminder (the remind tool below), in ms: `minutes` from `now`, or `at` in the local time of the
 // computer, "HH:MM" (the next such time) or "YYYY-MM-DD HH:MM". Undefined when it is not valid or not after `now`.
 export function remindAt(now: number, minutes?: number, at?: string) {
   if (minutes !== undefined) return minutes > 0 ? now + Math.round(minutes * 60_000) : undefined;
@@ -180,6 +181,513 @@ export function remindAt(now: number, minutes?: number, at?: string) {
   d.setHours(+m[4], +m[5], 0, 0);
   if (!m[1] && d.getTime() <= now) d.setDate(d.getDate() + 1);
   return d.getTime() > now ? d.getTime() : undefined;
+}
+
+// The module of the schedules, the triggers and the reminders. It gets from the bridge only the object `Bridge` below,
+// and it imports nothing of main.ts. A bridge plugin needs these interfaces of the core (step 8 of #80), and the move
+// into one module shows each one. The bridge keeps the knowledge of profiles, CLIs and workspaces.
+
+// The permission modes and the efforts of an agent (MODES and EFFORTS in main.ts, which check against these types).
+export type Mode = "bypassPermissions" | "auto" | "acceptEdits" | "plan";
+export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+
+// A recurring agent: at each start, the bridge starts a worker with the task in the project, as start_worker does. It
+// is for agents that must run on this computer, with its CLIs and logins. `next` is the time of the next start.
+// `missed` is the last start that did not happen, and why.
+// `retries` is how many times a run that fails or is not done continues (runEnded), 2 when it is not set. A trigger is a
+// schedule with `event` (what starts it, in words) in place of a timing. Claude Code sets it up (the design action):
+// a `script`, whose each new line of output starts it (pollScript), or a `hook`, a web request to its address (hookAt).
+// Its `next` is 0.
+export type Schedule = Timing & {
+  id: string;
+  name: string;
+  project: string;
+  task: string;
+  cli?: string;
+  model?: string;
+  effort?: Effort;
+  mode?: Mode;
+  paused?: boolean;
+  // The id of a profile (Profile). Each start runs as that profile: its CLI, its sign-in and its settings.
+  // No profile: the start uses `cli`, or the CLI row of the Agents tab when `cli` is not set.
+  profile?: string;
+  next: number;
+  createdAt: number;
+  missed?: { at: number; why: string };
+  retries?: number;
+  // A trigger: what starts it, in the words of the user, such as "a new error in Sentry for yonder".
+  event?: string;
+  // A webhook trigger: the signing secret of the service. With it, the trigger takes only signed requests (signed).
+  secret?: string;
+  // A script trigger: the hashes of the lines that its first run found or that started an agent. None: the next run
+  // notes its lines.
+  seen?: string[];
+  // The person who saved the schedule (`people` in config.json). Its agents get this owner.
+  owner?: string;
+};
+
+// A reminder (the remind tool): a text that comes to the phones as a push at `at` (ms). It starts no agent.
+export type Reminder = { id: string; text: string; title?: string; at: number; tries?: number; owner?: string }; // owner: as Worker.owner
+
+// What the module reads and writes of an agent of the bridge (Worker in main.ts).
+export type Run = {
+  id: string;
+  num: number;
+  name: string;
+  status: string;
+  result: string;
+  unread: boolean;
+  attention?: boolean;
+  startedAt: number;
+  createdAt?: number;
+  schedule?: string; // The ID of the schedule that started the agent.
+  tries?: number; // The retries of a run of a schedule so far (runEnded).
+  queue?: string[];
+  closeWhenDone?: boolean;
+};
+
+// A start of a worker (startWorker in main.ts).
+export type Start = { project: string; task: string; name?: string; cli?: string; profile?: string; effort?: Effort; model?: string; mode?: Mode; schedule?: string; closeWhenDone?: boolean; owner?: string };
+
+// The interface of the bridge for the module. The first five members are the interfaces of #80; the others are what the
+// code of today needs too.
+export type Bridge<W extends Run> = {
+  // 1. Start a worker, with a profile, a schedule and an owner. It returns when the session runs.
+  start(o: Start, prompt?: string): Promise<W>;
+  // 2. The end of a run: settle calls the handler for each agent whose turn ends with a new status, before that status
+  // applies. `failed` is the verdict of Clef on a done turn. The handler sets the retry in the queue of the agent, and
+  // returns true when the run of a schedule went bad, for the text of the push.
+  onRunEnd(handler: (w: W, status: string, failure: string, failed: boolean | undefined) => boolean): void;
+  // 3. A web route: each request to /hook/ on this computer, and to /<id>/hook/ through the relay, with that prefix.
+  route(handler: (req: Request, prefix: string) => Promise<Response>): void;
+  // 4. A push to the phones. `push` follows the rules of the push of an agent (no push while the user works on the
+  // computer). `pushTo` goes now to the phones of `owner`, and gives the number of phones that got it.
+  push(title: string, text: string): void;
+  pushTo(title: string, text: string, owner?: string): Promise<number>;
+  // 5. Its own state on disk: `schedules` and `reminders` of state.json, the save of state.json, and the log of the runs
+  // that ended well (schedule-runs.jsonl).
+  state: { schedules: Schedule[]; reminders: Reminder[] };
+  save(): void;
+  runsLog: string;
+  // The agents of the bridge: the run of a schedule, its past runs, and the hold on sleep.
+  agents(): W[];
+  // The answer of a tool about an agent that started.
+  brief(w: W): unknown;
+  // The profile that runs a schedule, and the name of a CLI.
+  profile(s: Schedule): { id: string; name: string } | undefined;
+  cliName(id: string): string;
+  // The runner of a schedule from a save: its profile, its CLI and its model. It throws for a profile, a CLI or a mode
+  // that cannot start. `newModel`: the model changes (`model`, or no model when it is undefined).
+  runner(s: Schedule, cli: string | undefined, profile: string | undefined, mode: Mode | undefined, model: string | undefined): { cli?: string; profile?: string; model?: string; newModel: boolean };
+  // A workspace by its name, id or folder: it throws when there is none. The key that it gives later adds the folder as a
+  // workspace when it is none yet. `workspaceName` is the name of the workspace of a key.
+  workspace(ref: string): () => string;
+  workspaceName(key: string): string;
+  // The public address of the bridge through the relay, undefined while the relay is not connected.
+  address(): string | undefined;
+  // The environment of a script of a trigger.
+  env: Record<string, string | undefined>;
+  // Text helpers of the bridge: a key to compare names, a short name from a text, and the end of a result for a push.
+  norm(text: string): string;
+  nameFrom(text: string, most?: number): string;
+  endOf(result: string): string;
+};
+
+export const isTrigger = (s: Timing & { event?: string }) => !!(s.event || s.hook || s.script);
+// A trigger runs on text that anyone can write, such as the message of an error, so it never runs in Bypass: it runs in
+// its own mode, or in Auto, because of the risk of prompt injection.
+export const triggerMode = (mode?: Mode): Mode => (mode && mode !== "bypassPermissions" ? mode : "auto");
+export const runMode = (s: Schedule) => (isTrigger(s) ? triggerMode(s.mode) : s.mode);
+
+// The arguments of the schedule tool and of the remind tool (their schemas are in main.ts).
+export type ScheduleArgs = {
+  action: "list" | "save" | "run" | "design" | "remove";
+  id?: string;
+  name?: string;
+  workspace?: string;
+  task?: string;
+  every?: number;
+  at?: string;
+  weekdays?: boolean;
+  cron?: string;
+  event?: string;
+  script?: string;
+  webhook?: boolean;
+  secret?: string;
+  paused?: boolean;
+  retries?: number;
+  cli?: string;
+  profile?: string;
+  effort?: "auto" | Effort;
+  model?: string;
+  mode?: Mode;
+};
+export type RemindArgs = { action: "save" | "list" | "remove"; text?: string; title?: string; minutes?: number; at?: string; id?: string };
+
+export function schedules<W extends Run>(bridge: Bridge<W>) {
+  const { state, save } = bridge;
+  const MAC = process.platform === "darwin";
+
+  // The schedules (Schedule). A check every 30 seconds starts each schedule that is due. The check sets the next start
+  // before the start, so the next check does not start it again. A Mac that sleeps runs no check: when it wakes fully, a schedule
+  // that was due starts once, and its next start counts from then, so the starts that the sleep missed do not pile up.
+  // A schedule whose agent of the last start still runs skips the start. A start that fails or skips sends a push, and
+  // the push of settle tells when the agent finishes, fails or waits on the user.
+  const findSchedule = (ref: string) => {
+    const key = bridge.norm(ref);
+    const s = state.schedules.find((x) => x.id === ref.trim()) ?? state.schedules.find((x) => bridge.norm(x.name) === key) ?? state.schedules.find((x) => key.length >= 3 && bridge.norm(x.name).includes(key));
+    if (!s) throw new Error(`There is no schedule "${ref}". The schedules: ${state.schedules.map((x) => `${x.name} (${x.id})`).join(", ") || "none"}.`);
+    return s;
+  };
+  // The agent of the last start of a schedule, while it runs. A run with a retry in its queue (runEnded) still runs.
+  const runOf = (s: Schedule) => bridge.agents().find((w) => w.schedule === s.id && (w.status === "running" || (w.status === "failed" && !!w.queue?.length)));
+  // `prompt` is the task with an event, for a trigger (eventPrompt).
+  async function runSchedule(s: Schedule, prompt?: string) {
+    const busy = runOf(s);
+    if (busy) throw new Error(`Agent ${busy.num} of the last start still runs, so the schedule did not start another.`);
+    // A removed profile does not fall back to another account. A CLI that is not installed, or a profile that is not
+    // signed in, fails in startWorker. The check stores that text and sends one push (checkSchedules).
+    const named = bridge.profile(s);
+    if (s.profile && !named) throw new Error(`The profile of this schedule was removed. Pick another profile in Settings, Automations, ${s.name}.`);
+    const w = await bridge.start({
+      project: s.project, task: s.task, name: s.name, cli: named ? undefined : s.cli, profile: named?.id,
+      // A run closes itself when it ends well, and stays open when it fails or leaves something for the user (closeItself).
+      effort: s.effort, model: s.model, mode: runMode(s), schedule: s.id, closeWhenDone: true, owner: s.owner,
+    }, prompt).catch((e) => {
+      const msg = (e as Error).message;
+      if (named && !msg.includes(named.name)) throw new Error(`${named.name}: ${msg}`);
+      throw e;
+    });
+    delete s.missed;
+    save();
+    return w;
+  }
+  // The reason why a start did not happen, for the page of the schedule, and a push. A trigger sends a push only for a new
+  // reason, so a burst of events, or a poll of Sentry each minute, sends one push.
+  function miss(s: Schedule, why: string) {
+    const again = isTrigger(s) && s.missed?.why === why;
+    s.missed = { at: Date.now(), why };
+    save();
+    if (!again) bridge.push(`${isTrigger(s) ? "Trigger" : "Schedule"} · ${s.name}`, `Did not start: ${why}`.slice(0, 240));
+  }
+  const startDue = (s: Schedule, prompt?: string) => void runSchedule(s, prompt).catch((e) => miss(s, (e as Error).message));
+  // A Mac in a dark wake (the lid closed, a wake of a minute for the network) starts no run, and sends no retry of a run
+  // (sendQueued in main.ts). Else a run starts in a dark wake, and the Mac sleeps in the middle of it.
+  let wakeAt = 0;
+  let woke = true;
+  function awakeMac() {
+    if (!MAC) return true;
+    if (Date.now() - wakeAt > 5000) {
+      wakeAt = Date.now();
+      woke = fullWake(Bun.spawnSync(["/usr/bin/pmset", "-g", "systemstate"]).stdout.toString());
+    }
+    return woke;
+  }
+  // A running worker, such as a run of a schedule, holds idle sleep off, as a call does (/awake). The Mac sleeps after
+  // 1 minute with no use once no worker runs. A closed lid still puts the Mac to sleep, and the run then continues at the next full wake.
+  // shortcut: only on the Mac; add systemd-inhibit and SetThreadExecutionState as /awake does if runs stop in idle sleep there.
+  let runAwake: ReturnType<typeof Bun.spawn> | undefined;
+  // The reminders that are due go to the phones as a push. A push needs no full wake, so a dark wake sends it too, and a
+  // reminder that a sleep missed goes once at the next wake. It leaves the list before the push, so the next check does
+  // not send it again. A push that reached no phone, such as right after a wake with no network yet, tries again at the
+  // next checks. It goes also while the user works on the Mac (no hereUntil): only the phone shows a reminder.
+  // shortcut: it gives up after 20 checks (10 minutes) with no phone; keep it longer if a reminder gets lost that way.
+  async function sendReminders(now: number) {
+    const due = state.reminders.filter((r) => r.at <= now);
+    if (!due.length) return;
+    state.reminders = state.reminders.filter((r) => r.at > now);
+    save();
+    for (const r of due) {
+      const sent = (await bridge.pushTo(r.title ?? "Reminder", r.text.slice(0, 240), r.owner).catch(() => 0)) ?? 0;
+      console.log(`Reminder ${r.id}: ${sent ? `sent to ${sent} phone${sent > 1 ? "s" : ""}` : "no phone got it"}: ${r.text}`);
+      if (sent || (r.tries ?? 0) >= 19) continue;
+      state.reminders.push({ ...r, tries: (r.tries ?? 0) + 1 });
+      save();
+    }
+  }
+  function checkSchedules() {
+    const now = Date.now();
+    void sendReminders(now);
+    if (MAC && runAwake?.exitCode !== null && bridge.agents().some((w) => w.status === "running"))
+      runAwake = Bun.spawn(["/usr/bin/caffeinate", "-i", "-t", "60"], { stdout: "ignore", stderr: "ignore" });
+    if (!awakeMac()) return;
+    for (const s of state.schedules) {
+      // A schedule with no timing, such as a trigger of an old bridge, never starts by the clock.
+      if (s.paused || isTrigger(s) || (!s.every && !s.cron) || s.next > now) continue;
+      s.next = nextRun(s, now) ?? 0;
+      if (!s.next) s.paused = true;
+      save();
+      startDue(s);
+    }
+  }
+  // A web request to the address of a trigger: https://mcp.yonder.so/<id>/hook/<hook> through the relay, or /hook/<hook>
+  // on this computer, such as an agent that starts to fix a new error in Sentry. It answers before the start, because Sentry waits only 1 second. The body goes into the
+  // prompt as data (eventPrompt). With a signing secret, a request needs the signature of its service (signed). An event
+  // that comes while the agent of the last start runs waits in the queue of that agent, so the agents of one trigger do
+  // not change the same files at the same time, and no event is lost. A script trigger needs no address on the web.
+  // shortcut: at most 5 events wait for one agent, and a later one only shows under Past runs; start a second agent if bursts of events matter.
+  async function hookAt(req: Request, prefix: string) {
+    const key = Buffer.from(new URL(req.url).pathname.slice(prefix.length));
+    const s = state.schedules.find((x) => !!x.hook && x.hook.length === key.length && timingSafeEqual(Buffer.from(x.hook), key));
+    if (!s) return new Response("Not found", { status: 404 });
+    if (req.method !== "POST") return new Response("Send a POST to start the trigger.", { status: 405 });
+    const body = await req.text();
+    if (s.secret && !signed(req.headers, body, s.secret)) return new Response("The signature is missing or wrong.", { status: 401 });
+    if (s.paused) return new Response("The trigger is off, so no agent starts.");
+    const prompt = eventPrompt(s.task, body);
+    const busy = runOf(s);
+    if (busy && (busy.queue?.length ?? 0) >= 5) {
+      miss(s, `Agent ${busy.num} still runs, with 5 events in its queue, so this event did not start.`);
+      return new Response("Too many events wait for the agent.", { status: 429 });
+    }
+    if (!busy) startDue(s, prompt);
+    else {
+      busy.queue = [...(busy.queue ?? []), prompt];
+      save();
+    }
+    return new Response(busy ? `Agent ${busy.num} gets it when its turn ends.` : "Started.", { status: 202 });
+  }
+  bridge.route(hookAt);
+  // A script trigger (`script`). Each minute the bridge runs the script with sh in the folder of the project, and each
+  // new line of its output starts the agent, with the line as data. Claude Code writes the script (designPrompt), so a
+  // trigger can watch anything that a command or an API can see: a file, a folder, a CLI, an inbox, or a service such as
+  // Sentry. It is one universal trigger, in place of a built-in kind for each service. The first run
+  // after a save only notes its lines, so the lines that were there before start no agent. One agent runs at a time: a
+  // line counts as seen only when its agent starts, so the other new lines wait for a later run. A run that waits on the
+  // user does not count as running.
+  // One run of a script at a time: a second call, such as Run now during the run of the minute, gets the run that runs.
+  // shortcut: reads the whole output and keeps its last 100 lines; cap the read if a script prints megabytes.
+  const polls = new Map<string, Promise<W | undefined>>();
+  const pollTrigger = (s: Schedule) => {
+    let poll = polls.get(s.id);
+    if (!poll) polls.set(s.id, (poll = pollScript(s).finally(() => polls.delete(s.id))));
+    return poll;
+  };
+  async function pollScript(s: Schedule) {
+    const proc = Bun.spawn(["/bin/sh", "-c", s.script!], { cwd: s.project, env: bridge.env, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 60_000 });
+    const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
+    if (code) throw new Error(`Script: it ended with ${code}${err.trim() ? `: ${err.trim().split("\n").pop()!.slice(0, 160)}` : ""}.`);
+    if (s.missed?.why.startsWith("Script: ")) delete s.missed;
+    const key = (line: string) => Bun.hash(line).toString(36);
+    const lines = outputLines(out);
+    if (!s.seen) {
+      s.seen = lines.map(key);
+      return void save();
+    }
+    const fresh = lines.find((l) => !s.seen!.includes(key(l)));
+    if (!fresh) return void save();
+    const w = await runSchedule(s, eventPrompt(s.task, fresh));
+    s.seen = [...s.seen, key(fresh)].slice(-500);
+    save();
+    return w;
+  }
+  const pollScripts = () => {
+    for (const s of state.schedules) if (s.script && !s.paused && !runOf(s)) pollTrigger(s).catch((e) => miss(s, (e as Error).message));
+  };
+
+  // The end of a turn of a run of a schedule (settle in main.ts). A run that failed, or that Clef judges not done
+  // (worthTelling), continues in the same session with no push, up to the retries of its schedule. After the last one,
+  // the push says "Failed", so a run that dies in the middle does not go unseen.
+  // A run that Clef could not judge checks its own work in one more turn, so a run with no check never counts as done.
+  // A run cut by a sleep continues for free, at the next full wake (sendQueued) (retryOf).
+  // shortcut: a resume that fails each time (sendQueued) tries again each 10 seconds with no push; give up after N sends if it happens.
+  function runEnded(w: W, status: string, failure: string, failed: boolean | undefined) {
+    const s = w.schedule && w.status === "running" ? state.schedules.find((x) => x.id === w.schedule) : undefined;
+    const bad = !!s && (status === "failed" || (status === "done" && failed !== false));
+    const retry = bad && !w.queue?.length ? retryOf(status, failure, failed, w.tries ?? 0, s!.retries ?? 2) : undefined;
+    if (retry) {
+      if (retry.counts) w.tries = (w.tries ?? 0) + 1;
+      w.queue = [retry.text];
+      console.log(`Schedule ${s!.name}: agent ${w.num} continues (${retry.counts ? `retry ${w.tries}` : "a free retry after a sleep"}): ${bridge.endOf(status === "failed" ? failure : w.result)}`);
+    }
+    // A run that ends well goes into the log once: closeWhenDone of the run (runSchedule) is still on only for its own turns.
+    if (s && status === "done" && !bad && w.closeWhenDone)
+      appendFileSync(bridge.runsLog, JSON.stringify({ at: Date.now(), schedule: s.id, name: s.name, agent: w.num, tries: w.tries ?? 0, result: bridge.endOf(w.result) }) + "\n");
+    return bad;
+  }
+  bridge.onRunEnd(runEnded);
+
+  // The schedule as the app and the voice agent see it: the name of its project, the timing in words, the next start in
+  // local time, and the agents of its past starts, the newest first.
+  // The past starts are the agents of the schedule that Yonder still has, so a removed agent leaves the list. `ok` is the
+  // last runs that ended well, from the log (runsLog), also of removed agents.
+  // shortcut: reads the whole log at each list, fine for years of daily runs; rotate it if it grows to megabytes.
+  const okRuns = (): { at: number; schedule: string; name: string; agent?: number; tries: number; result: string }[] => {
+    try {
+      return readFileSync(bridge.runsLog, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+    } catch {
+      return [];
+    }
+  };
+  const scheduleInfo = (s: Schedule) => {
+    // A profile name that an older save put in `cli` still resolves. A removed profile keeps its id.
+    const bound = bridge.profile(s);
+    // A webhook trigger gives the address to paste into the webhook settings of a service. It has none while the relay is
+    // not connected. The signing secret never leaves the bridge, and `signed` says that it has one.
+    const address = s.hook ? bridge.address() : undefined;
+    const { secret, seen, ...rest } = s;
+    return {
+      ...rest,
+      ...(address && { hookUrl: `${address}/hook/${s.hook}` }),
+      ...(secret && { signed: true }),
+      mode: runMode(s),
+      project: bridge.workspaceName(s.project),
+      path: s.project,
+      when: isTrigger(s) && !s.hook && !s.script ? "Not set up" : timingText(s),
+      retries: s.retries ?? 2,
+      profile: bound?.id ?? (s.profile || undefined),
+      ...(bound && { profileName: bound.name }),
+      ...(s.profile && !bound && { profileMissing: true }),
+      ...(!bound && !s.profile && s.cli && { cliName: bridge.cliName(s.cli) }),
+      nextAt: s.paused || isTrigger(s) ? undefined : new Date(s.next).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
+      runs: bridge.agents()
+        .filter((w) => w.schedule === s.id)
+        .sort((a, b) => (b.createdAt ?? b.startedAt) - (a.createdAt ?? a.startedAt))
+        .slice(0, 10)
+        .map((w) => ({ id: w.id, num: w.num, name: w.name, status: w.status, at: w.createdAt ?? w.startedAt, unread: w.unread, attention: w.attention })),
+      ok: okRuns().filter((r) => r.schedule === s.id).slice(-5).reverse(),
+    };
+  };
+
+  // The schedule tool. `caller` is the worker that calls, "" for the user (the app or the voice). `owner` is the person
+  // of the call.
+  async function scheduleTool(
+    { action, id, name, workspace: project, task, every, at, weekdays, cron, event, script, webhook, secret, paused, retries, cli, profile, effort, model, mode }: ScheduleArgs,
+    { caller, owner }: { caller: string; owner?: string },
+  ) {
+    if (action === "list") return { schedules: state.schedules.map(scheduleInfo) };
+    const found = id?.trim() ? findSchedule(id) : undefined;
+    if (action === "run" || action === "remove" || action === "design") {
+      if (!found) throw new Error("Give the id or the name of the schedule.");
+      if (action === "remove") {
+        state.schedules = state.schedules.filter((x) => x !== found);
+        save();
+        return { removed: found.id };
+      }
+      // The agent that sets up a trigger is a normal agent with the profile of the trigger: the user sees it, and it
+      // can ask a question.
+      if (action === "design") {
+        if (!isTrigger(found)) throw new Error(`"${found.name}" is a schedule with a timing, not a trigger.`);
+        return bridge.brief(await bridge.start({ project: found.project, name: `Set up ${found.name}`, task: designPrompt(found), cli: found.cli, profile: found.profile }));
+      }
+      // Run now of a script trigger runs the script at once, because the task needs an event.
+      if (found.script) {
+        const started = await pollTrigger(found);
+        return started ? bridge.brief(started) : { ...scheduleInfo(found), note: "No new line in the output of the script." };
+      }
+      if (isTrigger(found) && !found.hook) throw new Error(`The trigger "${found.name}" is not set up yet. Call design, or tap Set up with Claude Code in Settings, Automations.`);
+      const w = await runSchedule(found);
+      // A run now of "every N hours" starts the period again.
+      if (found.every) found.next = nextRun(found, Date.now())!;
+      save();
+      return bridge.brief(w);
+    }
+    const [h, m] = (at ?? "").split(":").map(Number);
+    // The secret of a trigger is 122 random bits, and it stays when a save names the webhook again.
+    const hook = webhook ? { hook: found?.hook ?? crypto.randomUUID().replace(/-/g, "") } : undefined;
+    const timing: Timing | undefined = every ? { every } : at ? { cron: `${m} ${h} * * ${weekdays ? "1-5" : "*"}` } : cron?.trim() ? { cron: cron.trim().replace(/\s+/g, " ") } : hook ?? (script?.trim() ? { script: script.trim() } : undefined);
+    if (timing?.cron && nextRun(timing, Date.now()) === undefined)
+      throw new Error(`"${timing.cron}" is not a cron line that runs. It has 5 fields, minute hour day month weekday, such as "0 9 * * 1-5".`);
+    const timed = !!(timing?.every || timing?.cron);
+    if (timed && event?.trim()) throw new Error("A schedule has a timing, and a trigger has an event: give only one of them.");
+    if (!found && (!project?.trim() || !task?.trim() || !(timing || event?.trim())))
+      throw new Error("A new schedule needs a project, a task, and a timing: every, at or cron. A new trigger needs an event in place of the timing.");
+    const s: Schedule = found ?? { id: Math.random().toString(36).slice(2, 8), name: "", project: "", task: "", next: 0, createdAt: Date.now(), owner };
+    const trigger = !timed && !!(timing || event?.trim() || isTrigger(s));
+    if (trigger && mode === "bypassPermissions") throw new Error("A trigger runs on text that anyone can write, such as the message of an error, so it cannot run in Bypass. Use auto, acceptEdits or plan.");
+    // An agent can read text that anyone wrote, so a trigger that an agent saves, with its script, its webhook or its
+    // task, stays off until the user turns it on in the app or by voice.
+    if (caller && trigger && paused === false) throw new Error("Only the user can turn a trigger on, in Settings, Automations, or by voice. A trigger that an agent saves stays off.");
+    // Each check throws for a value that cannot start, so the schedule never fails at each start.
+    const key = project?.trim() ? bridge.workspace(project) : undefined;
+    // A trigger checks its run mode (runMode), so a CLI with no Auto mode fails at the save, not at the first event.
+    const runner = bridge.runner(s, cli, profile, mode ?? (trigger ? triggerMode(s.mode) : s.mode), model);
+    // A workspace with no folder goes in by its key, "workspace:<id>", so each start finds it again.
+    if (key) s.project = key();
+    if (task?.trim()) s.task = task.trim();
+    if (name?.trim()) s.name = bridge.nameFrom(name, 6);
+    s.name ||= bridge.nameFrom(s.task, 4);
+    if (runner.profile) s.profile = runner.profile;
+    else delete s.profile;
+    if (runner.cli) s.cli = runner.cli;
+    else delete s.cli;
+    if (effort) s.effort = effort === "auto" ? undefined : effort;
+    if (runner.newModel) {
+      if (runner.model) s.model = runner.model;
+      else delete s.model;
+    }
+    if (mode) s.mode = mode;
+    // A schedule in Bypass that becomes a trigger runs in Auto (runMode), and the page of the app sends no mode.
+    if (trigger && s.mode === "bypassPermissions") delete s.mode;
+    if (timing) {
+      const before = s.script;
+      delete s.every;
+      delete s.cron;
+      delete s.hook;
+      delete s.script;
+      Object.assign(s, timing);
+      if (!s.hook) delete s.secret;
+      // A timing makes a trigger a schedule again. A new script notes its lines at its first run, so the lines that
+      // are there now start no agent.
+      if (timed) delete s.event;
+      if (!s.script || s.script !== before) delete s.seen;
+    }
+    if (event?.trim()) {
+      // An event makes a schedule a trigger, which starts at no set time.
+      s.event = event.trim();
+      delete s.every;
+      delete s.cron;
+    }
+    if (secret !== undefined && s.hook) {
+      if (secret.trim()) s.secret = secret.trim();
+      else delete s.secret;
+    }
+    // A script that starts again after a pause notes its lines again, as a schedule counts from now.
+    if (paused === false && s.paused && s.script) delete s.seen;
+    if (paused !== undefined) s.paused = paused || undefined;
+    if (caller && trigger) s.paused = true;
+    if (retries !== undefined) s.retries = retries;
+    // A new timing, or a schedule that starts again after a pause, counts from now, so it does not start at once. A trigger has no next start.
+    if (timing || event?.trim() || !found || (paused === false && s.next < Date.now())) s.next = nextRun(s, Date.now()) ?? 0;
+    if (!found) state.schedules.push(s);
+    save();
+    return scheduleInfo(s);
+  }
+
+  // The remind tool. `owner` is the person of the call.
+  async function remindTool({ action, text, title, minutes, at, id }: RemindArgs, owner?: string) {
+    const info = (r: Reminder) => ({ id: r.id, ...(r.title && { title: r.title }), text: r.text, at: new Date(r.at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) });
+    if (action === "list") return { reminders: [...state.reminders].sort((a, b) => a.at - b.at).map(info) };
+    if (action === "remove") {
+      const r = state.reminders.find((x) => x.id === id?.trim());
+      if (!r) throw new Error(`There is no reminder "${id ?? ""}". The reminders: ${state.reminders.map((x) => `${x.text} (${x.id})`).join(", ") || "none"}.`);
+      state.reminders = state.reminders.filter((x) => x !== r);
+      save();
+      return { removed: r.id };
+    }
+    if (!text?.trim()) throw new Error("A reminder needs a text.");
+    const when = remindAt(Date.now(), minutes, at);
+    if (!when) throw new Error('A reminder needs minutes from now, or at: a local time "HH:MM" or "YYYY-MM-DD HH:MM" that is not in the past.');
+    const r: Reminder = { id: Math.random().toString(36).slice(2, 8), text: text.trim(), ...(title?.trim() && { title: title.trim().slice(0, 100) }), at: when, ...(owner && { owner }) };
+    state.reminders.push(r);
+    save();
+    return info(r);
+  }
+
+  return {
+    schedule: scheduleTool,
+    remind: remindTool,
+    // The wait for a full wake of a run of a schedule (awakeMac), for the queue of its agent.
+    awake: awakeMac,
+    // The check of the schedules and the reminders, and the poll of the script triggers.
+    check: checkSchedules,
+    poll: pollScripts,
+    // The two timers. The bridge starts them once; the check of the module calls `check` and `poll` itself.
+    timers() {
+      setInterval(checkSchedules, 30_000);
+      setInterval(pollScripts, 60_000);
+    },
+  };
 }
 
 if (import.meta.main) {
