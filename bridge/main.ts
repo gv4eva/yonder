@@ -206,6 +206,12 @@ const SPOKEN =
   "and `op` waits for the user at the Mac. " +
   // Payments (docs/wiki/apps.md): the sheet opens the page of Stripe or Link, and the user pays there, so an agent never pays.
   "To pay, call ask_user of Yonder with kind pay and the link of the payment page. Never pay yourself. " +
+  // Screens (docs/wiki/screens.md): a change of the default screen does not reach an own screen, and the user sees the
+  // screen in use, not the default.
+  "When the user asks to change how the Yonder app looks, change the screen in use, not the default screen, unless the user names the default. " +
+  "Call customize of Yonder with action change for it. customize with action list names the screen in use. " +
+  "A change that needs new code in the default screen, such as a new button, also reaches a style, because a style only gives values to the default screen. " +
+  "When the screen in use is an own screen, change that page, or ask the user first before you change only the default screen. " +
   "Before you say that you cannot do a thing, look at the tools of Yonder (the yonder MCP server). They can do much for you.";
 // Unless the caller asks for a model or an effort, Clef picks them from the task, inside the Model and Effort ranges of
 // the Settings (pick). MODEL is the fallback when Clef fails and the range allows it.
