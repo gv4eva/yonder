@@ -106,6 +106,41 @@ before it saves the orb in `~/.config/yonder/orbs/`.
 
 You can also ask an agent: "use the calm orb".
 
+## Speech models
+
+Yonder has two slots for speech, outside a call:
+
+- **Speech to text** writes the text of a dictation and a voice note.
+  Apple speech is the default.
+- **Text to speech** speaks the brief of an agent when you tap Listen.
+  Grok voice is the default.
+
+Open **Settings › Voice**, and pick a model in each row. A row lists
+each model that is ready on your computer.
+
+### Get a speech model
+
+Open **Settings › Marketplace**, then the tab **Speech**.
+
+1. Tap a model. Its page shows the maker and **Where it runs**: one row
+   for each source.
+2. Tap a source. **This computer** runs the model on your computer, and no
+   sound or text leaves it. **OpenRouter** sends the sound or the text to
+   OpenRouter, and gives the words only when you stop talking.
+3. For a source on your computer, tap **Install**. Yonder installs the
+   program and the model, and then uses it.
+4. For a source that says **Needs a key**, type your key in the field
+   under it. Yonder writes it into `~/.config/yonder/.env` of the
+   computer. The field shows only "Set", never the key.
+5. Tap **Use**. The model is now the model of its slot.
+
+**Try it** tests the picked source: tap the microphone, say a sentence,
+and tap again to read the text. For a voice, type a text and tap play.
+A model that is not ready plays a sample.
+
+You can also ask an agent: "speak the briefs with Kokoro". An agent
+never types a key for you.
+
 ## Build your own
 
 Tell an agent what you want: "make me a screen with big buttons and a

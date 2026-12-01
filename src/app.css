@@ -6454,6 +6454,105 @@ html[data-phone] .market-acts .market-get {
 .market-play:active {
   scale: 0.92;
 }
+/* A speech model: the logo of its maker as a mask, so it takes the color of the text in both looks, as on yonder.so. */
+.market-pv:has(> .market-model) {
+  place-items: center;
+}
+.market-model,
+.market-maker {
+  display: block;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: var(--src) center / contain no-repeat;
+  mask: var(--src) center / contain no-repeat;
+}
+.market-model {
+  width: 34%;
+  aspect-ratio: 1;
+}
+.market-maker {
+  width: 16px;
+  height: 16px;
+}
+.market-head {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+/* Where it runs: one row for each source, with a dot for the picked one, then the key field of a service. */
+.market-sources {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 440px);
+}
+.market-sources button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.market-sources button span {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 14px;
+}
+.market-sources button i {
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+}
+.market-sources [aria-checked="true"] {
+  border-color: var(--text);
+}
+.market-sources [aria-checked="true"] i {
+  border: 5px solid var(--accent);
+}
+.market-key {
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+/* Try it: the play or microphone button and the text, in one box. */
+.market-try {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: min(100%, 440px);
+  min-height: 56px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--panel);
+}
+.market-try p {
+  margin: 0;
+}
+.market-try input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+.market-try .market-play {
+  flex: none;
+}
 /* The bar of a pack shows over the Settings, which stay open: a pack has nothing to show behind them. */
 .keep-bar.market-keep {
   z-index: 55;

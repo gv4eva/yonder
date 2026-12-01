@@ -84,3 +84,34 @@ export function soundEntry(id: string, name: string, commit: string, builtin: st
     },
   };
 }
+
+// The seven speech models of the list (heyyonder/yonder#117), in the form that yonder.so gives, with no `long`.
+export function speechEntries() {
+  const logo = (maker: string) => `https://yonder.so/marketplace/logos/${maker}.svg`;
+  const sample = (file: string) => `https://yonder.so/marketplace/samples/${file}`;
+  const entry = (id: string, name: string, about: string, speech: object) => ({
+    id: `heyyonder/${id}`,
+    kind: "speech",
+    name,
+    about,
+    long: "",
+    author: { name: "Yonder", picture: "https://yonder.so/logo.svg", official: true },
+    source: "https://github.com/heyyonder/yonder/issues/117",
+    repo: null,
+    stars: null,
+    pictures: [],
+    lane: "checked",
+    can: [(speech as { slot: string }).slot === "stt" ? "Writes the text of your voice notes" : "Speaks the brief of each agent"],
+    version: "1",
+    speech,
+  });
+  return [
+    entry("apple-speech", "Apple speech", "The speech model of your device.", { slot: "stt", maker: "Apple", logo: logo("apple"), live: true, sources: [{ id: "device" }], sample: sample("apple-speech.txt") }),
+    entry("whisper-large-v3", "Whisper large v3", "Open source, in 99 languages.", { slot: "stt", maker: "OpenAI", logo: logo("openai"), live: false, sources: [{ id: "local", gb: 3.1 }, { id: "openrouter", model: "openai/whisper-large-v3" }], sample: sample("whisper-large-v3.txt") }),
+    entry("parakeet-v3", "Parakeet v3", "Small and fast, in 25 languages.", { slot: "stt", maker: "NVIDIA", logo: logo("nvidia"), live: true, sources: [{ id: "local", gb: 0.6 }, { id: "openrouter", model: "nvidia/parakeet-tdt-0.6b-v3" }], sample: sample("parakeet-v3.txt") }),
+    entry("gpt-4o-transcribe", "GPT-4o Transcribe", "The fewest wrong words, from the cloud.", { slot: "stt", maker: "OpenAI", logo: logo("openai"), live: false, sources: [{ id: "openrouter", model: "openai/gpt-4o-transcribe" }] }),
+    entry("grok-voice", "Grok voice", "The voice that Yonder comes with.", { slot: "tts", maker: "xAI", logo: logo("xai"), live: false, sources: [{ id: "xai" }] }),
+    entry("kokoro", "Kokoro", "A free voice that runs on your computer.", { slot: "tts", maker: "Hexgrad", live: false, sources: [{ id: "local", gb: 0.34 }], sample: sample("kokoro.mp3") }),
+    entry("gemini-flash-tts", "Gemini 2.5 Flash TTS", "Many voices, in many languages.", { slot: "tts", maker: "Google", logo: logo("google"), live: false, sources: [{ id: "openrouter", model: "google/gemini-2.5-flash-tts" }], sample: sample("gemini-flash-tts.mp3") }),
+  ];
+}

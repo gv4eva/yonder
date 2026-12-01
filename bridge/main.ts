@@ -36,7 +36,7 @@ import { appTool, brainRoute, hangUp, startBrain } from "./brain";
 import { voicePlugins, voiceRoute } from "./voice-plugins";
 import { fits, forgetPlugin, pluginSettings, setEnvLine, setPluginValue } from "./plugin-settings";
 import { addedCli, CLIS, type Found, grokLimits, inspect, locate, run, sessionOf, steps as runSteps, type Turn as CliTurn } from "./runtimes";
-import { hostTools, installTool, removeTool, toolsInfo, updateTool } from "./tools";
+import { hostTools, installTool, KOKORO, removeTool, toolsInfo, updateTool } from "./tools";
 import { answer, install as installRun, loginOf, logins, type SignIn, signedOut, signIn, stopLogin } from "./runtimes/logins";
 import { type Added, BUILT_IN, install, registry } from "./runtimes/acp/registry";
 import { acpHost } from "./runtimes/acp/client";
@@ -52,6 +52,8 @@ import * as People from "./people";
 import * as market from "./marketplace";
 import { BUILTIN as SOUND_PACKS, EVENTS, fileFor, packFor, packInUse, phoneSound, type SoundEvent, usePack } from "../src/sounds";
 import { BUILTIN as ORB_BUILTIN, orbFor } from "../src/orbs";
+import { choiceOf, LOCAL, serviceOf, SERVICE, type SourceId } from "../src/speech";
+import * as voices from "./speech";
 import { check as checkLink, isIssueLink, isLink, issue as issueOf, parse as parseLink, prune as pruneNonces } from "./link";
 import { type AgentName, callName, type Naming, prOf, stripNoun, swap, voiceRef } from "../src/names";
 // The compiled bridge of a downloaded app carries a copy of the README, the FAQ and the user manual (manual.ts) for
@@ -483,6 +485,16 @@ const PHONE_FILE = join(CONFIG, "phone.json");
 const SOUNDS = join(CONFIG, "sounds");
 // The orbs from the Marketplace, and the orb of the talk button: `orb` in phone.json (src/orbs.ts).
 const ORBS = join(CONFIG, "orbs");
+// The speech models of the Marketplace (bridge/speech.ts): the state of each source on this computer, and the model id
+// of a choice at a service, which the bridge takes from its own list. The choice of each slot is `stt` or `tts` in
+// phone.json.
+const speechStates = (e: market.Speech) => voices.states(e, dotenv, toolsInfo(), hasWhisper(String(config().speechModel ?? "")), hasParakeet());
+const modelOf: voices.Model = async (choice) => {
+  const s = serviceOf(choice);
+  if (!s) return undefined;
+  const e = (await market.list()).find((x) => x.id === s.id);
+  return e?.kind === "speech" ? e.speech.sources.find((x) => x.id === s.source)?.model : undefined;
+};
 const soundValue = (key: string): string | null => {
   try {
     return JSON.parse(readFileSync(PHONE_FILE, "utf8"))[key] ?? null;
@@ -6702,21 +6714,24 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
     "marketplace",
     {
       description:
-        "Find and install a theme, a pack of sounds or an orb (the look of the talk button) from the Yonder Marketplace, the public list of yonder.so. " +
+        "Find and install a theme, a pack of sounds, an orb (the look of the talk button) or a speech model from the Yonder Marketplace, the public list of yonder.so. " +
         "search: the entries that match the words, or each entry with no words. show: one entry, with its description, its author, what it can do and its source. " +
         "install: put a theme, a pack or an orb of the checked lane on this computer. An app that has it built in downloads nothing. It does not change the screen, the sounds or the orb. " +
         "use: show an installed theme on the phones and the Mac window in about 10 seconds, as customize with use does. For a pack: each event of the pack that is not Off plays it. For an orb: the talk button draws it. " +
         "use with event: only that event plays the pack, or nothing with entry \"off\". The events: start (a new agent), send (a voice note), done (the user marks an agent as done), finish (an agent finishes), ask (an agent needs the user), call-start and call-end. " +
-        "Call it when the user asks to find, see or get a theme, sounds or an orb from the Marketplace, such as \"find me a darker theme\" or \"use the calm orb\", or to change or turn off a sound of Yonder, such as \"turn off the sound when I mark an agent as done\". Install and use an entry only when the user asks for it. " +
+        "A speech model is speech to text (slot stt: the dictation and the voice notes) or text to speech (slot tts: the listen button of a conversation), with sources: device, local (a program on this computer), openrouter or xai (a service, with its key). show gives the state of each source: \"\" ready, key (the user must give the key of the service on the page of the model in Settings › Marketplace), install, busy or none. " +
+        "install of a speech model installs the program of its local source in the background. use of a speech model makes it the model of its slot on the phones and the Mac window, with source, or else its first ready source. This tool never writes a key. " +
+        "Call it when the user asks to find, see or get a theme, sounds, an orb or a speech model from the Marketplace, such as \"find me a darker theme\", \"use the calm orb\" or \"speak the briefs with Kokoro\", or to change or turn off a sound of Yonder, such as \"turn off the sound when I mark an agent as done\". Install and use an entry only when the user asks for it. " +
         "To change the screen in use from the words of the user, call customize.",
       inputSchema: {
         action: z.enum(["search", "show", "install", "use"]),
         query: z.string().optional().describe("For search: the words to look for, such as \"dark\" or \"terminal\"."),
         entry: z.string().optional().describe("For show, install and use: the id of the entry, such as \"heyyonder/terminal\" or \"heyyonder/calm\". For use with event: \"off\" turns the sound of that event off."),
         event: z.enum(EVENTS.map((e) => e.id) as [SoundEvent, ...SoundEvent[]]).optional().describe("For use of a pack of sounds: set only this event."),
+        source: z.enum(["device", "local", "openrouter", "xai"]).optional().describe("For use of a speech model: the source to use, such as \"local\" or \"openrouter\"."),
       },
     },
-    ({ action, query, entry, event }) =>
+    ({ action, query, entry, event, source }) =>
       reply(async () => {
         const row = (id: string) => EVENTS.find((e) => e.id === id)!;
         const setSounds = (values: Record<string, string>) => editJson(PHONE_FILE, (c) => void Object.assign(c, values));
@@ -6725,11 +6740,15 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
           return `The sound of ${row(event).row} is off on the phones and the Mac window in a few seconds.`;
         }
         const entries = await market.list();
-        const where = (e: market.Entry) => market.here(SCREENS, e, SOUNDS, ORBS);
+        // A speech model is here when one of its sources is ready.
+        const where = (e: market.Entry) => (e.kind === "speech" ? Object.entries(speechStates(e)).find(([, v]) => v === "")?.[0] : market.here(SCREENS, e, SOUNDS, ORBS));
+        const slotValue = (e: market.Speech) => soundValue(e.speech.slot) ?? "";
         const all = () => [...Object.values(SOUND_PACKS), ...market.packs(SOUNDS)];
         const orbInUse = () => orbFor(soundValue("orb"), [...Object.values(ORB_BUILTIN), ...market.savedOrbs(ORBS)]).name;
         const using = (e: market.Entry) =>
-          e.kind === "theme" ? where(e) === screenInUse().split("@")[0] : e.kind === "orb" ? where(e) === orbInUse() : !!where(e) && packInUse(all().find((p) => p.name === where(e))!, soundValue, all());
+          e.kind === "speech"
+            ? e.speech.sources.some((x) => choiceOf(e.id, x.id) === slotValue(e))
+            : e.kind === "theme" ? where(e) === screenInUse().split("@")[0] : e.kind === "orb" ? where(e) === orbInUse() : !!where(e) && packInUse(all().find((p) => p.name === where(e))!, soundValue, all());
         if (action === "search") {
           const words = (query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
           return entries
@@ -6738,7 +6757,24 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         }
         const e = entries.find((x) => x.id === entry?.trim());
         if (!e) throw new Error(`The Marketplace has no entry "${entry ?? ""}". Call marketplace with search for the ids.`);
-        if (action === "show") return { ...e, installed: !!where(e), in_use: using(e) };
+        if (action === "show") return { ...e, installed: !!where(e), in_use: using(e), ...(e.kind === "speech" && { states: speechStates(e) }) };
+        if (e.kind === "speech") {
+          if (event) throw new Error("event is only for a pack of sounds.");
+          const states = speechStates(e);
+          if (action === "install") {
+            const tool = LOCAL[e.id]?.tool;
+            if (!tool || !("local" in states)) throw new Error(`${e.name} has no program to install. Its sources: ${Object.keys(states).join(", ")}.`);
+            if (states.local === "") return `${e.name} is on this computer. Call marketplace with use to pick it.`;
+            installTool(tool, env);
+            return `${e.name} installs in the background, a few minutes for a large model. Call marketplace with show to see when the state of local is "" (ready), then use.`;
+          }
+          const pick = (source ?? Object.keys(states).find((k) => states[k] === "") ?? Object.keys(states)[0]) as SourceId | undefined;
+          if (!pick || !(pick in states)) throw new Error(`${e.name} has no ${source ? `source ${source}` : "ready source"}. Its sources: ${JSON.stringify(states)}.`);
+          if (states[pick] === "key") throw new Error(`${e.name} from ${pick} needs the key of ${pick}. The user gives it on the page of ${e.name} in Settings › Marketplace. This tool never writes a key.`);
+          if (states[pick]) throw new Error(`${e.name} from ${pick} is not ready here (${states[pick]}). Call marketplace with install first.`);
+          editJson(PHONE_FILE, (c) => void (c[e.speech.slot] = choiceOf(e.id, pick)));
+          return `The phones and the Mac window use ${e.name} from ${pick} for ${e.speech.slot === "stt" ? "speech to text" : "text to speech"} in a few seconds.`;
+        }
         if (action === "install") {
           if (e.kind === "sounds") return { pack: await market.installSounds(SOUNDS, e), note: `${e.name} is on this computer. Call marketplace with use to play it.` };
           if (e.kind === "orb") return { orb: await market.installOrb(ORBS, e), note: `${e.name} is on this computer. Call marketplace with use to draw it.` };
@@ -8227,21 +8263,20 @@ Bun.serve({
       res = new Response(null, { status: 204 });
     } else if (url.pathname === "/speak" && req.method === "POST") {
       // The voice of a Claude call: ElevenLabs speaks one text of the brain (speak in bridge/eleven.ts). With `voice`,
-      // a voice of Grok speaks it as MP3: the brief of the listen button of a conversation (src/App.tsx).
-      const { text, voice } = await req.json().catch(() => ({}));
-      const name = voice ? "XAI_API_KEY" : "ELEVENLABS_API_KEY";
-      const key = dotenv(name);
-      res = !key
-        ? Response.json({ error: `Put ${name}=... in ${CONFIG}/.env` }, { status: 500 })
-        : typeof text !== "string" || !text.trim() || text.length > 5000
-        ? new Response("Send a text of 5,000 characters or less.", { status: 400 })
-        : voice
-        ? await fetch("https://api.x.ai/v1/tts", {
-            method: "POST",
-            headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-            body: JSON.stringify({ text, voice_id: String(voice), language: "en" }),
-          }).then(async (r) => (r.ok ? new Response(r.body, { headers: { "content-type": "audio/mpeg" } }) : new Response(`xAI refused the speech (${r.status}): ${(await r.text()).slice(0, 400)}`, { status: 502 })))
-        : await speak(key, text);
+      // the voice of the choice `tts` speaks it: the brief of the listen button of a conversation (src/App.tsx). The
+      // default is a voice of Grok, as MP3 (bridge/speech.ts).
+      // Kokoro and OpenRouter make the whole sound before they answer, which can take more than 10 seconds.
+      http.timeout(req, 0);
+      const { text, voice, tts } = await req.json().catch(() => ({}));
+      const key = dotenv("ELEVENLABS_API_KEY");
+      res =
+        typeof text !== "string" || !text.trim() || text.length > 5000
+          ? new Response("Send a text of 5,000 characters or less.", { status: 400 })
+          : voice
+          ? await voices.speak(typeof tts === "string" ? tts : "", text, String(voice), dotenv, modelOf, KOKORO).catch((e) => Response.json({ error: (e as Error).message }, { status: 502 }))
+          : !key
+          ? Response.json({ error: `Put ELEVENLABS_API_KEY=... in ${CONFIG}/.env` }, { status: 500 })
+          : await speak(key, text);
     } else if (url.pathname === "/brain") {
       // The brain of a Claude call (bridge/brain.ts): the app hears and speaks, and a Claude Code session decides.
       // The app can ask for haiku, sonnet or opus (Settings › Voice › Brain). Sonnet is the default.
@@ -8330,10 +8365,13 @@ Bun.serve({
     } else if (url.pathname === "/dictate" && req.method === "POST") {
       // The microphone button of the prompt box and the Claude call: the sound in parts, and the text so far
       // (bridge/dictate.ts). `stt` picks another speech to text model: parakeet on this Mac, one of the cloud, such
-      // as soniox, "whisper", the own model of Walkie-talkie (`speechModel`), or "mac", the model of Apple here for a phone.
+      // as soniox, "whisper", the own model of Walkie-talkie (`speechModel`), "mac", the model of Apple here for a phone,
+      // or a speech model of the Marketplace at OpenRouter (src/speech.ts).
       const id = url.searchParams.get("id") ?? "";
       if (!/^[a-z0-9]{8,40}$/.test(id)) return new Response("Send the sound with an id of 8 to 40 lowercase letters and digits.", { status: 400, headers: cors });
-      res = await dictate(id, new Uint8Array(await req.arrayBuffer()), url.searchParams.has("end"), url.searchParams.get("stt") ?? "", dotenv, String(config().speechModel ?? "")).then(
+      // The last part of whisper or OpenRouter makes the text of the whole sound, which can take more than 10 seconds.
+      http.timeout(req, 0);
+      res = await dictate(id, new Uint8Array(await req.arrayBuffer()), url.searchParams.has("end"), url.searchParams.get("stt") ?? "", dotenv, String(config().speechModel ?? ""), modelOf).then(
         (text) => Response.json({ text }),
         (e) => new Response((e as Error).message, { status: 500 }),
       );
@@ -9001,14 +9039,35 @@ Bun.serve({
       // page of an orb that is not installed. POST with `install` installs a theme, a pack or an orb and gives its
       // screen, its pack or its orb. The page sends it only after a tap on Install: a yonder://marketplace link only opens the
       // page of an entry (docs/wiki/marketplace.md).
+      // A speech model (bridge/speech.ts): GET gives the state of each source of each one in `speech`, and GET with
+      // `sample` gives its sample from yonder.so. POST with `install` installs the program of its local source with the
+      // code of the Tools section, in the background. POST with `key` and `value` writes the key of one source at a
+      // service into .env: the bridge picks the name of the line, so a page cannot write another line.
       try {
+        const body = req.method === "POST" ? await req.json() : undefined;
+        if (body && "key" in body) {
+          const service = voices.SERVICES[body.key as keyof typeof voices.SERVICES];
+          if (!SERVICE.includes(body.key) || typeof body.value !== "string" || body.value.length > 500) throw new Error("Send the key of one service.");
+          setEnvLine(CONFIG, service.key, body.value.trim());
+          return new Response(null, { status: 204, headers: cors });
+        }
         const entries = await market.list();
         const play = url.searchParams.get("play");
-        if (req.method === "POST") {
-          const { install } = await req.json();
-          const e = entries.find((x) => x.id === install);
+        if (body) {
+          const e = entries.find((x) => x.id === body.install);
           if (!e) throw new Error("The Marketplace has no such entry.");
-          res = Response.json(e.kind === "sounds" ? { pack: await market.installSounds(SOUNDS, e) } : e.kind === "orb" ? { orb: await market.installOrb(ORBS, e) } : { screen: await market.install(SCREENS, e) });
+          if (e.kind === "speech") {
+            const tool = LOCAL[e.id]?.tool;
+            if (!tool || !e.speech.sources.some((x) => x.id === "local")) throw new Error(`${e.name} has no program to install on this computer.`);
+            if (e.lane !== "checked") throw new Error(`${e.name} is not in the checked lane, so Yonder does not install it.`);
+            installTool(tool, env);
+            res = Response.json({ speech: speechStates(e) });
+          } else res = Response.json(e.kind === "sounds" ? { pack: await market.installSounds(SOUNDS, e) } : e.kind === "orb" ? { orb: await market.installOrb(ORBS, e) } : { screen: await market.install(SCREENS, e) });
+        } else if (url.searchParams.has("sample")) {
+          const e = entries.find((x) => x.id === url.searchParams.get("sample"));
+          if (e?.kind !== "speech") throw new Error("The Marketplace has no such speech model.");
+          const { bytes, type } = await market.sample(e);
+          res = new Response(bytes, { headers: { "content-type": type } });
         } else if (play) {
           const e = entries.find((x) => x.id === play);
           if (e?.kind !== "sounds") throw new Error("The Marketplace has no such pack.");
@@ -9018,7 +9077,12 @@ Bun.serve({
           const e = entries.find((x) => x.id === url.searchParams.get("orb"));
           if (e?.kind !== "orb") throw new Error("The Marketplace has no such orb.");
           res = Response.json({ values: ORB_BUILTIN[e.orb.builtin]?.values ?? (await market.orbValues(e)) });
-        } else res = Response.json({ entries, here: Object.fromEntries(entries.map((e) => [e.id, market.here(SCREENS, e, SOUNDS, ORBS)])) });
+        } else
+          res = Response.json({
+            entries,
+            here: Object.fromEntries(entries.map((e) => [e.id, market.here(SCREENS, e, SOUNDS, ORBS)])),
+            speech: Object.fromEntries(entries.flatMap((e) => (e.kind === "speech" ? [[e.id, speechStates(e)]] : []))),
+          });
       } catch (e) {
         res = Response.json({ error: (e as Error).message }, { status: 400 });
       }

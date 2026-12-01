@@ -5,13 +5,17 @@
 // an own screen save nothing. For a pack of sounds: a good pack installs, and a bad name, an address outside
 // public/sounds/, a wrong hash, a file that is too large or too long, and a file that is not a wav save nothing. For an
 // orb: the reader clamps each value, a good orb installs, and an address outside orbs/, a wrong hash, a file over 4 KB,
-// a file that is not JSON and a value of a wrong type save nothing.
+// a file that is not JSON and a value of a wrong type save nothing. For a speech model: an unknown source drops, a bad
+// model id drops its source, a local source of an entry that the app does not know drops, a logo or a sample that is not
+// on yonder.so drops, and the state of each source and the value of each choice are as the code says.
 import { strict as assert } from "node:assert";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { marketList, RAW, sha256 } from "./fixtures/marketplace";
-import { clean, here, install, installOrb, installSounds, list, orbValues, packs, savedOrbs, soundFiles, wavSeconds, type Orb, type Sounds, type Theme } from "./marketplace";
+import { marketList, RAW, sha256, speechEntries } from "./fixtures/marketplace";
+import { clean, here, install, installOrb, installSounds, list, orbValues, packs, sample, savedOrbs, soundFiles, wavSeconds, type Orb, type Sounds, type Speech, type Theme } from "./marketplace";
+import { choiceOf, serviceOf } from "../src/speech";
+import { states } from "./speech";
 import { BUILTIN as ORBS, readOrb } from "../src/orbs";
 import { fork, list as screens, read, versions } from "./ui";
 import { seal } from "./push";
@@ -324,6 +328,56 @@ try {
   await refusedOrb(orbOf("other/calm", [drift])!, /This Yonder has an orb with the name calm already/);
   await refusedOrb(orbOf("other/drift", [drift])!, /You have an orb with the name drift already/);
   console.log("ok: the reader clamps the values of an orb, a good orb installs, and an address outside orbs/, a wrong hash, a large file, a file that is not JSON and a wrong value save nothing");
+  // The speech models: the seven entries of the list pass, with their sources, logos and samples.
+  const voices = clean({ v: 1, entries: speechEntries() }) as Speech[];
+  assert.equal(voices.length, 7);
+  const whisper = voices.find((e) => e.id === "heyyonder/whisper-large-v3")!;
+  assert.deepEqual(whisper.speech, { slot: "stt", maker: "OpenAI", logo: "https://yonder.so/marketplace/logos/openai.svg", live: false, sources: [{ id: "local", gb: 3.1 }, { id: "openrouter", model: "openai/whisper-large-v3" }], sample: "https://yonder.so/marketplace/samples/whisper-large-v3.txt" });
+  assert.equal(voices.find((e) => e.id === "heyyonder/kokoro")!.speech.logo, "", "an entry with no logo passes with none");
+  const speechOf = (over: object, id = "heyyonder/whisper-large-v3") => clean({ v: 1, entries: [{ ...speechEntries()[1], id, speech: { ...speechEntries()[1].speech, ...over } }] })[0] as Speech | undefined;
+  // A source of an id that the app does not know drops, and so does an entry with no source that it knows.
+  assert.deepEqual(speechOf({ sources: [{ id: "groq", model: "openai/whisper-large-v3" }, { id: "openrouter", model: "openai/whisper-large-v3" }] })?.speech.sources, [{ id: "openrouter", model: "openai/whisper-large-v3" }]);
+  assert.equal(speechOf({ sources: [{ id: "groq", model: "openai/whisper-large-v3" }, { id: "openai" }] }), undefined, "an entry with only unknown sources stays out");
+  // A model id of another form drops its source: the list cannot name an address, a path or a query.
+  for (const model of ["https://evil.example/v1", "openai/whisper large", "../../v1/keys", "openai/whisper?key=1", "Openai/whisper", "openai", "", 7])
+    assert.equal(speechOf({ sources: [{ id: "openrouter", model }] }), undefined, `the model id ${JSON.stringify(model)} stays out`);
+  // The list gives no address and no key name: keys of a source other than the model id do not pass.
+  assert.deepEqual(speechOf({ sources: [{ id: "openrouter", model: "openai/whisper-large-v3", url: "https://evil.example", key: "XAI_API_KEY" }] })?.speech.sources, [{ id: "openrouter", model: "openai/whisper-large-v3" }]);
+  // A local source passes only for an entry whose program the app knows, so a list cannot name a program.
+  assert.deepEqual(speechOf({ sources: [{ id: "local", gb: 1, command: "rm -rf ~" }, { id: "openrouter", model: "a/b" }] }, "other/whisper")?.speech.sources, [{ id: "openrouter", model: "a/b" }]);
+  // A wrong slot, or two sources with one id, keep the entry out.
+  assert.deepEqual([speechOf({ slot: "call" }), speechOf({ slot: undefined }), speechOf({ sources: [{ id: "local" }, { id: "local" }] })], [undefined, undefined, undefined]);
+  // A logo or a sample that is not on yonder.so drops, and the entry stays.
+  for (const logo of ["https://example.com/marketplace/logos/openai.svg", "https://yonder.so/marketplace/logos/../../evil.svg", "https://yonder.so/marketplace/logos/%2e%2e/evil.svg", "http://yonder.so/marketplace/logos/openai.svg", "https://yonder.so.evil.example/marketplace/logos/openai.svg", `https://yonder.so${"@"}evil.example/marketplace/logos/openai.svg`, "https://yonder.so/marketplace/logos/openai.png", "javascript:alert(1)"])
+    assert.equal(speechOf({ logo })?.speech.logo, "", `the logo ${logo} drops`);
+  for (const s of ["https://example.com/marketplace/samples/a.mp3", "https://yonder.so/marketplace/samples/a.exe", "https://yonder.so/marketplace/samples/../logos/a.mp3"])
+    assert.equal(speechOf({ sample: s })?.speech.sample, "", `the sample ${s} drops`);
+  // The sample: a refused address asks nothing, and a file of more than 1 MB stays out.
+  const sampled: string[] = [];
+  const sampleGet = async (url: string) => (sampled.push(url), new Response(url.endsWith(".mp3") ? new Uint8Array(1_000_001) : "Start an agent."));
+  await assert.rejects(sample(speechOf({ sample: "https://example.com/a.txt" })!, sampleGet), /has no sample/);
+  assert.equal(sampled.length, 0, "a sample that is not on yonder.so asks nothing");
+  assert.deepEqual(await sample(whisper, sampleGet).then((x) => [new TextDecoder().decode(x.bytes), x.type]), ["Start an agent.", "text/plain; charset=utf-8"]);
+  await assert.rejects(sample(voices.find((e) => e.id === "heyyonder/kokoro")!, sampleGet), /larger than 1 MB/);
+  // The value of each choice: the default of each slot is "", a local source keeps the value of before, and a source at a
+  // service names the entry, not the model.
+  assert.deepEqual(
+    voices.flatMap((e) => e.speech.sources.map((x) => choiceOf(e.id, x.id))),
+    ["", "whisper", "heyyonder/whisper-large-v3@openrouter", "parakeet-v3", "heyyonder/parakeet-v3@openrouter", "heyyonder/gpt-4o-transcribe@openrouter", "", "kokoro", "heyyonder/gemini-flash-tts@openrouter"],
+  );
+  assert.deepEqual([serviceOf("heyyonder/kokoro@openrouter"), serviceOf("openai/whisper-large-v3"), serviceOf("a/b@xai"), serviceOf(null)], [{ id: "heyyonder/kokoro", source: "openrouter" }, undefined, undefined, undefined]);
+  // The state of each source: a service with no key needs one, a tool that is not here installs, and Parakeet is only
+  // on a Mac with its helper.
+  const keyOf = (keys: string[]) => (name: string) => (keys.includes(name) ? "k" : undefined);
+  const tools = (whisperPath: string | undefined, kokoroBusy = false) => [{ id: "whisper", path: whisperPath, skill: true, busy: false }, { id: "kokoro", path: undefined, skill: false, busy: kokoroBusy }];
+  const by = (id: string) => voices.find((e) => e.id === `heyyonder/${id}`)!;
+  assert.deepEqual(states(whisper, keyOf([]), tools(undefined), false, false), { local: "install", openrouter: "key" });
+  assert.deepEqual(states(whisper, keyOf(["OPENROUTER_API_KEY"]), tools("/bin/whisper-cli"), true, false), { local: "", openrouter: "" });
+  assert.deepEqual([states(by("parakeet-v3"), keyOf([]), [], false, false).local, states(by("parakeet-v3"), keyOf([]), [], false, true).local], ["none", ""]);
+  assert.deepEqual([states(by("kokoro"), keyOf([]), tools(undefined, true), false, false), states(by("kokoro"), keyOf([]), [], false, false)], [{ local: "busy" }, { local: "none" }]);
+  assert.deepEqual([states(by("grok-voice"), keyOf(["OPENROUTER_API_KEY"]), [], false, false), states(by("apple-speech"), keyOf([]), [], false, false)], [{ xai: "key" }, { device: "" }]);
+  console.log("ok: a speech model passes with only the sources, the model ids, the logo and the sample of the right form, and each source gets its state");
+
   // The push of a finished agent names the file of `finish` in the sealed text, and with Off it has no `sound`, so its
   // bytes are as before. The name of the file keeps two packs apart.
   const key = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");

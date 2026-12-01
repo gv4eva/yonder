@@ -304,11 +304,15 @@ const post = (body?: object, path = "/ui") =>
 // the pack or the orb of each entry that the computer has. An install saves a theme, a pack or an orb on the computer,
 // and gives its screen, its pack or its orb. `orbValues` gives the values of an orb that is not installed, checked by
 // the bridge, with no save.
-export type Market = { entries: Entry[]; here: Record<string, string | undefined> };
+// `speech` gives the state of each source of each speech model (states in bridge/speech.ts). `installSpeech` installs
+// the program of the local source of a speech model in the background, and `setKey` writes the key of a service.
+export type Market = { entries: Entry[]; here: Record<string, string | undefined>; speech?: Record<string, Record<string, string>> };
 export const loadMarket = (): Promise<Market> => post(undefined, "/marketplace");
 export const installTheme = (id: string): Promise<string> => post({ install: id }, "/marketplace").then((out) => out.screen);
 export const installPack = (id: string): Promise<string> => post({ install: id }, "/marketplace").then((out) => out.pack);
 export const installOrb = (id: string): Promise<string> => post({ install: id }, "/marketplace").then((out) => out.orb);
+export const installSpeech = (id: string): Promise<Record<string, string>> => post({ install: id }, "/marketplace").then((out) => out.speech);
+export const setKey = (key: string, value: string) => post({ key, value }, "/marketplace");
 export const orbValues = (id: string): Promise<OrbValues> => post(undefined, `/marketplace?orb=${encodeURIComponent(id)}`).then((out) => readOrb(out.values));
 // The entry of a yonder://marketplace?entry=<owner>/<name> link: "" for a link with no entry, and nothing for a link of
 // another kind. A browser can put a slash before the "?", so the link is parsed, not matched by its start. An older web

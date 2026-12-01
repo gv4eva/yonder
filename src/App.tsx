@@ -4946,23 +4946,25 @@ function Quote({ children }: { children?: ReactNode }) {
 type Command = { name: string; description: string; terminal?: boolean; panel?: boolean };
 
 // The spoken brief of each agent, as sound, for the listen button of a conversation: the brief of the summary of the
-// bridge (`spoken`), in the Grok voice of the account (/speak). The sound stays until the brief changes, so a replay
-// starts at once. An older bridge has no brief, so the points speak.
+// bridge (`spoken`), in the voice of the choice `tts` (src/speech.ts), by default the Grok voice of the account (/speak).
+// The sound stays until the brief changes, so a replay starts at once. An older bridge has no brief, so the points speak.
 // A computer with no XAI_API_KEY refuses, and then a staff account speaks with the key of yonder.so (speech). Another
 // account gets the error of the bridge, and its text never goes to yonder.so. So a staff account needs no key on each computer.
+// With another voice picked, such as Kokoro, the text never goes to yonder.so either.
 // `direct`: the reply of Walkie-talkie, in which the agent answers as "I" (`walkie`), or the brief when it has none.
-const briefs = new Map<string, { spoken: string; sound: Promise<AudioBuffer> }>();
+const briefs = new Map<string, { spoken: string; tts: string; sound: Promise<AudioBuffer> }>();
 async function briefOf(link: Link, id: string, direct = false) {
   const j = await yonder.chat.summary(id, link.fetch);
   const spoken = (direct && j.walkie) || j.spoken || (j.summary ?? "").replace(/^- /gm, "");
   if (!spoken) throw new Error("No summary yet.");
   const known = briefs.get(id);
-  if (known && known.spoken === spoken) return known.sound;
+  const tts = localStorage.getItem("tts") ?? "";
+  if (known && known.spoken === spoken && known.tts === tts) return known.sound;
   const voice = saved()?.account.voice || "liora";
   const sound = link
-    .fetch("/speak", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: spoken, voice }) })
+    .fetch("/speak", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: spoken, voice, tts }) })
     .then(async (r) => {
-      if (!r.ok && staff()) {
+      if (!r.ok && staff() && !tts) {
         const site = await speech(spoken, voice).catch(() => r);
         if (site.status !== 403) r = site;
       }
@@ -4970,7 +4972,7 @@ async function briefOf(link: Link, id: string, direct = false) {
       const body = await r.text();
       throw new Error((() => { try { return JSON.parse(body).error ?? body; } catch { return body; } })());
     });
-  briefs.set(id, { spoken, sound });
+  briefs.set(id, { spoken, tts, sound });
   sound.catch(() => briefs.get(id)?.sound === sound && briefs.delete(id));
   return sound;
 }
