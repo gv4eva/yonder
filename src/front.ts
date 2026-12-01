@@ -144,6 +144,10 @@ const told = () => Date.now() - toldAt < 300_000;
 // What the phone or the Mac tells the bridge at its next ask of /front: the build that waits, and why it waits (one
 // short word), so `rebuild_app` and about_yonder can say what each device runs.
 const report = { wait: "", hold: "" };
+// A hold that the start record (`note`) names one time in a page, so call.log of the computer tells why a phone missed
+// a screen. A silent return here hid a new screen for an hour.
+let said = "";
+const sayOnce = (text: string) => text !== said && ((said = text), note(text));
 
 // The page of the bridge has its own localStorage, so the Mac app takes the theme, the zoom and the cost with it.
 const toBridge = () =>
@@ -524,13 +528,20 @@ export function useFront(online: boolean, live: boolean) {
       if (injected && front.build === localStorage.getItem("frontBad")) return;
       // A bundle is not signed yet (SECURITY.md), so only one computer sends the screen. Another computer, such as a
       // server where an agent changes dist/, keeps the screen that runs.
-      if (!(await fromScreenSource())) return void Object.assign(report, { wait: front.build, hold: "other computer" });
+      if (!(await fromScreenSource())) return void (sayOnce(`screen from another computer, not ${front.build}`), Object.assign(report, { wait: front.build, hold: "other computer" }));
       const want = pick(front, app, !!own, running.build, localStorage.getItem("frontBad"), android);
       if (!want) localStorage.removeItem("front");
       else if (want !== running.build || injected) {
         if (saved()?.build !== want) {
-          const zip = await bridgeFetch("/front?bundle").then((r) => (r.ok ? r.blob() : undefined), () => undefined);
-          const got: Bundle | undefined = zip && JSON.parse(await new Response(zip.stream().pipeThrough(new DecompressionStream("gzip"))).text());
+          let why = "";
+          const zip = await bridgeFetch("/front?bundle").then((r) => (r.ok ? r.blob() : ((why = `status ${r.status}`), undefined)), (e) => ((why = String(e)), undefined));
+          let got: Bundle | undefined;
+          try {
+            got = zip && JSON.parse(await new Response(zip.stream().pipeThrough(new DecompressionStream("gzip"))).text());
+          } catch (e) {
+            why = String(e);
+          }
+          if (!got) return void (sayOnce(`download of ${want} failed: ${why}`), Object.assign(report, { wait: want, hold: "download failed" }));
           // The computer can change its build between the two requests. The next check gets the new one.
           if (got?.build !== want || stopped) return;
           if (!keepBundle(JSON.stringify(got), got.build)) return void Object.assign(report, { wait: want, hold: "no room" });
