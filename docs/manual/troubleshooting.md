@@ -28,6 +28,15 @@ says "listening for the keys" when the keys work.
 Close the phone app, and open it again. The app then uses the screen
 that came with it, until a newer screen comes.
 
+## The phone does not show a new feature
+
+The phone loads a new screen when you leave the app, so it can run an
+older screen while you use it. Open **Settings › General**. When it says
+"… is ready", tap **Update**. You can also say "update Yonder" to the
+voice or to an agent, also when you are away from the computer: the
+computer gets the newest version, and each phone loads it at once, unless
+a call or a talk is on. The answer names the version of each device.
+
 ## Settings says "needs a newer app"
 
 The new screen of the computer needs a newer phone app, and the phone

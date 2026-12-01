@@ -6779,12 +6779,13 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         return text(found ?? `Yonder has no topic "${topic}". Call about_yonder again with a topic of the list above.`);
       }
       // A downloaded app has no git, so it gives the README and the FAQ.
-      if (!SOURCE) return text(`${readFileSync(README, "utf8")}\n\n${readFileSync(FAQ, "utf8")}`);
+      if (!SOURCE) return text(`What each part runs now: ${JSON.stringify(versions())}\n\n${readFileSync(README, "utf8")}\n\n${readFileSync(FAQ, "utf8")}`);
       // The commits tell if the source is newer than the running app.
       const git = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: ROOT }).stdout.toString().trim();
       return text(
         `Source: version ${version(ROOT)}, commit ${git("rev-parse", "--short", "HEAD")}. ` +
           "If the running app has an older version, the newer changes need a rebuild.\n\n" +
+          `What each part runs now (as rebuild_app names it): ${JSON.stringify(versions())}\n\n` +
           `Newest changes:\n${git("log", "-20", "--format=- %s")}`,
       );
     },
@@ -6818,7 +6819,12 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         "Get the newest version of Yonder. A change to the screen only builds the front end again, and the Mac app and the phone reload it in a few seconds. " +
         "A change to the native Mac app rebuilds and reinstalls it, in about a minute. The current call ends when you stop talking, on the Mac and on the phone. " +
         "The app opens with no call. Call it only when the user asks to rebuild, reload, update or restart Yonder or the app, or to get its latest version. " +
-        "When the result has upToDate, nothing is new: tell the user that Yonder is up to date, with the version. Then the call stays on.",
+        "When the result has upToDate, nothing is new: tell the user that Yonder is up to date, with the version. Then the call stays on. " +
+        "It also gets the newest commit of the source, and tells each phone to load the new screen now. " +
+        "The result names the build of each part: the source, the screen, the bridge, the Mac app and each phone. A phone with `hold` waits, and `hold` tells why: " +
+        "`call` or `talk` until it ends, `in use` until the user stops typing, `closed` until the user opens the app, `old screen` until the user leaves the app once, " +
+        "`needs app N` until the user installs the newer app from TestFlight, which no tool can do. " +
+        "Call it again for the state while it builds.",
       inputSchema: { build: z.string().optional().describe("The Yonder app fills this in. Leave it out.") },
     },
     ({ build }) =>
@@ -6829,31 +6835,40 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
           if (updating) return { started: true, reload: "an update of Yonder runs now" };
           return update(true).then((to) => (to ? { started: true, version: to, reload: "the bridge restarts into the new version in about a minute" } : { upToDate: true, version: readFileSync(join(ROOT, "version"), "utf8").trim() }));
         }
-        if (rebuild?.exitCode === null) throw new Error("A rebuild of Yonder runs now.");
-        if (frontBuild?.exitCode === null && !shellChanged()) return { started: true, reload: "the new screen builds now, and the app loads it in a few seconds" };
+        // The user asked for the newest version: each device loads it now, also a phone with the app in front (`take`).
+        writeFileSync(TAKE, "");
+        // A second call while the update runs gives its state, so an agent or the voice can say when each part is done.
+        if (rebuild?.exitCode === null || frontBuild?.exitCode === null || installAfterCall) return { started: true, reload: installAfterCall ? "the Mac app rebuilds when the call ends" : "the new version builds now", ...versions() };
+        const pulled = pull();
         // Nothing is new when dist/ has the screen of the newest commit, the Mac app needs no rebuild, and the caller
         // runs dist/. A commit that changed no part of the screen does not build it again (`builtFront`).
         const dist = join(ROOT, "dist", "build.txt");
         const latest = existsSync(dist) ? readFileSync(dist, "utf8") : "";
+        const bridgeChanged = !git("diff", "--quiet", STARTED, "HEAD", "--", "bridge").success;
         if (!shellChanged() && builtFront()) {
-          if (!build || build === latest) return { upToDate: true, version: latest };
-          return { started: false, reload: `version ${latest} is built, so the app loads it when the call ends` };
+          // Only the bridge changed: it restarts after this answer.
+          if (bridgeChanged) setTimeout(() => void Promise.resolve().then(restartBridge).catch((e) => console.error(String(e))), 1000);
+          if (!build || build === latest) return { upToDate: !bridgeChanged, ...(pulled && { pull: pulled }), ...versions() };
+          return { started: false, reload: `version ${latest} is built, so the app loads it when the call ends`, ...versions() };
         }
         if (!shellChanged()) {
-          // Only the front end (and maybe the bridge) changed. The app reloads when /front gives the new build.
-          rebuild = spawnBuild(true, REBUILD_LOG);
+          // Only the front end (and maybe the bridge) changed. The app reloads when /front gives the new build. `bun
+          // install` runs only when the packages changed, as in the build after a commit.
+          const from = existsSync(join(ROOT, "dist", "commit.txt")) ? readFileSync(join(ROOT, "dist", "commit.txt"), "utf8").trim() : "";
+          rebuild = spawnBuild(!from || !git("diff", "--quiet", from, "HEAD", "--", "package.json", "bun.lock").success, REBUILD_LOG);
           rebuild.exited.then((code) => {
-            if (!code && !Bun.spawnSync(["git", "diff", "--quiet", STARTED, "HEAD", "--", "bridge"], { cwd: ROOT }).success) restartBridge();
+            if (!code && bridgeChanged) restartBridge();
           });
-          return { started: true, reload: "only the front end changed, so the app reloads in a few seconds", log: REBUILD_LOG };
+          return { started: true, reload: "only the front end changed, so the app reloads in a few seconds", log: REBUILD_LOG, ...(pulled && { pull: pulled }), ...versions() };
         }
-        // install-app quits the app, so the bridge runs it in its own process group.
-        // A failed build does not quit the app. Then the old app keeps running.
-        rebuild = Bun.spawn(
-          ["/bin/sh", "-c", `bun run install-app > '${REBUILD_LOG}' 2>&1 || open -a Yonder`],
-          { cwd: ROOT, env, detached: true, stdio: ["ignore", "ignore", "ignore"] },
-        );
-        return { started: true, log: REBUILD_LOG };
+        // A rebuild of the Mac app quits Yonder, so it never ends a live call: it waits until no call is live. A voice
+        // update ends its own call when the voice agent stops talking, so it starts a few seconds later.
+        if (callLive()) {
+          installAfterCall = true;
+          return { started: true, reload: "the Mac app rebuilds when the call ends", ...versions() };
+        }
+        installApp();
+        return { started: true, log: REBUILD_LOG, ...(pulled && { pull: pulled }), ...versions() };
       }),
   );
   mcp.registerTool(
@@ -7252,6 +7267,67 @@ function restartBridge() {
 
 // The commit that this bridge started from, so that an update restarts it only when bridge/ changed.
 const STARTED = SOURCE ? Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: ROOT }).stdout.toString().trim() : "";
+// The version that this bridge runs.
+const BRIDGE_VERSION = SOURCE ? version(ROOT) : existsSync(join(ROOT, "version")) ? readFileSync(join(ROOT, "version"), "utf8").trim() : "";
+
+// What each device runs (`report` in src/front.ts): the build of its screen, its native app, the build that waits and
+// why, and a live call. The phones and the Mac window send it with each ask of /front, about each 5 seconds, so memory
+// is enough: a restart of the bridge loses it for 5 seconds.
+type Device = { run: string; app?: string; wait?: string; hold?: string; live?: boolean; at: number };
+const devices = new Map<string, Device>();
+// The time of the last `rebuild_app`. For 10 minutes, /front tells each device to load the newest screen now (`take`),
+// as a tap on Update does, so a phone in front takes it too. A file, so a restart of the bridge by the update keeps it.
+// shortcut: a later build in the same 10 minutes loads with no ask too; key it to one build if that surprises a user.
+const TAKE = join(CONFIG, "update-take");
+const taking = () => existsSync(TAKE) && Date.now() - statSync(TAKE).mtimeMs < 600_000;
+// A call is live on a phone (/awake) or in the Mac window (its `live` in /front).
+const callLive = () => Date.now() < callUntil || [...devices.values()].some((d) => d.live && Date.now() - d.at < 15_000);
+// The newest commit of the branch of the source (its upstream, such as origin/dev), as `git pull --ff-only`. A checkout
+// with its own commits, or with an edit in the way, keeps its state, and the answer says why.
+function pull() {
+  if (!git("rev-parse", "--abbrev-ref", "@{u}").success) return "";
+  // A fetch that hangs on the network must not stop the bridge, and a fetch never asks for a password.
+  const fetched = Bun.spawnSync(["git", "fetch", "-q"], { cwd: ROOT, env: { ...env, GIT_TERMINAL_PROMPT: "0" }, timeout: 30_000 });
+  const step = fetched.success ? git("merge", "--ff-only", "-q", "@{u}") : fetched;
+  // The answer of shellChanged is kept for 30 seconds: a new HEAD asks again.
+  if (step.success) shell.at = 0;
+  return step.success ? "" : `The source did not update: ${step.stderr.toString().trim().slice(0, 300) || "git fetch took more than 30 seconds"}`;
+}
+// The build of each part, for rebuild_app and about_yonder. A phone that sent nothing for 2 minutes is closed or
+// asleep: it shows the screen of its last connection, and it takes the new screen when the user opens it.
+function versions() {
+  const dist = join(ROOT, "dist", "build.txt");
+  const now = Date.now();
+  const fresh = (d?: Device) => !!d && now - d.at < 120_000;
+  const waits = (d: Device) => (d.wait && d.hold ? { waits: d.wait, hold: d.hold } : {});
+  const mac = devices.get("mac");
+  const app = MAC && !TEST ? Bun.spawnSync(["plutil", "-extract", "CFBundleShortVersionString", "raw", "/Applications/Yonder.app/Contents/Info.plist"]).stdout.toString().trim() : "";
+  const paired = relay?.status().phones ?? [];
+  const phones = [...devices].filter(([id, d]) => id !== "mac" && fresh(d)).map(([id, d]) => ({ name: paired.find((p) => deviceId(p.pub) === id)?.name ?? "phone", screen: d.run, app: d.app || undefined, ...waits(d) }));
+  // A phone with a connection and no report runs a screen from before the report: it takes the new screen at its next
+  // quiet moment, not at once.
+  const silent = paired.filter((p) => p.version && now - (p.seen ?? 0) < 7 * 86_400_000 && !fresh(devices.get(deviceId(p.pub))));
+  return {
+    ...(SOURCE && { source: version(ROOT) }),
+    screen: existsSync(dist) ? readFileSync(dist, "utf8") : "",
+    bridge: BRIDGE_VERSION,
+    ...(app && { mac_app: app + (shellChanged() ? ", needs a rebuild" : "") }),
+    ...(fresh(mac) && { mac_window: { screen: mac!.run, ...waits(mac!) } }),
+    phones: [...phones, ...silent.map((p) => ({ name: p.name, screen: p.version, hold: p.via ? "old screen" : "closed" }))],
+  };
+}
+// The rebuild of the Mac app that waits for the end of a call (`rebuild_app`).
+let installAfterCall = false;
+function installApp() {
+  installAfterCall = false;
+  // install-app quits the app, so the bridge runs it in its own process group.
+  // A failed build does not quit the app. Then the old app keeps running.
+  rebuild = Bun.spawn(
+    ["/bin/sh", "-c", `bun run install-app > '${REBUILD_LOG}' 2>&1 || open -a Yonder`],
+    { cwd: ROOT, env, detached: true, stdio: ["ignore", "ignore", "ignore"] },
+  );
+}
+setInterval(() => installAfterCall && !callLive() && rebuild?.exitCode !== null && installApp(), 5000);
 
 // Builds dist/ in .dist-new and puts it in place only when the build works, so the apps never load half a build.
 const spawnBuild = (install: boolean, log: string) =>
@@ -7297,8 +7373,9 @@ if (SOURCE && PORT === 7787) {
 // shortcut: the count finds the commit only on a linear main. A miss gives true, a full rebuild.
 let shell = { at: 0, changed: true };
 function shellChanged() {
-  // Linux and Windows have no native shell to rebuild: the window is the page of the bridge.
-  if (!SOURCE || !MAC) return false;
+  // Linux and Windows have no native shell to rebuild: the window is the page of the bridge. A test bridge has no Mac app:
+  // it must never reinstall the Yonder of the user.
+  if (!SOURCE || !MAC || TEST) return false;
   if (Date.now() - shell.at < 30_000) return shell.changed;
   const git = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: ROOT });
   const [major, b, last] = Bun.spawnSync(["plutil", "-extract", "CFBundleShortVersionString", "raw", "/Applications/Yonder.app/Contents/Info.plist"]).stdout.toString().trim().split(".");
@@ -9315,6 +9392,9 @@ Bun.serve({
       // available", and a click gives the error "A rebuild of Yonder runs now". A build of the
       // screen after a commit is no update for the user, so it is not `building`. `testflight`: the last TestFlight
       // upload of this Mac (`bun run testflight`), so the iPhone names a newer app in Settings.
+      const device = deviceOf(req);
+      const q = (k: string) => url.searchParams.get(k)?.slice(0, 40) || undefined;
+      if (device && url.searchParams.has("run")) devices.set(device, { run: q("run")!, app: q("app"), wait: q("wait"), hold: q("hold"), live: url.searchParams.has("live"), at: Date.now() });
       if (!url.searchParams.has("bundle")) {
         const css = existsSync(join(dist, "index.html")) ? /<link[^>]+href="(\/assets\/[^"]+\.css)"/.exec(readFileSync(join(dist, "index.html"), "utf8"))?.[1] : undefined;
         const testflight = SOURCE && existsSync(join(CONFIG, "testflight.txt")) ? readFileSync(join(CONFIG, "testflight.txt"), "utf8").trim() : undefined;
@@ -9322,7 +9402,7 @@ Bun.serve({
         const config = existsSync(join(CONFIG, "phone.json")) ? statSync(join(CONFIG, "phone.json")).mtimeMs : 0;
         // `channel`: where this environment comes from, dev for a bridge that runs from the source folder, else the
         // channel of its install (channel.json). Settings shows it next to the version.
-        res = Response.json({ build, needs, code, css, testflight, config, channel: SOURCE ? "dev" : updateChannel(), shell: shellChanged(), platform: process.platform, terminal: terminalName(chosenTerminal()), building: rebuild?.exitCode === null || updating, ready: readyVersion });
+        res = Response.json({ build, needs, code, css, testflight, config, channel: SOURCE ? "dev" : updateChannel(), shell: shellChanged(), platform: process.platform, terminal: terminalName(chosenTerminal()), building: rebuild?.exitCode === null || updating, ready: readyVersion, ...(taking() && { take: build }) });
       } else {
         const html = readFileSync(join(dist, "index.html"), "utf8");
         const asset = (re: RegExp) => readFileSync(join(dist, re.exec(html)![1]), "utf8");
