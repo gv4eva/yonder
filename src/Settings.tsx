@@ -33,6 +33,7 @@ import { setWord, swap, word } from "./names";
 import { syncPhoneConfig } from "./phone-config";
 import { enterPlayground, leavePlayground, playground } from "./playground";
 import { ScreenSettings } from "./Looks";
+import { Marketplace } from "./Marketplace";
 import { shown } from "./look";
 import { type Section, type Setting, yonder } from "./api";
 import { SCHEMA, SECTIONS } from "../bridge/settings/index";
@@ -395,6 +396,7 @@ const INDEX: Entry[] = [
   { section: "agents", name: "Permissions", agent: "claude", words: "permission mode bypass accept edits ask auto" },
   { section: "agents", name: "Yonder plugins", agent: "claude", words: "mcp plugins tools server claude code sessions" },
   { section: "agents", name: "Profiles", agent: "claude", words: "profile account work personal flags variables add" },
+  { section: "marketplace", name: "Themes", words: "marketplace store gallery install download get more new theme style look screen official community" },
   { section: "mcp", name: "Claude app", row: "Address", words: "mcp connector custom url address code pin verification claude ai web desktop phone plugins tools copy add qr scan lock touch id face id" },
   { section: "tools", name: "Browser Harness", words: "browser chrome harness tab click install plugin tool skill" },
   { section: "tools", name: "Kokoro", words: "kokoro text to speech tts voice speak read aloud free install plugin tool skill" },
@@ -591,7 +593,9 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   // settings on the Usage section. There the back closes the settings, so one tap goes back to where the user was.
   // "profile:<id>" opens the page of that profile in Agents, as Sign in of the toast of a profile that is not signed in.
   const startProfile = start.startsWith("profile:") ? start.slice(8) : "";
-  const startSection = startProfile ? "agents" : start;
+  // "marketplace:<owner>/<name>" opens the page of that entry in the Marketplace, as a yonder://marketplace link does.
+  const startEntry = start.startsWith("marketplace:") ? start.slice(12) : "";
+  const startSection = startProfile ? "agents" : startEntry ? "marketplace" : start;
   const [section, setSection] = useState(startSection);
   const sectionBack = start && section === startSection ? onClose : () => setSection("");
   // The Account section loads the account again when it opens, so a new email or picture from another device shows,
@@ -1805,7 +1809,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
             <Icon name="forward" size={16} />
           </button>
         </div>
-          <ScreenSettings onPreview={onClose} />
+          <ScreenSettings onPreview={onClose} onMarket={() => setSection("marketplace")} />
           {(["chat"] as Part[]).map((part) => (
             <Fragment key={part}>
               <h2 className="page-section">Context tab</h2>
@@ -1829,6 +1833,8 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           ))}
           <SchemaRows schema={schema} section="appearance" onSet={setOne} parts={{ agentName: <AgentWord value={schema.find((s) => s.key === "agentName")?.value} onSave={(v) => setOne("agentName", v)} /> }} />
         </div>}
+
+        {section === "marketplace" && <Marketplace entry={startEntry} onPreview={onClose} />}
 
         {/* The Yonder account gives the tunnel and the backup of the settings. A voice call needs no account. */}
         {section === "account" && <div className="settings-panel">

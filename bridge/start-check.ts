@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SAMPLES } from "./ui";
 import { make } from "./link";
+import { marketList } from "./fixtures/marketplace";
 
 function assert(ok: unknown, what: string) {
   if (!ok) throw new Error(`FAIL: ${what}`);
@@ -84,9 +85,11 @@ mkdirSync(pictures, { recursive: true });
 writeFileSync(join(pictures, "old.png"), "");
 writeFileSync(join(pictures, "new.png"), "");
 utimesSync(join(pictures, "old.png"), new Date(Date.now() - 40 * 86_400_000), new Date(Date.now() - 40 * 86_400_000));
+// The list of the Marketplace comes from this server in place of yonder.so (YONDER_SITE), so the check needs no network.
+const site = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (req) => (new URL(req.url).pathname === "/api/marketplace/" ? Response.json(marketList()) : new Response("", { status: 404 })) });
 // With no CLAUDE_CONFIG_DIR of the agent that runs the check, the bridge writes the settings of Claude Code in the test home.
 const { CLAUDE_CONFIG_DIR: _, ...parent } = process.env;
-const bridge = Bun.spawn(["bun", join(import.meta.dir, "main.ts")], { env: { ...parent, HOME: home, YONDER_PORT: String(PORT), YONDER_OWNER_CHECK: "no", PATH: `${join(home, ".local/bin")}:${parent.PATH}` }, stdout: "inherit", stderr: "inherit" });
+const bridge = Bun.spawn(["bun", join(import.meta.dir, "main.ts")], { env: { ...parent, HOME: home, YONDER_PORT: String(PORT), YONDER_OWNER_CHECK: "no", YONDER_SITE: `http://127.0.0.1:${site.port}`, PATH: `${join(home, ".local/bin")}:${parent.PATH}` }, stdout: "inherit", stderr: "inherit" });
 
 try {
   let up = false;
@@ -652,6 +655,20 @@ try {
   assert((await setting("advisorModel", false).then((r) => r.json())).values.advisorModel === false && !("advisorModel" in claudeSettings()), "/settings turns off the advisor of Claude Code");
   await call("customize", { action: "reset" });
   assert(phoneJson().ui === undefined, "customize goes back to the default screen");
+  // The Marketplace (bridge/marketplace.ts): the path of the screen and the tool of the agents read the same list. A
+  // built-in theme installs with no download, and `use` shows it as customize does.
+  const shop = await fetch(`http://127.0.0.1:${PORT}/marketplace`).then((r) => r.json());
+  assert(shop.entries.length === Object.keys(SAMPLES).length && shop.here["heyyonder/terminal"] === "terminal", "/marketplace gives the themes of the list, with no entry of an unknown kind");
+  const post = (install: string) => fetch(`http://127.0.0.1:${PORT}/marketplace`, { method: "POST", body: JSON.stringify({ install }) });
+  assert((await post("heyyonder/terminal").then((r) => r.json())).screen === "terminal" && (await post("heyyonder/chime")).status === 400, "/marketplace installs a theme, and refuses an entry that the list does not have");
+  assert(phoneJson().ui === undefined, "an install does not change the screen");
+  const found = await call("marketplace", { action: "search", query: "terminal" });
+  assert(found.length === 1 && found[0].id === "heyyonder/terminal" && found[0].installed === true, "marketplace searches the list");
+  assert((await call("marketplace", { action: "show", entry: "heyyonder/terminal" })).theme.builtin === "terminal", "marketplace shows one entry");
+  assert((await call("marketplace", { action: "install", entry: "heyyonder/terminal" })).screen === "terminal", "marketplace installs a checked theme");
+  await client.callTool({ name: "marketplace", arguments: { action: "use", entry: "heyyonder/terminal" } });
+  assert(phoneJson().ui === "terminal", "marketplace uses a theme, as customize does");
+  await call("customize", { action: "reset" });
 
   // 1Password for the agents (bridge/vault.ts). An agent gets the tools, the voice does not, and only a phone can give
   // the token or a yes. The fake items keep the check away from 1Password.
@@ -679,6 +696,7 @@ try {
   await born.close();
   await client.close();
 } finally {
+  site.stop(true);
   bridge.kill();
   await bridge.exited;
   rmSync(home, { recursive: true, force: true });

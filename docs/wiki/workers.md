@@ -185,7 +185,8 @@ terminal whose program reports its state with OSC 7501 shows as an agent of the 
   issue. So it carries only the address of the issue, and the bridge writes the prompt.
 - **The page does not know the kinds of task links: it gives each `yonder://` link that it does not handle to the
   bridge (`/link`), and the bridge decides.** The Mac keeps an older screen while a box has text or a call is live,
-  and the bridge is never older than the screen. So a new kind of task link needs no newer screen.
+  and the bridge is never older than the screen. So a new kind of task link needs no newer screen. The page handles
+  three kinds itself: an agent link, a pairing link, and a Marketplace link ([marketplace](marketplace.md)).
 
 ## Secrets from 1Password
 

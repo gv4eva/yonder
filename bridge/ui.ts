@@ -294,10 +294,11 @@ function write(root: string, name: string, look: Look, m: Meta) {
   return commit(root, name, pack(dir, false), newest(dir), m);
 }
 
-// A screen from the backup of the account (bridge/sync.ts), as the next version. It also becomes the source folder, so
-// the next change of an agent starts from it. An imported folder stays as the user keeps it, and gets only the version.
-export function take(root: string, name: string, look: Look) {
-  const m = { note: "From your account" };
+// A screen from the backup of the account (bridge/sync.ts) or from the Marketplace (bridge/marketplace.ts), as the next
+// version. It also becomes the source folder, so the next change of an agent starts from it. An imported folder stays
+// as the user keeps it, and gets only the version.
+export function take(root: string, name: string, look: Look, note = "From your account") {
+  const m = { note };
   return existsSync(join(dirOf(root, name), "source")) ? save(root, name, look, m) : write(root, name, look, m);
 }
 

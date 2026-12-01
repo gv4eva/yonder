@@ -9,6 +9,7 @@ import { bridgeFetch, phone } from "./bridge";
 import { syncPhoneConfig } from "./phone-config";
 import { swap } from "./names";
 import { THEMES } from "../themes";
+import type { Entry } from "../bridge/marketplace";
 
 export type Look = {
   name: string;
@@ -292,12 +293,27 @@ export async function failed(id: string, error: string) {
 
 // The screens of the user on the computer in use.
 export const loadMine = (): Promise<Mine[]> => bridgeFetch("/ui").then((r) => (r.ok ? r.json() : { screens: [] })).then((r) => r.screens ?? []);
-const post = (body: object) =>
-  bridgeFetch("/ui", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => {
+const post = (body?: object, path = "/ui") =>
+  bridgeFetch(path, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => {
     const out = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(out.error ?? `The bridge answered ${r.status}.`);
     return out;
   });
+// The Marketplace (bridge/marketplace.ts, src/Marketplace.tsx): the list of yonder.so from the bridge, with the screen
+// of each entry that the computer has. An install saves a theme on the computer, and gives its screen.
+export type Market = { entries: Entry[]; here: Record<string, string | undefined> };
+export const loadMarket = (): Promise<Market> => post(undefined, "/marketplace");
+export const installTheme = (id: string): Promise<string> => post({ install: id }, "/marketplace").then((out) => out.screen);
+// The entry of a yonder://marketplace?entry=<owner>/<name> link: "" for a link with no entry, and nothing for a link of
+// another kind. A browser can put a slash before the "?", so the link is parsed, not matched by its start. An older web
+// view gives the host of a yonder:// link as the start of its path.
+export function marketLink(url: string): string | undefined {
+  try {
+    const u = new URL(url);
+    if (u.protocol === "yonder:" && (u.host || u.pathname).replace(/^\/+|\/+$/g, "") === "marketplace") return u.searchParams.get("entry") ?? "";
+  } catch {}
+  return undefined;
+}
 // Fork: a copy of the screen in use (or of `id`) becomes version 1 of a screen of the user, and it is used at once.
 export async function fork(id = shown().id) {
   const look = id === shown().id ? shown().look : resolve(id) ?? (await fetchLook(id));

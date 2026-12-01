@@ -50,9 +50,10 @@ const LOCAL = "http://127.0.0.1:7787";
 // the backup of the settings, on a computer with none (bridge/sync.ts). /access is the folder step of the first run.
 // /link and /link/start are the sheet and the start of a new task link (bridge/link.ts).
 // /setup-agent is the task "Customize Yonder" of a new user: it starts the agent that sets up the rest.
+// /marketplace is the list of the Marketplace and the install of a theme from it (bridge/marketplace.ts).
 // /panel is a panel of Claude Code, such as /mcp, as a card of the app (bridge/panel.ts). Another computer does not
 // get it: its keys go into a live session.
-const PATHS = new Set(["/mcp", "/token", "/car", "/grok-usage", "/claude-usage", "/commands", "/panel", "/favicon", "/log", "/awake", "/transcript", "/image", "/paste", "/file", "/video", "/calls", "/conversation", "/tool", "/summary", "/summaries", "/mods", "/steer", "/model", "/mode", "/talk", "/version", "/media", "/front", "/dictate", "/show", "/brain", "/pipecat", "/speak", "/subagents", "/clis", "/clis/terminal", "/logins", "/setup", "/tools", "/preview", "/phone-config", "/elsewhere", "/location", "/answer", "/permission", "/vault", "/vault/approve", "/canvas", "/shot", "/ui", "/agent-name", "/settings", "/sync", "/access", "/link", "/link/start", "/setup-agent", "/people"]);
+const PATHS = new Set(["/mcp", "/token", "/car", "/grok-usage", "/claude-usage", "/commands", "/panel", "/favicon", "/log", "/awake", "/transcript", "/image", "/paste", "/file", "/video", "/calls", "/conversation", "/tool", "/summary", "/summaries", "/mods", "/steer", "/model", "/mode", "/talk", "/version", "/media", "/front", "/dictate", "/show", "/brain", "/pipecat", "/speak", "/subagents", "/clis", "/clis/terminal", "/logins", "/setup", "/tools", "/preview", "/phone-config", "/elsewhere", "/location", "/answer", "/permission", "/vault", "/vault/approve", "/canvas", "/shot", "/ui", "/agent-name", "/settings", "/sync", "/access", "/link", "/link/start", "/setup-agent", "/people", "/marketplace"]);
 // The paths that another computer can use: the tools, and the chat of an agent, which the Mac shows when the user opens an
 // agent of another computer (`/peer` in main.ts). The tools already let it start an agent there, so the chat gives it no
 // more power.

@@ -34,6 +34,8 @@ this document in the same commit.
 | Account: email, name, photo | yonder.so | sign-in, account page | needs an account |
 | Settings backup | yonder.so, readable by the server | after sign-in | on after sign-in |
 | Computer name, relay key | yonder.so, public DNS | after sign-in | on after sign-in |
+| A request for the Marketplace list, with no user data | yonder.so | when the Marketplace opens, or an agent uses the `marketplace` tool | on |
+| Requests for the pictures and the files of a theme, with no user data | GitHub, yonder.so | when the Marketplace shows a picture, or installs a theme that the app does not have | user choice |
 | Feedback, screenshot, call transcript | yonder.so | when the user sends feedback | user choice |
 | Feedback, screenshot, call transcript, once | OpenRouter, then Google or Amazon (Claude Haiku), with zero data retention | when the user sends feedback | user choice |
 | An issue with no personal data, written from feedback | GitHub, public | after the triage of the feedback | user choice |
@@ -119,6 +121,21 @@ this document in the same commit.
 - The update server stores nothing. It uses the ID only to pick a group for
   a staged release (`updates/worker.ts`).
 - The iPhone app asks Apple for the newest App Store version, with no ID.
+
+## The Marketplace (yonder.so, GitHub)
+
+- The bridge asks `https://yonder.so/api/marketplace/` for the public list
+  of the Marketplace, when the user opens Settings › Marketplace or an
+  agent uses the `marketplace` tool. It keeps the list for 10 minutes. The
+  request has no account, no install ID and no version
+  (`bridge/marketplace.ts`).
+- The screen loads the pictures of the list from
+  `raw.githubusercontent.com`, and the picture of an author from
+  yonder.so. Each server sees the IP address of the device, as for each
+  web request.
+- For a theme that the app does not have, the bridge downloads the files
+  of the theme from `raw.githubusercontent.com`. An install sends nothing
+  to yonder.so, so yonder.so does not know what a user installs.
 
 ## The yonder.so account
 

@@ -12,6 +12,7 @@ import tools from "./tools.json";
 import voice from "./voice.json";
 import keys from "./keys.json";
 import appearance from "./appearance.json";
+import marketplace from "./marketplace.json";
 import usage from "./usage.json";
 import feedback from "./feedback.json";
 import account from "./account.json";
@@ -21,6 +22,6 @@ import superuser from "./superuser.json";
 // `home`: false hides the section from the list. Usage and Feedback open from Account. MCP opens from
 // Environments. Super user opens from Voice.
 export type Section = { id: string; name: string; icon: string; only?: "phone" | "mac"; superuser?: boolean; home?: boolean; settings: Record<string, unknown>[] };
-export const SECTIONS = [agents, environment, general, voice, appearance, tools, schedules, triggers, keys, account, usage, feedback, mcp, superuser] as Section[];
+export const SECTIONS = [agents, environment, general, voice, appearance, marketplace, tools, schedules, triggers, keys, account, usage, feedback, mcp, superuser] as Section[];
 // Each setting with the id of its section.
 export const SCHEMA = SECTIONS.flatMap((s) => s.settings.map((x) => ({ ...x, section: s.id })));
