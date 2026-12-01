@@ -16,6 +16,14 @@ the demo of yonder.so. The code: `src/playground/index.ts`, `src/playground/data
   bridge. The samples of the old demo showed in the list of a real computer, and each action on them needed a guard.
 - **The one exception is `GET /ui`, on a computer.** It reads the files of the own screens, so a theme shows in the
   demo. It changes nothing. A phone in the demo shows only the samples of the build.
+- **The demo opens from each place where a new user decides:** the pairing screen of the phone, the Welcome screen
+  of the Mac, the Look step of the setup, the offer on an empty list, and Settings › Appearance.
+- **Leave goes back to the place that opened the demo.** The Look step passes `back`, and the setup opens at that step
+  again (`backFrom`), with the look that the user picked. The demo is a new load of the page, so without this the
+  setup of the Mac was gone after the demo.
+- **The Look step shows the demo in place, not in a frame.** A frame would run a second copy of the app, and on iOS
+  its buttons get native twins over the real screen (`src/chrome.ts`). So the step shows three agents of the demo
+  data, and its button opens the whole demo.
 - **A tap changes the data in memory, and a reload starts again.** A new agent or a message runs for 3 seconds and
   answers with one line. A demo that keeps state between visits would need a store, and a demo needs none.
 - **The approval comes 20 seconds after the start** (`ASK_AFTER`). An approval at the start covers the list, and the

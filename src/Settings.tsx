@@ -29,6 +29,7 @@ import { GROK_VOICES, hasVoiceKey, syncAudio, VOICE_PROVIDERS, voiceProvider, ty
 import { find } from "./find";
 import { setWord, swap, word } from "./names";
 import { syncPhoneConfig } from "./phone-config";
+import { enterPlayground, leavePlayground, playground } from "./playground";
 import { ScreenSettings } from "./Looks";
 import { shown } from "./look";
 import { type Section, type Setting, yonder } from "./api";
@@ -401,6 +402,7 @@ const INDEX: Entry[] = [
   { section: "appearance", name: "Styles", words: "screen style styles theme look gallery sample terminal omarchy playful big button dashboard default reset undo ui" },
   { section: "appearance", name: "Custom themes", words: "custom own theme screen build make ui design fork mine versions roll back rollback delete" },
   { section: "appearance", name: "Color", words: "colour accent tint primary default orange green teal blue violet pink custom" },
+  { section: "appearance", name: "Try the demo", words: "demo playground sample agents preview example tour leave" },
   { section: "appearance", name: "Context text", row: "Context tab", words: "chat font size text larger smaller bigger typeface serif mono rounded markdown" },
   { section: "superuser", name: "Voice", words: "grok liora eve ara rex speaker sound everyone", superuser: true },
   { section: "superuser", name: "Spend", words: "money cost xai credit bill price", superuser: true },
@@ -1725,6 +1727,13 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
               </label>
             </div>
           </div>
+        </div>
+        {/* The whole app with sample agents, to see a look on each state (src/playground/). */}
+        <div className="group">
+          <button className="row nav" onClick={playground ? leavePlayground : () => enterPlayground()}>
+            <span>{playground ? "Leave the demo" : "Try the demo"}</span>
+            <Icon name="forward" size={16} />
+          </button>
         </div>
           <ScreenSettings onPreview={onClose} />
           {(["chat"] as Part[]).map((part) => (

@@ -30,10 +30,25 @@ async function screenFiles(p: string, search: string): Promise<Response> {
   return r?.ok && /json|gzip/.test(r.headers.get("content-type") ?? "") ? r : p === "/ui" && !search ? json({ screens: [] }) : new Response("", { status: 404 });
 }
 
-export function enterPlayground() {
+// `back`: the step that opened the demo, such as "look" of the setup, which opens again after Leave (`backFrom`).
+const BACK = "playgroundBack";
+export function enterPlayground(back = "") {
   sessionStorage.setItem(KEY, "1");
+  if (back) sessionStorage.setItem(BACK, back);
+  else sessionStorage.removeItem(BACK);
   location.reload();
 }
+// The step to open again after the demo, read once at the start of the app.
+export const backFrom = (() => {
+  try {
+    if (playground) return "";
+    const back = sessionStorage.getItem(BACK) ?? "";
+    sessionStorage.removeItem(BACK);
+    return back;
+  } catch {
+    return "";
+  }
+})();
 export function leavePlayground() {
   sessionStorage.removeItem(KEY);
   const url = new URL(location.href);

@@ -33,7 +33,7 @@ import { chromeVersion, menus, useNativeChrome, type ChromeMenuItem } from "./ch
 import { AttachSheet, type Recent } from "./Attach";
 import { Pair } from "./Pair";
 import { ready as cliReady, Setup, Wait, type Picked } from "./Setup";
-import { enterPlayground, leavePlayground, playground } from "./playground";
+import { backFrom, enterPlayground, leavePlayground, playground } from "./playground";
 import { approveSecret } from "./Vault";
 import { Approval, AppIcon, ArtifactCard, IconPicker, Picker, ArtifactViewer, AskRow, changeCanvas, forgetGone, goneApp, isGone, screenOf, showArtifact, useCanvas, type Artifact } from "./Canvas";
 import { PairPhone, Welcome } from "./PairPhone";
@@ -301,8 +301,11 @@ export function App() {
   const [linking, setLinking] = useState(() => phone && !isPaired() && !localStorage.getItem("onboarded"));
   // The first run after the pairing (src/Setup.tsx). `ask`: the Agent and the Look steps are not done for the computer yet (`onboarded` in phone.json).
   // A phone that closed during the setup opens on it again, because it still holds the push (`permsWait`).
-  const [setup, setSetup] = useState<{ ask: boolean } | undefined>(() =>
-    phone && isPaired() && localStorage.getItem("permsWait")
+  // `from`: the step to open, such as the Look step after "Try the demo" there (`backFrom`).
+  const [setup, setSetup] = useState<{ ask: boolean; from?: string } | undefined>(() =>
+    backFrom === "look"
+      ? { ask: true, from: "look" }
+      : phone && isPaired() && localStorage.getItem("permsWait")
       ? { ask: localStorage.getItem("onboarded") !== "on" }
       : // A check in the browser opens the setup with ?setup (only in the dev server).
         import.meta.env.DEV && new URLSearchParams(location.search).has("setup")
@@ -3025,7 +3028,7 @@ export function App() {
     return null;
   };
   if (welcome) return <Welcome onDone={endWelcome} />;
-  if (setup) return <Setup ask={setup.ask} connect={<Logins others={others} />} theme={theme} setTheme={setTheme} onDone={endSetup} />;
+  if (setup) return <Setup ask={setup.ask} from={setup.from} connect={<Logins others={others} />} theme={theme} setTheme={setTheme} onDone={endSetup} />;
   if (setupWait) return <Wait />;
   if (linking) return <Pair onCancel={() => (isPaired() ? setLinking(false) : enterPlayground())} />;
 
