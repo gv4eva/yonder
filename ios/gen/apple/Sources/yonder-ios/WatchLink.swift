@@ -1,4 +1,4 @@
-// The link of the iPhone app to its Apple Watch app (docs/watch.md). The watch has no camera for the QR code, and it
+// The link of the iPhone app to its Apple Watch app (docs/wiki/watch.md). The watch has no camera for the QR code, and it
 // has its own Keychain. So the phone gives the watch the pairing of the Mac, and gets the public key of the watch,
 // which the web app gives to the Mac (`linkCar` in src/bridge.ts). Both sides use the application context of
 // WatchConnectivity: it keeps only the last value, and it arrives when the other app runs.

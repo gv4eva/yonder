@@ -84,7 +84,7 @@ targets:
         # so src/bridge.ts would not see a phone. App Store Connect then asks for no iPad screenshots.
         TARGETED_DEVICE_FAMILY: 1
         # CarPlay in the simulator only. A device build gets the CarPlay entitlement when Apple gives it, because the
-        # provisioning profile must have it, or the signing fails. See "The entitlement" in docs/carplay.md.
+        # provisioning profile must have it, or the signing fails. See docs/wiki/carplay.md.
         CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]: yonder-ios_iOS/simulator.entitlements
         ENABLE_BITCODE: false
         ARCHS: [arm64]
@@ -121,7 +121,7 @@ targets:
           - $(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a
           - $(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a
   # The widget extension that draws the Live Activity of Yonder: the Yonder icon and the counts of the agents
-  # in the Dynamic Island. See "The Dynamic Island" in docs/mobile.md.
+  # in the Dynamic Island. See docs/wiki/phone.md.
   YonderIsland:
     type: app-extension
     platform: iOS
@@ -143,7 +143,7 @@ targets:
         TARGETED_DEVICE_FAMILY: 1
         DEVELOPMENT_TEAM: C5338FSGXJ
   # The share extension: share a link from another app to a new agent or to an agent, with a message. It sends with
-  # the Swift link of CarPlay. See "The share extension" in docs/mobile.md.
+  # the Swift link of CarPlay. See docs/wiki/phone.md.
   YonderShare:
     type: app-extension
     platform: iOS
@@ -208,7 +208,7 @@ targets:
         DEVELOPMENT_TEAM: C5338FSGXJ
         SWIFT_VERSION: "5.0"
   # The Apple Watch app: plain SwiftUI with the Swift call of CarPlay inside a CallKit call. The iPhone app embeds it.
-  # See docs/watch.md. No `app` group: it sets the bundle ID and the name of the iPhone app. No ARCHS: a watch is
+  # See docs/wiki/watch.md. No `app` group: it sets the bundle ID and the name of the iPhone app. No ARCHS: a watch is
   # arm64_32 or arm64, and the default builds both.
   YonderWatch:
     type: application
