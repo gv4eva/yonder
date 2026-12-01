@@ -5,6 +5,12 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
 `src/OwnScreen.tsx`, `src/api.ts`, `bridge/ui.ts`, `bridge/screen-lint.ts`, `bridge/settings/`, `bridge/sync.ts`,
 `themes/`. The guide for an agent that builds a screen, with the API of a page: `bridge/skills/yonder-screens/`.
 
+## A change that the user asks for
+
+- **A change of the look goes to the screen in use, not to the default screen (`SPOKEN` in `bridge/main.ts`).** The
+  user sees the screen in use. A change of the default screen reaches a style, because a style only gives it values,
+  but it never reaches an own screen. So with an own screen in use, an agent changes that page, or asks first.
+
 ## A style
 
 - **A style is data only (`themes/<name>/theme.json`).** So it cannot break the app: a value that is not valid keeps
