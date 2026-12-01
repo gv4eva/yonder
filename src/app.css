@@ -3018,7 +3018,8 @@ html[data-bubbles="off"] .convo .user-media .media {
   background: rgb(0 0 0 / 0.55);
   color: #fff;
 }
-/* Five or more pictures stack as square tiles, two in a row (MediaRow in src/App.tsx). "+N" covers the fourth tile. */
+/* Five or more pictures stack as square tiles, two in a row (MediaRow in src/App.tsx). "+N" covers the fourth tile, and
+   the tiles after it stay hidden in the page for the swipe of the viewer. */
 :is(.convo, .shown) .media.stack {
   position: relative;
   display: grid;
@@ -3034,6 +3035,9 @@ html[data-bubbles="off"] .convo .user-media .media.stack {
 }
 :is(.convo, .shown) .media.stack .thumb {
   max-width: none;
+}
+:is(.convo, .shown) .media.stack > .thumb:nth-child(n + 5) {
+  display: none;
 }
 :is(.convo, .shown) .media.stack .thumb :is(img, video) {
   width: 100%;

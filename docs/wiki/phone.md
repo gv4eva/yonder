@@ -115,6 +115,8 @@ through a relay, with QR pairing and end-to-end encryption. The code: `src/link.
 - **The dots of the chat are CSS circles, not the ⏺ symbol.** iOS shows the symbol as a color emoji.
 - **A message of the user shows all its pictures, and 5 or more stack as a grid with "+N" (`MediaRow`).** A turn of
   the agent gives 8 at most, so a long list of files does not fill the chat. A share of 10 photos showed only 8.
+- **The hidden tiles of a stack stay in the page.** The swipe of the viewer reads the pictures of the chat from the page,
+  so a tile that is not there cannot be reached. "+N" opens the fourth tile in the viewer, not a bigger grid.
 - **The `Phone chrome:` lines of `call.log` are temporary.** Remove them when the `UITabBar` shows on a real iPhone.
 
 ## The native shells
