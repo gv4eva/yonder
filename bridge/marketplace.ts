@@ -52,7 +52,7 @@ export function clean(doc: unknown): Entry[] {
       long: text(e.long),
       author: { name: text(e.author?.name), picture: web(e.author?.picture), official: e.author?.official === true },
       source: web(e.source, "https://github.com/"),
-      pictures: texts(e.pictures).filter((p) => web(p)).slice(0, 5),
+      pictures: texts(e.pictures).filter((p) => web(p)).slice(0, 6),
       lane: text(e.lane),
       can: texts(e.can),
       version: text(e.version),

@@ -60,9 +60,9 @@ try {
   assert.ok(!("repo" in all[0]), "a key that the app does not know stays out");
   const odd = (over: object) => clean({ v: 1, entries: [{ id: "a/b", kind: "theme", name: "B", theme: {}, ...over }] });
   assert.deepEqual([odd({}).length, odd({ id: "A/b" }).length, odd({ id: "a/b/c" }).length, odd({ id: "ab" }).length, odd({ kind: "plugin" }).length, odd({ theme: null }).length], [1, 0, 0, 0, 0, 0]);
-  // The page gives the source to the system and loads each picture: only https, and 5 pictures at most.
+  // The page gives the source to the system and loads each picture: only https, and 6 pictures at most: 3 of each look.
   const linked = odd({ source: "file:///etc/hosts", pictures: ["http://a.example/1.png", ...Array.from({ length: 7 }, (_, i) => `https://a.example/${i}.png`)], author: { picture: "javascript:alert(1)" } })[0];
-  assert.deepEqual([linked.source, linked.pictures.length, linked.pictures[0], linked.author.picture], ["", 5, "https://a.example/0.png", ""]);
+  assert.deepEqual([linked.source, linked.pictures.length, linked.pictures[0], linked.author.picture], ["", 6, "https://a.example/0.png", ""]);
   assert.throws(() => clean({ entries: [] }), /a form that this Yonder does not know/);
 
   // A built-in theme downloads nothing and saves nothing.
