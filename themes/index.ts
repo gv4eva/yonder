@@ -12,6 +12,10 @@ import duet from "./duet/theme.json";
 import duetPage from "./duet/page.html" with { type: "text" };
 import grokBot from "./grok-bot/theme.json";
 import grokBotPage from "./grok-bot/page.html" with { type: "text" };
+import muse from "./muse/theme.json";
+import musePage from "./muse/page.html" with { type: "text" };
+import dots from "./dots/theme.json";
+import dotsPage from "./dots/page.html" with { type: "text" };
 
 // The types of Bun say HTMLBundle for an import of HTML. With `type: "text"`, it is the text of the file.
 const page = (theme: object, html: unknown) => ({ ...theme, page: html as string });
@@ -25,4 +29,6 @@ export const THEMES: Record<string, Record<string, unknown>> = {
   playful,
   duet: page(duet, duetPage),
   "grok-bot": page(grokBot, grokBotPage),
+  muse: page(muse, musePage),
+  dots: page(dots, dotsPage),
 };

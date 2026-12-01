@@ -6911,7 +6911,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
     "customize",
     {
       description:
-        "Change the look, the style or the layout of the Yonder app on the phones and the Mac window of this computer: its screen, the default (\"yonder\"), a sample (\"dashboard\", \"big\" for Big button, \"terminal\", \"omarchy\", \"playful\", \"duet\" or \"grok-bot\"), or a screen of the user's own in ~/.config/yonder/ui/<name>/. " +
+        "Change the look, the style or the layout of the Yonder app on the phones and the Mac window of this computer: its screen, the default (\"yonder\"), a sample (\"dashboard\", \"big\" for Big button, \"terminal\", \"omarchy\", \"playful\", \"duet\", \"grok-bot\", \"muse\" or \"dots\"), or a screen of the user's own in ~/.config/yonder/ui/<name>/. " +
         "list: the samples, the screens of the user with their versions, and the screen in use. use: show a screen on the phones and the Mac window in about 10 seconds (a name, or name@version for one version). " +
         "reset: back to the default screen. fork: copy a sample or a screen into a new screen of the user's own (\"My Terminal\"), and use it. versions: the versions of a screen of the user, the newest first. " +
         "change: the one step for each change of the look, the theme or the layout, with the words of the user, such as \"make the buttons bigger\" or \"the terminal one, but with green text\". " +

@@ -71,3 +71,5 @@ Each theme has three views, in the light and the dark look:
 | Playful | <img src="playful/shots/agents-light.webp" width="160"> | <img src="playful/shots/approval-light.webp" width="160"> | <img src="playful/shots/chat-light.webp" width="160"> |
 | Duet | <img src="duet/shots/agents-light.webp" width="160"> | <img src="duet/shots/approval-light.webp" width="160"> | <img src="duet/shots/chat-light.webp" width="160"> |
 | Grok Bot | <img src="grok-bot/shots/agents-light.webp" width="160"> | <img src="grok-bot/shots/approval-light.webp" width="160"> | <img src="grok-bot/shots/chat-light.webp" width="160"> |
+| Muse | <img src="muse/shots/agents-light.webp" width="160"> | <img src="muse/shots/approval-light.webp" width="160"> | <img src="muse/shots/chat-light.webp" width="160"> |
+| Dots | <img src="dots/shots/agents-light.webp" width="160"> | <img src="dots/shots/approval-light.webp" width="160"> | <img src="dots/shots/chat-light.webp" width="160"> |

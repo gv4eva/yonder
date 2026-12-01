@@ -179,9 +179,10 @@ stays there.
 
 The `customize` actions are `list`, `use`, `reset`, `fork`, `versions`,
 `new`, `import`, `change`, `rename` and `delete`. The samples are `yonder` (the
-default), `dashboard`, `big`, `terminal`, `omarchy`, `playful`, `duet` and
-`grok-bot`. The page of `dashboard` is a good start for an own screen. `duet`
-and `grok-bot` give each agent a picture, and fit the keyboard of the phone.
+default), `dashboard`, `big`, `terminal`, `omarchy`, `playful`, `duet`,
+`grok-bot`, `muse` and `dots`. The page of `dashboard` is a good start for an
+own screen. `duet`, `grok-bot`, `muse` and `dots` give each agent a picture,
+and fit the keyboard of the phone.
 `bun bridge/themes-e2e.ts` in the Yonder repository checks them on the phone.
 
 ## Finish

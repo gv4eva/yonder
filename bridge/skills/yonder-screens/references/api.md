@@ -34,7 +34,7 @@ user. Each `on...(fn)` gives a function that stops the listener.
 | `yonder.mice.done(id)` | Marks an agent as done (Complete). |
 | `yonder.mice.close(id)` | Closes an agent. It goes to the Closed tab. |
 | `yonder.mice.rename(id, name)` | Gives an agent a new name. |
-| `yonder.mice.avatar(id, { shape, color })` | Gives an agent its picture: the name of a shape of your page (`a` to `z`, `0` to `9` and `-`, 24 or less) and a color such as `#ff6700`. The bridge keeps it, so each phone and each Mac show the same picture. An agent with no `avatar` gets a picture from the page: the samples `duet` and `grok-bot` save a surprise one with the id of the agent as the seed, so two phones save the same one, and wait 5 seconds after the start of an agent, so the look that the user picked on another phone comes first. A page that saves nothing draws a default from `num`. |
+| `yonder.mice.avatar(id, { shape, color })` | Gives an agent its picture: the name of a shape of your page (`a` to `z`, `0` to `9` and `-`, 24 or less) and a color such as `#ff6700`. The bridge keeps it, so each phone and each Mac show the same picture. An agent with no `avatar` gets a picture from the page: the samples `duet`, `grok-bot`, `muse` and `dots` save a surprise one with the id of the agent as the seed, so two phones save the same one, and wait 5 seconds after the start of an agent, so the look that the user picked on another phone comes first. A page that saves nothing draws a default from `num`. |
 | `yonder.chat.get(id)` | The chat of an agent: `[{ who, text }]`, where `who` is `user`, `assistant` or `tool`. Ask again every few seconds while it shows. |
 
 ## The people
