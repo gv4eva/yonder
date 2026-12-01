@@ -19,6 +19,7 @@ import { runAbility } from "./abilities";
 import { clock, useNow } from "./Canvas";
 import { Icon } from "./icons";
 import { lockName } from "./Lock";
+import { marketLink } from "./look";
 
 type Opened = { url: string; app?: string };
 type Sheet = Opened & { source: string; signed?: false; folder: string; name: string; prompt: string; mode: string; model: string; until: number };
@@ -31,8 +32,9 @@ const early: Opened[] = [];
 let take = (o: Opened) => void early.push(o);
 addEventListener("yonder:opened", (e) => {
   const { detail, app } = e as CustomEvent<string[]> & { app?: string };
-  // Not the links of the page itself: an agent link (src/App.tsx), and a pairing link, which holds a secret.
-  for (const url of detail ?? []) if (typeof url === "string" && /^yonder:\/\/(?!agent\?|pair\?)/.test(url)) take({ url, app });
+  // Not the links of the page itself: an agent link and a Marketplace link (src/App.tsx), and a pairing link, which
+  // holds a secret.
+  for (const url of detail ?? []) if (typeof url === "string" && /^yonder:\/\/(?!agent\?|pair\?)/.test(url) && marketLink(url) === undefined) take({ url, app });
 });
 
 // Face ID on the phone, Touch ID on the Mac. An app with neither, or an older Mac app, gives false. macOS puts the reason

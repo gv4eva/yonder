@@ -77,7 +77,7 @@ For another client:
 | Canvas and Preview | `show_app`, `build_app`, `preview`, `browser` |
 | You and your phone | `ask_user`, `notify`, `remind`, `get_location`, `phone` |
 | Automation | `schedule` |
-| Look and settings | `set_theme`, `customize`, `get_usage`, `export_config`, `import_config` |
+| Look and settings | `set_theme`, `customize`, `marketplace`, `get_usage`, `export_config`, `import_config` |
 | Other computers | `other_computer` |
 | Secrets | `use_secret`, `list_secrets` |
 | Yonder itself | `about_yonder`, `connect_claude` |
@@ -87,5 +87,10 @@ The code is the full list. Each tool is one `registerTool` call in
 it. Your MCP client shows the same list.
 
 The tools call an agent a *worker*.
+
+`marketplace` reads the public list of yonder.so/marketplace. It has four
+actions: `search` (with `query`), `show`, `install` and `use` (each with
+`entry`, such as `heyyonder/terminal`). It installs only a theme of the
+checked lane, and `use` shows an installed theme as `customize` does.
 
 The decisions and the limits of the bridge are in [the wiki](wiki/bridge.md).

@@ -1,7 +1,8 @@
 // The Screen settings (Settings › Appearance) and the bar of a preview (docs/wiki/screens.md). Styles lists the samples,
 // and Custom themes the screens of the user on the computer in use, each with a swatch of its colors. A tap on a screen
 // shows it live on the real agents with "Keep X?": Keep uses it, Back or 30 seconds with no answer go back. The i of a
-// custom theme opens its versions, with Use on each for a rollback, and Delete. A new theme comes by voice ("build me a
+// custom theme opens its versions, with Use on each for a rollback, and Delete. The last row of Styles opens the
+// Marketplace (src/Marketplace.tsx), which has more themes. A new theme comes by voice ("build me a
 // screen with only one chat"), so the Settings have no field for it, and Yonder in Styles is the default screen.
 import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { ask as nativeAsk } from "./ask";
@@ -27,7 +28,7 @@ export const colorsOf = (look: Look) => {
   return { bg: c.bg, text: c.text, accent: c.accent, live: c.live, call: c.call };
 };
 
-export function ScreenSettings({ onPreview }: { onPreview: () => void }) {
+export function ScreenSettings({ onPreview, onMarket }: { onPreview: () => void; onMarket: () => void }) {
   useLook();
   const inUse = lookId();
   const [mine, setMine] = useState<Mine[]>([]);
@@ -68,6 +69,10 @@ export function ScreenSettings({ onPreview }: { onPreview: () => void }) {
             {id === inUse && <Icon name="tick" size={18} />}
           </button>
         ))}
+        <button className="row nav" onClick={onMarket}>
+          <span>Marketplace</span>
+          <Icon name="forward" size={16} />
+        </button>
       </div>
       <h2 className="page-section">Custom themes</h2>
       {mine.length > 0 && (

@@ -6003,6 +6003,258 @@ html[data-talk="big"] .callrow:has(> .call.live) > .mute {
   background: #ffffff;
   color: #111111;
 }
+/* Settings › Marketplace (src/Marketplace.tsx). On the phone, the entries are the rows of a group. On the computer,
+   they are a grid of cards: the picture, then the name and the author, with the button at the right. */
+.market-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 22px 16px;
+}
+.market-card {
+  position: relative;
+}
+.market-open {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+}
+.market-open > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.market-card .market-open > span:last-child {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 84px 0 4px;
+}
+.market-open small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.market-card .market-get {
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+}
+.group .market-row .market-open {
+  flex: 1;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+}
+/* The place of a picture: a square. A card shows the top of the phone, and a row a small part of it. */
+.market-pv {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: start center;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--panel);
+}
+.market-pv:has(> .theme-swatch) {
+  place-items: center;
+}
+.market-row .market-pv {
+  width: 54px;
+  border-radius: 12px;
+  background: var(--hover);
+}
+/* A picture of a theme, with the parts of the phone over its empty bands: the status bar, the Dynamic Island and the
+   home bar. Each size is a part of the width of the picture (cqw), from the sizes of an iPhone of 402 pt, so the parts
+   fit a picture of each size. White with the difference blend shows on a light and on a dark band. */
+.market-shot {
+  position: relative;
+  display: block;
+  width: 58%;
+  margin-top: 12%;
+  overflow: hidden;
+  border-radius: 9% / 4.2%;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.16);
+  container-type: inline-size;
+  isolation: isolate;
+}
+.market-shot img {
+  display: block;
+  width: 100%;
+}
+.market-row .market-shot {
+  width: 100%;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.market-status {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 16.4cqw;
+  padding: 0 8.5cqw 0 12.5cqw;
+  color: #ffffff;
+  font: 600 4.2cqw/1 -apple-system, system-ui, sans-serif;
+  mix-blend-mode: difference;
+}
+.market-status svg {
+  width: 12.5cqw;
+  height: 3cqw;
+  fill: currentColor;
+}
+.market-island,
+.market-home {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+}
+.market-island {
+  top: 3.5cqw;
+  width: 31cqw;
+  height: 9.2cqw;
+  border-radius: 4.6cqw;
+  background: #000000;
+}
+.market-home {
+  bottom: 2cqw;
+  width: 34.6cqw;
+  height: 1.25cqw;
+  border-radius: 1cqw;
+  background: #ffffff;
+  mix-blend-mode: difference;
+}
+/* The button of an entry: Install, Use, or In use. Tell your agent and View on GitHub have the same form. */
+.market-get {
+  flex: none;
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--panel);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.market-get.primary {
+  background: var(--live);
+  color: #ffffff;
+}
+.market-get:disabled {
+  opacity: 0.5;
+}
+.market-get:disabled:not(.primary) {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+  opacity: 1;
+}
+/* The author of an entry: the picture, the name, and the mark of an official author. */
+.market-by {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: top;
+}
+.market-by img {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+.market-by svg {
+  flex: none;
+  color: var(--live);
+}
+/* The page of one entry: the pictures in a slider with dots, then the text and the buttons. In a wide window, the
+   pictures are at the left. */
+.market-entry {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px 28px;
+  align-items: start;
+}
+.market-gallery {
+  min-width: 0;
+}
+.market-slides {
+  display: flex;
+  overflow-x: auto;
+  border-radius: 22px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.market-slides::-webkit-scrollbar {
+  display: none;
+}
+.market-slides .market-pv {
+  flex: 0 0 100%;
+  place-items: center;
+  border-radius: 0;
+  scroll-snap-align: start;
+}
+.market-slides .market-shot {
+  width: 40%;
+  margin: 0;
+}
+.market-dots {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 12px;
+}
+.market-dots button {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--line);
+}
+.market-dots [aria-current] {
+  background: var(--text);
+}
+.market-info {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  min-width: 0;
+}
+.market-lead {
+  font-size: 17px;
+}
+.market-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.market-acts .market-get {
+  height: 36px;
+  border-radius: 18px;
+}
+html[data-phone] .market-acts {
+  width: 100%;
+}
+html[data-phone] .market-acts .market-get {
+  flex: 1;
+}
+.market-info dl,
+.market-info dd {
+  margin: 0;
+}
+.market-info dt {
+  margin-bottom: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
 /* An own screen (src/OwnScreen.tsx): the page of an agent over the default screen, under the notch. It goes down to the
    bottom edge, under the home bar, so the tab bar of a page sits on the edge as the tab bar of iOS. The page gets the
    space of the home bar as `--under`. Else the tab bar of a page stops 34 px over the edge, and the glass bar of the
