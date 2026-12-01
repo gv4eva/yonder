@@ -22,7 +22,7 @@ the microphone of the phone -> POST /pipecat -> the bot on the computer:
 | `bridge.ts` | The part of the bridge (`/pipecat`). It starts one bot for each call, and passes the sound to it and back over a WebSocket on `127.0.0.1`. |
 | `bot.py` | The Pipecat pipeline. |
 | `pyproject.toml`, `uv.lock` | The Python packages of the bot (about 200 MB). |
-| `check.ts` | The check: `bun voice/pipecat/check.ts`. |
+| `check.ts` | The check: `bun voice/pipecat/check.ts`. It also gives news while the user speaks, and fails if the bot speaks over the user. |
 | `bridge/maccall-e2e.ts` | The check of the test call button of the Mac: `bun bridge/maccall-e2e.ts`. |
 
 ## How it runs
@@ -39,6 +39,13 @@ the microphone of the phone -> POST /pipecat -> the bot on the computer:
 - The bot uses the call ID of the app, so `end_call`, `show_tab` and the
   news of the app work as in the Claude call.
 - The log of the bot is `~/.config/yonder/pipecat.log`.
+- The bot never speaks over the user. A note of the app, such as "Agent
+  12 needs your attention", goes to the bot (`POST /pipecat?note`), and
+  the bot gives it to the brain only in a natural pause: the user does
+  not talk, the bot does not speak, the brain has no turn, and 2 s
+  passed (`PAUSE` in `bot.py`). A text of the brain that comes while the
+  user talks waits for the end of the turn. A note that the user did not
+  hear goes again in the next pause.
 
 ## Settings
 

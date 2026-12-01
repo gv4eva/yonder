@@ -13,7 +13,7 @@ export type PipecatIO = {
   rate: number; // The rate of the frames of the microphone.
   send(pcm: Int16Array<ArrayBuffer>): Promise<unknown>; // POST /pipecat with 100 ms of sound, PCM16 at 16 kHz.
   poll(after: number): Promise<PipecatEvent[]>; // GET /pipecat
-  tell(text: string): void; // A note of the app to the brain (POST /brain).
+  tell(text: string): void; // A note of the app (POST /pipecat with note). The bot gives it to the brain in a pause.
   end(): void; // POST /pipecat with end.
   play(pcm: ArrayBuffer): void;
   hush(): void;

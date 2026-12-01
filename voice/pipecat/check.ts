@@ -1,8 +1,10 @@
 // Check of the Pipecat call: `bun voice/pipecat/check.ts`. As bridge/claude-call-check.ts, it starts a second bridge from
 // this source on a free port, with its own folder ~/.config/yonder-<port>, the .env of the live bridge and the voice
 // folder of the live bridge (so the Python packages install one time). It runs the part of the app (pipecatCall) in this
-// process, with a microphone of 100 ms frames at 48 kHz: silence, one question from `say`, then silence. It costs a few
-// short turns of Sonnet on the Claude subscription. The question only reads, so the brain starts and messages no agent.
+// process, with a microphone of 100 ms frames at 48 kHz: silence, one question from `say`, then silence. When the
+// question is 2 s in, the app gives news of an agent: the bot must hold it until the answer and a pause, and never speak
+// over the user. It costs a few short turns of Sonnet on the Claude subscription. The question only reads, so the brain
+// starts and messages no agent.
 import { mkdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -31,7 +33,11 @@ const stop = () => {
 process.on("exit", stop);
 for (let i = 0; i < 150 && !(await fetch(`${BRIDGE}/mcp`).then(() => true, () => false)); i++) await Bun.sleep(100);
 
-const QUESTION = "How many agents are running right now?";
+// A long question with no full stop, as a user who thinks aloud. The news comes 2 s into it.
+const QUESTION = "I want to know a few things about the work of today, so please tell me how many agents are running right now and which one of them started first and what that one does at the moment";
+const NEWS =
+  `[Yonder app] News while nobody spoke:\n- Agent 99 "Check" in Test: waits for the user's reply.\n` +
+  `In one short sentence, only name the agent and say that it needs the user, for example "Agent 99 in Test needs your attention." Do NOT ask a question and give no details.`;
 // The second turn ends the call: the bot says goodbye, sends hangup and stops (YONDER-1K).
 const BYE = "Thanks, that is all. Please end the call now.";
 const file = join(tmpdir(), "pipecat-check.wav");
@@ -67,7 +73,7 @@ const c = pipecatCall({
   rate: RATE,
   send: (pcm) => fetch(`${BRIDGE}/pipecat?call=${call}`, { method: "POST", body: pcm }).then(ok),
   poll: (after) => fetch(`${BRIDGE}/pipecat?call=${call}&after=${after}`).then(ok).then((r) => r.json() as Promise<PipecatEvent[]>),
-  tell: () => {},
+  tell: (text) => void fetch(`${BRIDGE}/pipecat?call=${call}&note`, { method: "POST", body: text }).then(ok),
   end: () => void fetch(`${BRIDGE}/pipecat?call=${call}&end`, { method: "POST" }),
   play: (pcm) => {
     if (!firstAudio) firstAudio = performance.now();
@@ -89,15 +95,18 @@ const c = pipecatCall({
 const frames: Int16Array[] = Array.from({ length: 10 }, () => new Int16Array(FRAME));
 for (let i = 0; i < speech.length; i += FRAME) frames.push(new Int16Array(speech.subarray(i, i + FRAME)));
 let saidAt = 0;
-for (let i = 0; i < 200 && !failed; i++) {
+let overUser = 0;
+for (let i = 0; i < 600 && !failed; i++) {
   const f = frames[i] ?? new Int16Array(FRAME);
   c.frame(f);
+  if (i === 30) c.tell(NEWS);
+  if (i > 10 && !saidAt && audio) overUser = audio;
   if (i === frames.length - 1) {
     saidAt = performance.now();
     console.log(`${at()}  USER SAID: ${QUESTION}`);
   }
-  // The answer played, and 1 s of quiet came after it.
-  if (audio && spoken.length && performance.now() > playUntil + 1000) break;
+  // The answer and the news played, and 1 s of quiet came after them.
+  if (audio && spoken.some((t) => /99/.test(t)) && performance.now() > playUntil + 1000) break;
   await Bun.sleep(100);
 }
 
@@ -118,7 +127,12 @@ console.log(`${at()}  late sound: status ${late.status}`);
 
 const wait = firstAudio && saidAt ? ((firstAudio - saidAt) / 1000).toFixed(2) : "none";
 console.log(`\nfirst sound ${wait} s after the end of the question, ${(audio / 48000).toFixed(1)} s of sound`);
-const pass = !failed && heard.some((t) => /agents/i.test(t)) && spoken.length > 0 && audio > 0 && !!hungUp && late.status === 410;
+const news = spoken.findIndex((t) => /99/.test(t));
+if (overUser) console.log("the bot spoke over the user");
+if (news < 0) console.log("the bot never gave the news");
 if (!hungUp) console.log("no hangup after the goodbye");
+// The news comes after the answer to the question, not before it.
+const pass = !failed && heard.some((t) => /agents/i.test(t)) && news > 0 && audio > 0 && !overUser && !!hungUp && late.status === 410;
 console.log(pass ? "PASS" : "FAIL");
+if (!pass) console.log(readFileSync(join(config, "pipecat.log"), "utf8").split("\n").slice(-60).join("\n"));
 process.exit(pass ? 0 : 1);
