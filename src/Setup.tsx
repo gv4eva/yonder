@@ -10,8 +10,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { yonder } from "./api";
 import { bridgeFetch, phone, pushOn, setPush, type Cli } from "./bridge";
 import { Icon, type IconName } from "./icons";
-import { DEFAULT, lookId, pickScreen, SAMPLES, useLook } from "./look";
+import { DEFAULT, endPreview, loadMarket, lookId, pickScreen, SAMPLES, useLook } from "./look";
 import { colorsOf, Swatch } from "./Looks";
+import { Marketplace } from "./Marketplace";
 import { syncPhoneConfig } from "./phone-config";
 import { enterPlayground } from "./playground";
 import { AGENTS } from "./playground/data";
@@ -26,7 +27,8 @@ const SAMPLE = ([["running", "live"], ["waiting", "amber"], ["done", "muted"]] a
   const a = AGENTS.find((x) => x.status === status)!;
   return [dot, a.name, status === "running" ? (a.activity ?? "") : (a.next ?? "")];
 });
-// The built-in styles of the Look step. The other screens are in Settings › Appearance.
+// The built-in styles of the Look step when the Marketplace does not answer. The other screens are in Settings ›
+// Appearance.
 const LOOKS = ["yonder", "terminal", "playful", "big"];
 // A CLI that is installed and signed in on the computer.
 export const ready = (c?: Cli) => !!c?.path && !c.error && !!c.account;
@@ -91,7 +93,18 @@ export function Setup({ ask, from, connect, theme, setTheme, onDone }: { ask: bo
   const result = useRef<Picked>({});
   // The screen before the setup, so the Mac sends its screen only after a change.
   const before = useRef(lookId());
-  useLook();
+  const cur = useLook();
+  // The looks of the Look step: the first four styles of the Marketplace list that this app has built in, so that a pick
+  // shows at once and yonder.so sets the order with no new app. Nothing (no network, or a slow list) keeps LOOKS and
+  // shows no Browse. `browse` opens the Marketplace over the step.
+  const [market, setMarket] = useState<string[]>();
+  const [browse, setBrowse] = useState(false);
+  useEffect(() => {
+    void soon(loadMarket(), 8_000).then((m) => {
+      const ids = m?.entries.flatMap((e) => (e.kind === "theme" && !e.theme.screen && Object.hasOwn(SAMPLES, e.theme.builtin) ? [e.theme.builtin] : []));
+      if (ids && ids.length >= LOOKS.length) setMarket(ids.slice(0, LOOKS.length));
+    }, () => {});
+  }, []);
 
   // The steps of this device: folder access when the Mac has none, the agent and the look, the sign-in when a card
   // waits, and the notifications of a phone that paired in the first run (`permsWait` of src/Pair.tsx, a value of this
@@ -331,10 +344,29 @@ export function Setup({ ask, from, connect, theme, setTheme, onDone }: { ask: bo
   if (step === "look") {
     const id = lookId().split("@")[0];
     const dark = document.documentElement.dataset.theme === "dark";
+    // A look that the user picked in Browse shows first, so the pick stays on the step.
+    const looks = market ?? LOOKS;
+    const shownLooks = looks.includes(id) ? looks : [id, ...looks.slice(0, -1)];
+    // The Marketplace as in Settings, over the step. The setup has no "Keep X?" bar, so an install keeps the look at
+    // once, and the step is the place to change it again.
+    const sheet = browse && (
+      <div className="page">
+        <div className="page-body">
+          <div className="page-head">
+            <button className="icon page-back" data-native="setup-market-back" data-icon="back" data-glyph="22" onClick={() => setBrowse(false)} title="Back" aria-label="Back">
+              <Icon name="back" />
+            </button>
+            <h1 className="page-title">Marketplace</h1>
+          </div>
+          <Marketplace onPreview={() => (endPreview(true), setBrowse(false))} />
+        </div>
+      </div>
+    );
     return (
       <Step
         key="look"
         title="Pick a look"
+        sheet={sheet}
         top={<Bar done={done} onBack={steps![at - 1] === "agent" ? () => setAt(at - 1) : undefined} />}
         foot={
           <>
@@ -361,13 +393,18 @@ export function Setup({ ask, from, connect, theme, setTheme, onDone }: { ask: bo
           ))}
         </div>
         <div className="setup-looks">
-          {LOOKS.map((l) => (
+          {shownLooks.map((l) => (
             <button key={l} className={id === l ? "on" : undefined} onClick={() => void pickScreen(l).catch(() => {})}>
-              <Swatch colors={colorsOf(SAMPLES[l])} dark={dark} />
-              {SAMPLES[l].name}
+              <Swatch colors={colorsOf(SAMPLES[l] ?? cur.look)} dark={dark} />
+              {(SAMPLES[l] ?? cur.look).name ?? l}
             </button>
           ))}
         </div>
+        {market && (
+          <button className="setup-text" onClick={() => setBrowse(true)}>
+            Browse
+          </button>
+        )}
         <div className="seg">
           {["light", "dark", "system"].map((t) => (
             <button key={t} className={theme === t ? "on" : undefined} onClick={() => setTheme(t)}>

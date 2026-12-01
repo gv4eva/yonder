@@ -7,7 +7,8 @@ your platform: [macOS](../setup/macos.md), [Windows](../setup/windows.md)
 or [Linux](../setup/linux.md).
 
 The first screen shows a pairing code for your phone. The first run then
-finds your CLI, such as Claude Code, and lets you pick a look. Your list
+finds your CLI, such as Claude Code, and lets you pick a look. **Browse**
+opens the Marketplace, with more looks and sounds. Your list
 then proposes a first task, **Customize Yonder**: that agent sets up the
 rest with you.
 
