@@ -4,6 +4,11 @@ A voice call with local speech, built on
 [Pipecat](https://github.com/pipecat-ai/pipecat) 1.17. Pick Pipecat in
 Settings › Voice › Model, then start a call from the phone.
 
+To test a change to the pipeline at the Mac, use the phone button at the
+top right of the Mac app. It shows only for a super user of yonder.so on
+a computer with uv, and it always starts a Pipecat call. Press "End call"
+to stop it.
+
 ```
 the microphone of the phone -> POST /pipecat -> the bot on the computer:
     Silero VAD and Smart Turn v3 -> speech to text (/dictate of the bridge)
@@ -18,6 +23,7 @@ the microphone of the phone -> POST /pipecat -> the bot on the computer:
 | `bot.py` | The Pipecat pipeline. |
 | `pyproject.toml`, `uv.lock` | The Python packages of the bot (about 200 MB). |
 | `check.ts` | The check: `bun voice/pipecat/check.ts`. |
+| `bridge/maccall-e2e.ts` | The check of the test call button of the Mac: `bun bridge/maccall-e2e.ts`. |
 
 ## How it runs
 
