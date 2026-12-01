@@ -9,6 +9,9 @@ user docs are in `docs/voice/`.
 - **The audio goes direct from the app to the provider.** The bridge gives only an ephemeral token, so the API key
   stays out of the window. Only the tool calls go to the bridge.
 - **Calls are only on the phone.** A computer has no call button, and `toggleCall` starts no call there.
+  The exception is a test button for the people who work on the Pipecat call: a super user with uv gets a phone
+  button at the top right of the Mac (`macCall`). It always starts a Pipecat call, whatever the Model setting is, so
+  a change to the pipeline can be tried at the Mac with no phone. Other users see no change.
 - **A call needs no account and no plan**, only the key of a voice provider in `.env` of the computer.
 - **The voice agent only talks.** It does not do the work, and it never waits for an agent: each tool returns at
   once. See `architecture.md`.

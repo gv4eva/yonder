@@ -40,7 +40,7 @@ import { PairPhone, Welcome } from "./PairPhone";
 import { SignIn } from "./SignIn";
 import { FolderPicker } from "./FolderPicker";
 import { Panel } from "./Panel";
-import { dropSync, giveSync, giveTunnel, onAccount, refreshAccount, saved, signOut, SITE, speech, staff } from "./account";
+import { dropSync, giveSync, giveTunnel, onAccount, refreshAccount, saved, signOut, SITE, speech, staff, superuser } from "./account";
 import { ACCENTS, accentPicks, applyAccent, applyFonts, Dropdown, type Keys, DEFAULT_KEYS, KEY_SETTINGS, Settings, applyShortcuts, hit } from "./Settings";
 import { syncPhoneConfig } from "./phone-config";
 import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, nameOf as screenName, onLook, onNotice, pickScreen, shown as shownLook, tabsOf, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
@@ -49,7 +49,7 @@ import { attach as attachApi, changed as apiChanged, ownerName, yonder } from ".
 import { ModBand, ModLines, ModPanes, type Mods } from "./Mods";
 import { OwnScreen } from "./OwnScreen";
 import TALK from "../bridge/talk.md?raw";
-import { bridgeToken, chime, hasVoiceKey, locate, openMic, PRICE_PER_MINUTE, setVoiceKeys, startCall, syncAudio, voiceProvider, type Call } from "./voice";
+import { bridgeToken, chime, hasVoiceKey, locate, openMic, pinProvider, PRICE_PER_MINUTE, setVoiceKeys, startCall, syncAudio, voiceProvider, type Call } from "./voice";
 import { abilityNames, runAbility } from "./abilities";
 import { NewTaskHost } from "./NewTask";
 
@@ -1453,16 +1453,19 @@ export function App() {
     if (online) checkKey();
   }, [online]);
 
-  async function toggleCall() {
+  // `macPipecat`: the test call button of a super user on the Mac, which always starts a Pipecat call (macCall).
+  async function toggleCall(macPipecat = false) {
     if (callRef.current) return callRef.current.hangUp();
     // Calls are only on the phone. On a computer, the call key, the menu bar icon and yonder.call.start start nothing.
-    if (phase !== "idle" || !phone) return;
+    // Only the test call button of a super user starts a call there.
+    if (phase !== "idle" || (!phone && !macPipecat)) return;
     if (playground) return setError("The demo has no calls.");
     if (unpaired) return setLinking(true);
     // A call needs the key of its provider in the .env of the computer, with no account. The key can be new since the
     // last check, and a tap can come before the first check answers, so then the app asks the bridge again first.
-    if ((!voiceKeys || !hasVoiceKey(voiceProvider())) && (await checkKey(), !hasVoiceKey(voiceProvider()))) return setError(NO_KEY);
-    const provider = voiceProvider();
+    const pick = () => (macPipecat ? "pipecat" : voiceProvider());
+    if ((!voiceKeys || !hasVoiceKey(pick())) && (await checkKey(), !hasVoiceKey(pick()))) return setError(NO_KEY);
+    const provider = pick();
     setPhase("connecting");
     setError("");
     // The "Hey Yonder" helper closes the microphone before the call opens it, so that the two never share it.
@@ -1485,7 +1488,9 @@ export function App() {
       ]);
       const text = instructions(projectList, workerList, viewRef.current);
       pushed.current = { text, at: Date.now() };
-      const c = await startCall(text, tools, () => screen(viewRef.current), show, showAgent, () => {
+      // startCall reads the provider only in its first lines, so the pin ends before the first await of the call.
+      pinProvider(provider);
+      const starting = startCall(text, tools, () => screen(viewRef.current), show, showAgent, () => {
         const project = focusOf(viewRef.current);
         return project && { name: project.name, path: project.path, ids: viewRef.current.agents.map((w) => w.id) };
         // An image of another computer (imageFetch) is not on this computer, so the call does not give it to an agent here.
@@ -1576,10 +1581,13 @@ export function App() {
           setTimeout(() => void toggleRef.current(), 2000);
         } else if (reason) setError(reason);
       }, secret, opened);
+      pinProvider();
+      const c = await starting;
       callRef.current = c;
       setPhase("live");
       if (c.warning) setError(c.warning);
     } catch (e) {
+      pinProvider();
       // The microphone closes again when the call did not start.
       if (!callRef.current) opened.then((s) => s.getTracks().forEach((t) => t.stop()), () => {});
       setPhase("idle");
@@ -2936,6 +2944,10 @@ export function App() {
   // A computer has no call button: calls are only on the phone. Its call row shows only an update that waits. A call
   // needs no account, so each paired phone has the call button.
   const noCall = phase === "idle" && !upgrade && !phone;
+  // The exception: a super user with uv on the computer gets a phone button at the top right of the Mac, which starts a
+  // Pipecat call, to test the Pipecat pipeline (voice/pipecat/). The list of keys must be loaded: hasVoiceKey says yes
+  // before it is.
+  const macCall = !phone && phase === "idle" && !talkView && superuser() && !!voiceKeys?.includes("pipecat");
   const idleLabel = unpaired ? "Pair your computer" : copy("call", "Start call");
   // On a paired phone, "Start call" is the small phone button over the tab bar, at the left of New chat, in each style.
   // The call row then shows only a call that is on. A phone with no pairing keeps its one large button, as the first step.
@@ -3132,6 +3144,7 @@ export function App() {
           {/* A new agent without a call: it opens on the Agents tab, and the user says the task. The Free plan has
               no calls, so the + button lets the user start agents without the voice. The button shows a
               microphone, because the user talks to start the agent. */}
+          {macCall && <button className="icon" onClick={() => toggleCall(true)} disabled={!online} title="Pipecat call" aria-label="Start a Pipecat call"><Icon name="phone" /></button>}
           {!phone && !talkView && <button className="icon" onClick={() => newAgent(true)} disabled={!online} title="New chat" aria-label="New chat"><Icon name="message" /></button>}
           {!phone && !talkView && <button className="icon" onClick={() => newAgent()} disabled={!online} title={`New ${word.one}`} aria-label={`New ${word.one}`}><Icon name="mic" /></button>}
           {/* The main screen has no paper clip. A file goes with a message, so a paper clip is only in a conversation and

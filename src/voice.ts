@@ -32,7 +32,11 @@ export const hasVoiceKey = (id: string) => !keys || keys.includes(id);
 export const GROK_VOICES = "altair ara atlas aurora carina castor celeste cosmo eve helios helix iris kepler leo liora lumen luna lux naksh orion perseus rex rigel sal sirius ursa zagan zenith".split(" ");
 // The chosen provider, else the first one whose key the computer has, else Grok. Pipecat is never the default: its
 // first call installs about 200 MB.
+// The test call button of the Mac forces Pipecat for the one startCall that it starts (toggleCall in src/App.tsx).
+let pinned: VoiceProvider | undefined;
+export const pinProvider = (p?: VoiceProvider) => void (pinned = p);
 export function voiceProvider(): VoiceProvider {
+  if (pinned) return pinned;
   const all = Object.keys(VOICE_PROVIDERS) as VoiceProvider[];
   const chosen = localStorage.getItem("voiceProvider") as VoiceProvider;
   return all.includes(chosen) && hasVoiceKey(chosen) ? chosen : all.find((p) => p !== "pipecat" && hasVoiceKey(p)) ?? "grok";
