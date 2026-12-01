@@ -22,6 +22,8 @@ const PARAKEET: Record<string, string> = { parakeet: "v2", "parakeet-v3": "v3", 
 const helper = ([name, built]: string[]) => [join(dirname(process.execPath), name), resolve(import.meta.dir, built)].find((p) => existsSync(p));
 // The Parakeet choices are on offer in the Settings only on a Mac with the helper (`keys` of /token?check).
 export const hasParakeet = () => !!helper(HELPERS.parakeet);
+// "mac" (Apple on the Mac) is on offer to the phone only when the bridge is a Mac with yonder-dictate.
+export const hasMacDictation = () => process.platform === "darwin" && !!helper(HELPERS.dictate);
 
 type Session = { proc: Subprocess<"pipe", "pipe", "pipe">; text: string; read: Promise<void>; idle?: Timer };
 const sessions = new Map<string, Session>();
@@ -69,6 +71,14 @@ export function whisperModel(own?: string) {
   if (own && !existsSync(own)) throw new Error(`No speech model at ${own}. Fix the path in Settings, Voice.`);
   const model = own || MODELS.find((m) => existsSync(m));
   return model && Bun.which("whisper-cli") ? model : undefined;
+}
+// "whisper" is on offer in the Settings only when whisperModel finds a model and whisper-cli.
+export function hasWhisper(own?: string) {
+  try {
+    return !!whisperModel(own);
+  } catch {
+    return false;
+  }
 }
 const whisper = (model: string, id: string, sound: Uint8Array, end: boolean) =>
   atEnd(id, sound, end, async (file) => (await textOf(["whisper-cli", "-np", "-nt", "-m", model, "-f", file])).replace(/\[BLANK_AUDIO\]/g, " ").replace(/\s+/g, " ").trim());

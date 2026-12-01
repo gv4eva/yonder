@@ -69,7 +69,12 @@ The code: `src-tauri/src/main.rs`, `src-tauri/wake/`, `src-tauri/dictate/`, `src
 ## Dictation
 
 - **The phone makes the words itself (`dictateOnPhone`), so the sound does not go to the computer.** The bridge
-  makes them for the Mac, and for Parakeet, Soniox and Deepgram, which only the bridge has.
+  makes them for the Mac, and for Parakeet, Whisper, Soniox and Deepgram, which only the bridge has.
+- **A phone can choose to send its sound to the computer (`mac`, "Apple on the Mac").** It is opt-in, for a user
+  who wants one model for each device, or a better model than the phone has. The default stays on the phone: the
+  bridge path waits for the relay on each part, and it has the bug of the background below.
+- **Whisper is not offered for a call (`stt` in `src/bridge.ts`).** It gives the words only at the end, and a call
+  needs them while the user talks. The call keeps the default.
 - **From iOS 26 the iPhone uses `SpeechAnalyzer`, and iOS asks only for the microphone.** The prompt of
   `SFSpeechRecognizer` says that the speech goes to Apple, also when it stays on the iPhone.
 - **From iOS 18 and macOS 26, a task goes on after a pause, but its words start again.** The result at the end of

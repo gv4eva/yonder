@@ -17,9 +17,29 @@ cloud service:
 A video that you attach or record gets its words from `whisper-cli`
 (`brew install whisper-cpp`) on your computer.
 
+**Settings › Plugins › Whisper** installs `whisper-cli` and a Whisper
+model on the computer. Whisper then shows in **Settings › Voice › Speech
+to text**. It gives the words at the end of the dictation, not while you
+talk. A Claude call keeps the default model, because a call needs the
+words while you talk.
+
 On a Mac that runs Yonder from the source, `swift build -c release` in
 `src-tauri/parakeet` adds Parakeet to **Settings › Voice › Speech to
 text**.
+
+### Speech to text on the computer, for the phone
+
+On the phone, **Settings › Voice › Speech to text** can pick a model of
+the computer in place of **On the phone**. Then the phone makes no words
+itself. It sends the sound to the computer, also through the relay, and
+the computer sends back the text:
+
+- **Apple on the Mac:** the speech model of Apple on the paired Mac.
+- **Parakeet** and **Whisper:** when the computer has them.
+- **Soniox** and **Deepgram:** the computer sends the sound to the cloud
+  service, with the key in its `.env`.
+
+Each device keeps its own choice.
 
 ## Walkie-talkie
 

@@ -50,7 +50,8 @@ flowchart LR
 You do not need a call to use your voice. Dictation turns your words into
 the text of a message, and you send it as a chat:
 
-- On the phone, the speech recognizer of iOS or Android.
+- On the phone, the speech recognizer of iOS or Android, or a model of
+  the computer (Settings › Voice › Speech to text).
 - On a Mac, the speech model of Apple.
 - On a Mac, the notch: tap the right ⌘ key, say the task, and tap again
   to send.

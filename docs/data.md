@@ -176,6 +176,10 @@ tunnel, its DNS record and its Worker route at Cloudflare. It keeps:
 - A Pipecat call sends the audio from the phone to your computer, also
   through the relay. The speech to text and the voice run on the
   computer. Only the words go to Claude, for the brain of the call.
+- A dictation on the phone with a model of the computer (Settings ›
+  Voice › Speech to text) sends the audio from the phone to your
+  computer, also through the relay. With Soniox or Deepgram, the computer
+  sends it on to that service.
 
 ## Speech and location
 
