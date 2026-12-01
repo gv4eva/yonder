@@ -1,6 +1,6 @@
 # Look and themes
 
-Open **Settings › Appearance › Screen** for the gallery of themes. Tap a
+Open **Settings › Appearance › Themes** for the gallery of themes. Tap a
 theme to see it live, then keep it or go back.
 
 A theme is one of two kinds:

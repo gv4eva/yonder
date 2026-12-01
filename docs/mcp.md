@@ -17,7 +17,7 @@ flowchart LR
 
 ## Connect the Claude app
 
-1. In Yonder, open **Settings › Environments › MCP**. Yonder asks for
+1. In Yonder, open **Settings › Environments › Claude app**. Yonder asks for
    Face ID on the phone, or Touch ID on the Mac.
 2. Tap **Add to Claude**. On the Mac, you can also scan the QR code with
    the camera of the phone. Claude opens with the name and the address

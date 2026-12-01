@@ -40,7 +40,11 @@ another computer, read [Back up and move](backup.md).
 - **General › Face ID for the relay** (iPhone): away from the network of
   the computer, the computer answers only after Face ID.
 - **Appearance › Summaries** (on by default): off hides the Summary tab.
-- **Profiles**, for Claude Code: **Default model**, and the model range
-  in **Minimum** and **Maximum**.
+- **Runtimes › Default profile**: the profile of each new agent on this
+  computer.
+- **Runtimes › Claude Code**: **Default model**, and the model range in
+  **Minimum** and **Maximum**.
+- **Plugins › Mods** (on by default): show what the Claude Code mods of
+  each agent draw.
 - **Voice › Call history**: the transcripts of your calls
   (`~/.config/yonder/calls/`).

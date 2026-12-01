@@ -27,8 +27,8 @@ with many computers: a Mac, a Linux server and a Windows PC.
 
 ## Remove a phone or a computer
 
-- On the computer, open **Settings › Pair a phone › Paired phones**, and
-  click **Revoke**. The phone then clears its data and shows the pairing
+- On the computer, open **Settings › Environments › Pair a phone ›
+  Paired phones**, and click **Revoke**. The phone then clears its data and shows the pairing
   screen.
 - On the phone, open the details (i) of a computer, and tap **Unpair**.
 

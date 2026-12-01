@@ -12,7 +12,7 @@ import { ContextMenu } from "@base-ui/react/context-menu";
 import { Select } from "@base-ui/react/select";
 import { graceMinutes, lockAvailable, lockName, lockOn, phoneLock, unlock } from "./Lock";
 import { VaultRow } from "./Vault";
-import { BackupRow } from "./Backup";
+import { BackupRow, ConfigFileRow } from "./Backup";
 import { loadPairing, loadPairings, macName, type Pairing, renamePairing, switchPairing, unpair } from "./link";
 import { Pair } from "./Pair";
 import { DefaultRow, ProfilePage } from "./Profiles";
@@ -181,10 +181,11 @@ export function OnOff({ value, onChange, label, title }: { value: boolean; onCha
 // The rows of one section of the Settings from the schema (bridge/settings/, docs/wiki/screens.md): a switch, a menu,
 // a segmented control, a text field, a number, a slider or a list for each setting, and a named part of the app for a
 // `custom` control, from `parts`. Rows with the same `group` share one box, with the help of the last one under it. So a
-// new setting is one entry of the schema, with no new build, as the Settings of VS Code.
-function SchemaRows({ schema, section, parts = {}, onSet }: { schema: Setting[]; section: string; parts?: Record<string, ReactNode>; onSet: (key: string, value: unknown) => void }) {
+// new setting is one entry of the schema, with no new build, as the Settings of VS Code. `pick` shows only a part of
+// the section, such as the rows of Claude Code on its page.
+function SchemaRows({ schema, section, parts = {}, pick = () => true, onSet }: { schema: Setting[]; section: string; parts?: Record<string, ReactNode>; pick?: (s: Setting) => boolean; onSet: (key: string, value: unknown) => void }) {
   // A copy built from the source (channel "dev") updates from its source, so a picked build does nothing there.
-  const shown = schema.filter((s) => s.section === section && !(s.only === "phone" && !phone) && !(s.only === "mac" && !macApp) && !(s.key === "build" && channel === "dev"));
+  const shown = schema.filter((s) => s.section === section && pick(s) && !(s.only === "phone" && !phone) && !(s.only === "mac" && !macApp) && !(s.key === "build" && channel === "dev"));
   const boxes: Setting[][] = [];
   for (const s of shown) {
     const last = boxes.at(-1);
@@ -363,6 +364,11 @@ export const applyShortcuts = (values: Record<string, unknown>) => {
 // and a chevron. The phone also has Environment. Account is the card at the top of the list, as the Apple Account in iOS, and shows only
 // when the account section applies.
 type IconName = Parameters<typeof Icon>[0]["name"];
+// The rows that show in another section than the one of their file in bridge/settings/ (docs/wiki/settings.md). The
+// screen moves them, not the schema: a phone app that holds an older screen draws a row only in the section that the
+// bridge gives it, so a move in the schema takes the row away from that phone.
+const MOVED: Record<string, string> = { defaultProfile: "agents", pair: "environment", vault: "tools", backup: "account", mods: "tools", modsPhone: "tools" };
+const place = (all: Setting[]) => all.map((s) => (MOVED[s.key] ? { ...s, section: MOVED[s.key] } : s));
 // The settings that the search finds (src/find.ts). `words` are other words for the setting, so that "dark mode" finds
 // Theme. `row` is the text of the row or the heading that the section scrolls to, when it is not the name. An empty
 // `row` opens the section at the top. `mac` and `phone` give the rows that show on one device only. `superuser` gives the
@@ -372,29 +378,29 @@ const INDEX: Entry[] = [
   { section: "environment", name: "Pair a computer", words: "pair add switch unpair mac computer server linux ssh connect environment relay room", phone: true },
   { section: "environment", name: "Computers", words: "show hide isolate separate other computers environments agents apps checkbox switch reach link block mesh one way screen updates", phone: true },
   { section: "general", name: "Version", words: "update upgrade check build new commits rebuild source" },
-  { section: "general", name: "Pair a phone", words: "pair qr code iphone android connect", mac: true },
+  { section: "environment", name: "Pair a phone", words: "pair qr code iphone android connect", mac: true },
   { section: "general", name: lockName, words: "lock unlock face id touch id fingerprint passcode privacy secure ask again grace minutes", phone: true },
-  { section: "general", name: "1Password", words: "password secret login key token vault service account approve agents", phone: true },
-  { section: "general", name: "Backup", row: "Export", words: "backup export import restore save config setup keys move new computer" },
+  { section: "tools", name: "1Password", words: "password secret login key token vault service account approve agents", phone: true },
+  { section: "account", name: "Backup file", words: "backup export import restore save config setup keys move new computer file" },
   { section: "general", name: "Config file", row: "Config file", words: "config json file open edit settings workspaces agents" },
   { section: "schedules", name: "New schedule", words: "schedule recurring repeat every hours daily weekdays cron timer routine automatic run profile" },
-  { section: "triggers", name: "New trigger", words: "trigger when event happens script webhook hook url api command poll watch file folder sentry github error issue alert automatic start set up claude code signing secret" },
+  { section: "schedules", name: "New trigger", words: "trigger when event happens script webhook hook url api command poll watch file folder sentry github error issue alert automatic start set up claude code signing secret" },
   { section: "voice", name: "Microphone", words: "mic input audio device sound", mac: true },
   { section: "voice", name: "Pause music", words: "music media spotify pause airpods quality", mac: true },
   { section: "voice", name: "Call history", words: "calls transcripts past log history" },
-  { section: "voice", name: "Voice model", row: "Model", words: "grok openai elevenlabs claude realtime provider speech key" },
+  { section: "voice", name: "Voice model", words: "grok openai elevenlabs claude realtime provider speech key" },
   { section: "voice", name: "Speech to text", words: "stt soniox deepgram apple parakeet whisper mac computer dictation dictate transcribe hear words" },
   { section: "keys", get name() { return swap("New agent"); }, words: "key keys shortcut hotkey keyboard right left command option shift control tap custom record any notch", mac: true },
   { section: "keys", name: "Voice note", words: "key keys shortcut hotkey keyboard right left command option shift control tap custom record any dictate dictation type paste text field", mac: true },
-  { section: "general", name: "Default profile", words: "default profile new tasks cli codex gemini cursor" },
+  { section: "agents", name: "Default profile", words: "default profile new tasks cli runtime codex gemini cursor" },
   { section: "agents", name: "Auto update", words: "harness version update grok claude install" },
-  { section: "agents", name: "Look again", words: "check install sign in login cli find" },
-  { section: "agents", name: "Add an agent", words: "acp registry new cli connect gemini kimi goose qwen" },
+  { section: "agents", name: "Find runtimes", words: "look again check install sign in login cli find" },
+  { section: "agents", name: "Add a runtime", words: "acp registry new cli agent harness connect gemini kimi goose qwen" },
   { section: "agents", name: "Default model", agent: "claude", words: "model opus sonnet haiku fable auto claude code" },
   { section: "agents", name: "Minimum", agent: "claude", words: "min lowest model effort range clef cheap" },
   { section: "agents", name: "Maximum", agent: "claude", words: "max highest model effort range clef expensive" },
   { section: "agents", name: "Permissions", agent: "claude", words: "permission mode bypass accept edits ask auto" },
-  { section: "agents", name: "Yonder plugins", agent: "claude", words: "mcp plugins tools server claude code sessions" },
+  { section: "agents", name: "Yonder tools", agent: "claude", words: "mcp plugins tools server claude code sessions" },
   { section: "agents", name: "Profiles", agent: "claude", words: "profile account work personal flags variables add" },
   { section: "marketplace", name: "Themes", words: "marketplace store gallery install download get more new theme style look screen official community" },
   { section: "mcp", name: "Claude app", row: "Address", words: "mcp connector custom url address code pin verification claude ai web desktop phone plugins tools copy add qr scan lock touch id face id" },
@@ -402,10 +408,10 @@ const INDEX: Entry[] = [
   { section: "tools", name: "Kokoro", words: "kokoro text to speech tts voice speak read aloud free install plugin tool skill" },
   { section: "tools", name: "Whisper", words: "whisper speech to text stt model dictation transcribe local install tool" },
   { section: "tools", name: "The Mind", words: "mind second brain notes wiki log todo to-do tasks knowledge install plugin tool" },
-  { section: "appearance", name: "Theme", words: "dark mode light night look" },
+  { section: "appearance", name: "Mode", words: "dark mode light night look theme" },
   { section: "appearance", name: "Word for an agent", words: "word name task mouse rename plural" },
-  { section: "appearance", name: "Styles", words: "screen style styles theme look gallery sample terminal omarchy playful big button dashboard default reset undo ui" },
-  { section: "appearance", name: "Custom themes", words: "custom own theme screen build make ui design fork mine versions roll back rollback delete" },
+  { section: "appearance", name: "Themes", words: "screen style styles theme look gallery sample terminal omarchy playful big button dashboard default reset undo ui" },
+  { section: "appearance", name: "Your themes", words: "custom own theme screen build make ui design fork mine versions roll back rollback delete" },
   { section: "appearance", name: "Color", words: "colour accent tint primary default orange green teal blue violet pink custom" },
   { section: "appearance", name: "Try the demo", words: "demo playground sample agents preview example tour leave" },
   { section: "appearance", name: "Context text", row: "Context tab", words: "chat font size text larger smaller bigger typeface serif mono rounded markdown" },
@@ -418,7 +424,7 @@ const INDEX: Entry[] = [
   { section: "account", name: "Invite friends", words: "referral invite friend share link affiliate" },
   { section: "account", name: "Delete account", words: "remove close account" },
   { section: "usage", name: "Usage", row: "Usage", words: "limits weekly week session hours percent reset quota grok build claude code" },
-  { section: "feedback", name: "Feedback", row: "", words: "bug problem idea report screenshot send help contact" },
+  { section: "general", name: "Feedback", words: "bug problem idea report screenshot send help contact" },
 ];
 
 // `shell`: a rebuild of the Mac app. `release`: a new version of a download of the Mac, a newer phone app, or a new screen
@@ -559,7 +565,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   useEffect(() => void (phone && loadMacs()), []);
   // The schema of the Settings with the values (bridge/settings/). A change shows at once, and a refusal of the
   // bridge loads the true values again.
-  const [schema, setSchema] = useState<Setting[]>(SCHEMA as Setting[]);
+  const [schema, setSchema] = useState<Setting[]>(() => place(SCHEMA as Setting[]));
   const [sectionList, setSectionList] = useState<Section[]>(SECTIONS);
   // A load that started before a change gives the old values, so its answer goes: a tap in the first second of the
   // Settings kept its color for a moment and then went back.
@@ -570,7 +576,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
     const at = changes.current;
     return yonder.settings.all().then((a) => {
       if (at !== changes.current) return;
-      setSchema(a.settings);
+      setSchema(place(a.settings));
       setSectionList(a.sections.filter((s) => SECTIONS.some((x) => x.id === s.id) || a.settings.some((x) => x.section === s.id)));
     }, () => {});
   };
@@ -622,7 +628,8 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
     const model = claudeRow ? (ranges.defaultModel === "auto" ? "Auto" : ranges.defaultModel) : c.model || "Default";
     const perm = claudeRow ? mode : c.mode;
     const permName = c.modes?.find((m) => m.mode === perm)?.name ?? MODES.find((m) => m.mode === perm)?.name ?? "";
-    return [model, permName, usageLabel(c)].filter(Boolean).join(", ");
+    // A profile names its runtime first, so the list shows which runtime each profile runs.
+    return [c.base && clis.clis.find((b) => b.id === c.base)?.name, model, permName, usageLabel(c)].filter(Boolean).join(", ");
   };
   // The schedules of the Schedules and the Triggers sections, and the one whose page is open: its ID, "new" or
   // "new-trigger" for a new one, or "". A trigger (Sentry or Webhook) shows only in Triggers, where the
@@ -813,6 +820,8 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   // Omarchy and the phones have no keys of their own. The name of Agents is the word of the user, such as Tasks.
   const sections = sectionList.filter((s) => !(s.only === "phone" && !phone) && !(s.only === "mac" && !macApp) && !(s.superuser && !superuser)).map((s) => ({ ...s, name: swap(s.name) }));
   const nameOf = (id: string) => sections.find((s) => s.id === id)?.name ?? "";
+  // The list of the sections. Triggers has no row: Automations (the section "schedules") shows the triggers.
+  const home = sections.filter((s) => s.id !== "account" && s.id !== "triggers" && s.home !== false);
   // A key does one thing: the key of one action goes off for the others. Each change goes to keybindings.json.
   const chooseKey = (action: keyof Keys, key: string) => {
     const next = { ...keys, [action]: key };
@@ -870,7 +879,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   // The CLIs other than Claude Code are rows of the Agents section too, so that "codex" finds them.
   const index: Entry[] = [
     ...INDEX.map((e) => (e.section === "usage" ? { ...e, name: `${claude.plan?.name ?? "Claude Code"} usage`, row: claude.plan?.name ?? "Claude Code" } : e)),
-    ...schema.filter((s) => s.control !== "custom").map((s) => ({ section: s.section, name: s.label, words: s.words ?? "", mac: s.only === "mac", phone: s.only === "phone" })),
+    ...schema.filter((s) => s.control !== "custom").map((s) => ({ section: s.section, name: s.label, words: s.words ?? "", mac: s.only === "mac", phone: s.only === "phone", agent: s.store === "claude" ? "claude" : undefined })),
     ...clis.clis.filter((c) => c.id !== "claude").map((c) => ({ section: "agents", name: c.name, row: "", agent: c.base ?? c.id, words: "cli install update sign in model effort permissions profile" }))];
   // The name of the section is a word of each of its settings too, so that "voice" finds the rows of Voice.
   const results = find(query, index.map((e) => ({ ...e, words: `${e.words} ${nameOf(e.section)}` })).filter((e) => sections.some((s) => s.id === e.section) && !(e.mac && phone) && !(e.phone && !phone) && !(e.superuser && !superuser)));
@@ -929,7 +938,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
     setTools((list) => list.map((x) => (x.id === t.id ? { ...x, busy: true, error: undefined } : x)));
     await yonder.tools.install(t.id).then(setTools, loadTools);
   };
-  // Add an agent: any agent of the ACP registry (bridge/runtimes/acp/registry.ts). The bridge downloads it and runs it, so the user
+  // Add a runtime: any agent of the ACP registry (bridge/runtimes/acp/registry.ts). The bridge downloads it and runs it, so the user
   // confirms first, and its row shows at once.
   const [registry, setRegistry] = useState<{ id: string; name: string; description: string; added: boolean }[]>([]);
   const [joining, setJoining] = useState<string[]>([]);
@@ -1054,7 +1063,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   };
   // The Claude app as a client of the connector of Yonder (connect_claude in bridge/main.ts), in the MCP section. The
   // address never changes. The code of 6 digits works one time, for 5 minutes, and the page of Claude also sends it to
-  // the phones. Claude Code needs no row: the Yonder plugins switch of
+  // the phones. Claude Code needs no row: the Yonder tools switch of
   // Agents gives it the plugins.
   const [connector, setConnector] = useState<{ url: string; connected: string[]; code?: string; error?: string }>();
   const [copiedAddress, setCopiedAddress] = useState(false);
@@ -1101,239 +1110,9 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
     void yonder.tool("connect_claude", { revoke: true }, 0).catch(() => {}).finally(loadConnector);
   };
 
-  return (
-    <div ref={page} className="page">
-      {!section && pullIcon}
-      <div ref={edge} className="page-body">
-        {/* The title sits in the row of the back button. On the phone it is in the
-            center, as the title bar of the app and the Settings of iOS. */}
-        <div className="page-head">
-          <button className="icon page-back" data-native="page-back" data-icon="back" data-glyph="22" onClick={onClose} title="Back" aria-label="Back">
-            <Icon name="back" />
-          </button>
-          <h1 className="page-title">Settings</h1>
-        </div>
-        {/* The list of the sections and the search, as the Settings of iOS. A tap on a section or on a result opens the
-            section. */}
-        <label className="settings-search">
-          <Icon name="search" size={16} />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search the settings" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
-        </label>
-        {query.trim() ? (
-          results.length ? (
-            <div className="group">
-              {results.map((r) => (
-                <button key={r.section + r.name} className="row nav" onClick={() => open(r.section, r.row ?? r.name, r.agent)}>
-                  <span>
-                    {r.name}
-                    <small>{nameOf(r.section)}</small>
-                  </span>
-                  <Icon name="forward" size={16} />
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="page-note">No settings match.</p>
-          )
-        ) : (
-          <>
-            {/* The account is the card at the top, as the Apple Account in the Settings of iOS. With no account, it opens
-                the sign-up page at once, and shows the logo of yonder.so (src/logo.svg, a copy of landing/public/logo.svg). A free
-                tunnel comes with the account, and a call needs none, so the line under it tells of the tunnel. */}
-            <div className="group">
-              <button className="row nav me" onClick={() => (account.account ? open("account") : account.onSignIn("signup"))}>
-                {account.account ? <Avatar account={account.account} /> : <img className="avatar logo" src={logo} alt="" draggable={false} />}
-                <span>
-                  {account.account?.email ?? "Sign in to Yonder"}
-                  {!account.account && <small>Sign up to get your tunnel</small>}
-                </span>
-                <Icon name="forward" size={16} />
-              </button>
-            </div>
-            <div className="group">
-              {sections
-                .filter((s) => s.id !== "account" && s.home !== false)
-                .map((s) => (
-                  <button key={s.id} className="row nav" onClick={() => open(s.id)}>
-                    <i className="nav-icon">
-                      <Icon name={s.icon as IconName} size={20} />
-                    </i>
-                    <span>{s.name}</span>
-                    {values[s.id] && <span className="value">{values[s.id]}</span>}
-                    <Icon name="forward" size={16} />
-                  </button>
-                ))}
-            </div>
-          </>
-        )}
-      </div>
-      {/* The open section: a page over the list, which slides in from the right. The back button and the swipe back go
-          to the list.
-          Each row has only its name and its control. The text that tells what the rows do is under their group, as in
-          the Settings of iOS, so the controls do not push it into narrow columns. */}
-      {section && (
-      <div className="page">
-      {pullIcon}
-      <div ref={sectionEdge} className="page-body">
-        <div className="page-head">
-          <button className="icon page-back" data-native="section-back" data-icon="back" data-glyph="22" onClick={sectionBack} title={sectionBack === onClose ? "Back" : "Settings"} aria-label={sectionBack === onClose ? "Back" : "Back to Settings"}>
-            <Icon name="back" />
-          </button>
-          <h1 className="page-title">{nameOf(section)}</h1>
-        </div>
-        {/* The environments: the computers that the phone is paired with, Macs and Linux servers. They have a tab of
-            their own, before General. The list is as the networks of Wi-Fi in iOS, so the rows stay calm. */}
-        {section === "environment" && !phone && (
-          <div className="settings-panel">
-            <div className="group">
-              <div className="row">
-                <span>This Mac<small>Connected</small></span>
-              </div>
-            </div>
-            <SchemaRows schema={schema} section="environment" onSet={setOne} />
-            <div className="group">
-              <button className="row nav" onClick={() => setSection("mcp")}>
-                <span>MCP</span>
-                <Icon name="forward" size={16} />
-              </button>
-            </div>
-            <p className="page-note">MCP connects the Claude app. Tunnel reaches the sites of this Mac from the phone.</p>
-          </div>
-        )}
-        {phone && section === "environment" && (
-          <div className="settings-panel">
-            <h2 className="page-section">Computers</h2>
-            <div className="group">
-              {/* Each computer with its tag, Connected or Disconnected, and a switch that shows or hides its projects,
-                  agents and apps on this phone. The phone picks the computer in use by itself: the one of the last
-                  project that the user opened. The i shows the relay, the room, the computers that can reach it, and
-                  Unpair. An old pairing has no name, so it shows "Mac". Each row has only a tag and a switch, and
-                  the user picks no computer. */}
-              {macs.map((m) => {
-                const current = m.mac === pairing?.mac;
-                const name = m.name || "Mac";
-                return (
-                  <Fragment key={m.mac}>
-                    <div className="row computer">
-                      <div className="pick">
-                        <span>
-                          {name}
-                          {/* Local: the phone reaches the computer in use over the local network, with no relay. */}
-                          {current ? <small>{!online ? "Disconnected" : `${via === "lan" ? "Local" : via === "relay" ? "Relay" : "Connected"}${ms ? ` · ${ms} ms` : ""}`}</small> : offline && <small>{offline.includes(m.mac) ? "Disconnected" : "Connected"}</small>}
-                        </span>
-                      </div>
-                      {macs.length > 1 && <OnOff value={!hidden.includes(m.mac)} onChange={() => toggleShown(m.mac)} label={`Show ${name}`} />}
-                      <button className="info" onClick={() => setDetails(details === m.mac ? "" : m.mac)} aria-expanded={details === m.mac} aria-label={`Details of ${name}`}>
-                        <Icon name="info" size={20} />
-                      </button>
-                    </div>
-                    {old[m.mac] && (
-                      <div className="row">
-                        <span>Update Yonder on this computer</span>
-                        <button className="primary" disabled={updatingMac === m.mac} onClick={() => updateComputer(m.mac)}>
-                          {updatingMac === m.mac ? "Updating…" : "Update"}
-                        </button>
-                      </div>
-                    )}
-                    {details === m.mac && (
-                      <>
-                        <div className="row">
-                          <span>Name</span>
-                          <input
-                            key={name}
-                            className="field-input"
-                            defaultValue={name}
-                            aria-label={`Name of ${name}`}
-                            autoCorrect="off"
-                            autoCapitalize="off"
-                            spellCheck={false}
-                            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                            onBlur={(e) => rename(m.mac, e.target.value)}
-                          />
-                        </div>
-                        <div className="row">
-                          <span>
-                            Relay
-                            <small>
-                              {new URL(m.relay).host} · room {m.room}
-                            </small>
-                          </span>
-                        </div>
-                        {/* The one computer whose new screens the phone runs (SCREEN_FROM in src/front.ts). */}
-                        {macs.length > 1 && (
-                          <div className="row computer">
-                            <button className="pick" role="checkbox" aria-checked={screenFrom === m.mac} onClick={() => (localStorage.setItem(SCREEN_FROM, m.mac), setScreenFrom(m.mac))}>
-                              <span>Screen updates</span>
-                              {screenFrom === m.mac && <Icon name="tick" size={18} />}
-                            </button>
-                          </div>
-                        )}
-                        {blocked &&
-                          macs
-                            .filter((o) => o.mac !== m.mac)
-                            .map((o) => {
-                              const can = !blocks(blocked, o);
-                              return (
-                                <div key={o.mac} className="row computer">
-                                  <button className="pick" role="checkbox" aria-checked={can} onClick={() => toggleReach(m.mac, o)}>
-                                    <span>
-                                      {macName(o)}
-                                      <small>Can reach {name}</small>
-                                    </span>
-                                    {can && <Icon name="tick" size={18} />}
-                                  </button>
-                                </div>
-                              );
-                            })}
-                        <button
-                          className="row act danger"
-                          onClick={async () => {
-                            // The native alert asks first: the last computer takes the data of the phone with it.
-                            const title = `Unpair ${name}?`;
-                            const text = "To use it again, scan its pairing code.";
-                            const yes = await nativeAsk(text, { title, kind: "warning", okLabel: "Unpair", cancelLabel: "Cancel" }).catch(() => confirm(`${title}\n\n${text}`));
-                            if (yes) (setDetails(""), unpair(m.mac).then((later) => (later && setRestart("the other computer"), loadMacs())));
-                          }}
-                        >
-                          <span>Unpair {name}</span>
-                        </button>
-                      </>
-                    )}
-                  </Fragment>
-                );
-              })}
-              {restart && (
-                <div className="row">
-                  <span>
-                    Restart Yonder
-                    <small>Close Yonder and open it again to use {restart}.</small>
-                  </span>
-                </div>
-              )}
-            </div>
-            <div className="group">
-              <button className="row act" onClick={() => setAdding(true)}>
-                <span>Pair a computer</span>
-              </button>
-            </div>
-            <SchemaRows schema={schema} section="environment" onSet={setOne} />
-            <div className="group">
-              <button className="row nav" onClick={() => setSection("mcp")}>
-                <span>MCP</span>
-                <Icon name="forward" size={16} />
-              </button>
-            </div>
-            <p className="page-note">On a Mac, click the QR button at the top of Yonder. On a Linux server, run yonder pair over SSH. Then scan the code.</p>
-          </div>
-        )}
-        {section === "general" && <div className="settings-panel">
-        {/* The rows come from the schema (bridge/settings/general.json), in its order. The parts that are not plain values are
-            named parts here. */}
-        <SchemaRows
-          schema={schema}
-          section="general"
-          onSet={setOne}
-          parts={{
+  // The parts of the Settings that are not plain values, by the `component` of their row in the schema
+  // (bridge/settings/). Each section gets all the parts, so a part shows in the section of its row (MOVED).
+  const parts: Record<string, ReactNode> = {
             defaultProfile: (
               <>
                 <div className="group">
@@ -1462,12 +1241,265 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
               </>
             ),
             backup: <BackupRow />,
-          }}
-        />
+            agentName: <AgentWord value={schema.find((s) => s.key === "agentName")?.value} onSave={(v) => setOne("agentName", v)} />,
+  };
+  // The backup file of the Account page (src/Backup.tsx), with and with no account.
+  const backupFile = schema.some((s) => s.section === "account" && s.component === "backup") && (
+    <>
+      <h2 className="page-section">Backup file</h2>
+      <SchemaRows schema={schema} section="account" pick={(s) => s.key !== "sync"} parts={parts} onSet={setOne} />
+    </>
+  );
+
+  return (
+    <div ref={page} className="page">
+      {!section && pullIcon}
+      <div ref={edge} className="page-body">
+        {/* The title sits in the row of the back button. On the phone it is in the
+            center, as the title bar of the app and the Settings of iOS. */}
+        <div className="page-head">
+          <button className="icon page-back" data-native="page-back" data-icon="back" data-glyph="22" onClick={onClose} title="Back" aria-label="Back">
+            <Icon name="back" />
+          </button>
+          <h1 className="page-title">Settings</h1>
+        </div>
+        {/* The list of the sections and the search, as the Settings of iOS. A tap on a section or on a result opens the
+            section. */}
+        <label className="settings-search">
+          <Icon name="search" size={16} />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search the settings" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
+        </label>
+        {query.trim() ? (
+          results.length ? (
+            <div className="group">
+              {results.map((r) => (
+                <button key={r.section + r.name} className="row nav" onClick={() => open(r.section, r.row ?? r.name, r.agent)}>
+                  <span>
+                    {r.name}
+                    <small>{nameOf(r.section)}</small>
+                  </span>
+                  <Icon name="forward" size={16} />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="page-note">No settings match.</p>
+          )
+        ) : (
+          <>
+            {/* The account is the card at the top, as the Apple Account in the Settings of iOS. With no account, it shows
+                the logo of yonder.so (src/logo.svg, a copy of landing/public/logo.svg), and it opens the Account page,
+                not the sign-up form: the page says that the account is optional, and it has the backup file, which
+                needs no account. */}
+            <div className="group">
+              <button className="row nav me" onClick={() => open("account")}>
+                {account.account ? <Avatar account={account.account} /> : <img className="avatar logo" src={logo} alt="" draggable={false} />}
+                <span>
+                  {account.account?.email ?? "Sign in to Yonder"}
+                  {!account.account && <small>Optional. Backs up your settings.</small>}
+                </span>
+                <Icon name="forward" size={16} />
+              </button>
+            </div>
+            {/* One box for each group of sections (`group` in bridge/settings/): what does the work, the look, the voice
+                and the keys of the app, then the computers and the rest. A section with no group is in the last box. */}
+            {[...new Set(home.map((s) => s.group ?? 9))].sort().map((g) => (
+              <div key={g} className="group">
+                {home
+                  .filter((s) => (s.group ?? 9) === g)
+                  .map((s) => (
+                    <button key={s.id} className="row nav" onClick={() => open(s.id)}>
+                      <i className="nav-icon">
+                        <Icon name={s.icon as IconName} size={20} />
+                      </i>
+                      <span>{s.name}</span>
+                      {values[s.id] && <span className="value">{values[s.id]}</span>}
+                      <Icon name="forward" size={16} />
+                    </button>
+                  ))}
+              </div>
+            ))}
+          </>
+        )}
+      </div>
+      {/* The open section: a page over the list, which slides in from the right. The back button and the swipe back go
+          to the list.
+          Each row has only its name and its control. The text that tells what the rows do is under their group, as in
+          the Settings of iOS, so the controls do not push it into narrow columns. */}
+      {section && (
+      <div className="page">
+      {pullIcon}
+      <div ref={sectionEdge} className="page-body">
+        <div className="page-head">
+          <button className="icon page-back" data-native="section-back" data-icon="back" data-glyph="22" onClick={sectionBack} title={sectionBack === onClose ? "Back" : "Settings"} aria-label={sectionBack === onClose ? "Back" : "Back to Settings"}>
+            <Icon name="back" />
+          </button>
+          <h1 className="page-title">{nameOf(section)}</h1>
+        </div>
+        {/* The environments: the computers that the phone is paired with, Macs and Linux servers. They have a tab of
+            their own, before General. The list is as the networks of Wi-Fi in iOS, so the rows stay calm. */}
+        {section === "environment" && !phone && (
+          <div className="settings-panel">
+            <div className="group">
+              <div className="row">
+                <span>This Mac<small>Connected</small></span>
+              </div>
+            </div>
+            <SchemaRows schema={schema} section="environment" parts={parts} onSet={setOne} />
+            <div className="group">
+              <button className="row nav" onClick={() => setSection("mcp")}>
+                <span>{nameOf("mcp")}</span>
+                <Icon name="forward" size={16} />
+              </button>
+            </div>
+            <p className="page-note">{swap("The Claude app can start and check your agents.")}</p>
+          </div>
+        )}
+        {phone && section === "environment" && (
+          <div className="settings-panel">
+            <h2 className="page-section">Computers</h2>
+            <div className="group">
+              {/* Each computer with its tag, Connected or Disconnected, and a switch that shows or hides its projects,
+                  agents and apps on this phone. The phone picks the computer in use by itself: the one of the last
+                  project that the user opened. The i shows the relay, the room, the computers that can reach it, and
+                  Unpair. An old pairing has no name, so it shows "Mac". Each row has only a tag and a switch, and
+                  the user picks no computer. */}
+              {macs.map((m) => {
+                const current = m.mac === pairing?.mac;
+                const name = m.name || "Mac";
+                return (
+                  <Fragment key={m.mac}>
+                    <div className="row computer">
+                      <div className="pick">
+                        <span>
+                          {name}
+                          {/* Local: the phone reaches the computer in use over the local network, with no relay. */}
+                          {current ? <small>{!online ? "Disconnected" : `${via === "lan" ? "Local" : via === "relay" ? "Relay" : "Connected"}${ms ? ` · ${ms} ms` : ""}`}</small> : offline && <small>{offline.includes(m.mac) ? "Disconnected" : "Connected"}</small>}
+                        </span>
+                      </div>
+                      {macs.length > 1 && <OnOff value={!hidden.includes(m.mac)} onChange={() => toggleShown(m.mac)} label={`Show ${name}`} />}
+                      <button className="info" onClick={() => setDetails(details === m.mac ? "" : m.mac)} aria-expanded={details === m.mac} aria-label={`Details of ${name}`}>
+                        <Icon name="info" size={20} />
+                      </button>
+                    </div>
+                    {old[m.mac] && (
+                      <div className="row">
+                        <span>Update Yonder on this computer</span>
+                        <button className="primary" disabled={updatingMac === m.mac} onClick={() => updateComputer(m.mac)}>
+                          {updatingMac === m.mac ? "Updating…" : "Update"}
+                        </button>
+                      </div>
+                    )}
+                    {details === m.mac && (
+                      <>
+                        <div className="row">
+                          <span>Name</span>
+                          <input
+                            key={name}
+                            className="field-input"
+                            defaultValue={name}
+                            aria-label={`Name of ${name}`}
+                            autoCorrect="off"
+                            autoCapitalize="off"
+                            spellCheck={false}
+                            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                            onBlur={(e) => rename(m.mac, e.target.value)}
+                          />
+                        </div>
+                        <div className="row">
+                          <span>
+                            Relay
+                            <small>
+                              {new URL(m.relay).host} · room {m.room}
+                            </small>
+                          </span>
+                        </div>
+                        {/* The one computer whose new screens the phone runs (SCREEN_FROM in src/front.ts). */}
+                        {macs.length > 1 && (
+                          <div className="row computer">
+                            <button className="pick" role="checkbox" aria-checked={screenFrom === m.mac} onClick={() => (localStorage.setItem(SCREEN_FROM, m.mac), setScreenFrom(m.mac))}>
+                              <span>Screen updates</span>
+                              {screenFrom === m.mac && <Icon name="tick" size={18} />}
+                            </button>
+                          </div>
+                        )}
+                        {blocked &&
+                          macs
+                            .filter((o) => o.mac !== m.mac)
+                            .map((o) => {
+                              const can = !blocks(blocked, o);
+                              return (
+                                <div key={o.mac} className="row computer">
+                                  <button className="pick" role="checkbox" aria-checked={can} onClick={() => toggleReach(m.mac, o)}>
+                                    <span>
+                                      {macName(o)}
+                                      <small>Can reach {name}</small>
+                                    </span>
+                                    {can && <Icon name="tick" size={18} />}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                        <button
+                          className="row act danger"
+                          onClick={async () => {
+                            // The native alert asks first: the last computer takes the data of the phone with it.
+                            const title = `Unpair ${name}?`;
+                            const text = "To use it again, scan its pairing code.";
+                            const yes = await nativeAsk(text, { title, kind: "warning", okLabel: "Unpair", cancelLabel: "Cancel" }).catch(() => confirm(`${title}\n\n${text}`));
+                            if (yes) (setDetails(""), unpair(m.mac).then((later) => (later && setRestart("the other computer"), loadMacs())));
+                          }}
+                        >
+                          <span>Unpair {name}</span>
+                        </button>
+                      </>
+                    )}
+                  </Fragment>
+                );
+              })}
+              {restart && (
+                <div className="row">
+                  <span>
+                    Restart Yonder
+                    <small>Close Yonder and open it again to use {restart}.</small>
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="group">
+              <button className="row act" onClick={() => setAdding(true)}>
+                <span>Pair a computer</span>
+              </button>
+            </div>
+            <p className="page-note">On a Mac, click the QR button at the top of Yonder. On a Linux server, run yonder pair over SSH. Then scan the code.</p>
+            <SchemaRows schema={schema} section="environment" parts={parts} onSet={setOne} />
+            <div className="group">
+              <button className="row nav" onClick={() => setSection("mcp")}>
+                <span>{nameOf("mcp")}</span>
+                <Icon name="forward" size={16} />
+              </button>
+            </div>
+            <p className="page-note">{swap("The Claude app can start and check your agents.")}</p>
+          </div>
+        )}
+        {section === "general" && <div className="settings-panel">
+        {/* The rows come from the schema (bridge/settings/general.json), in its order. The parts that are not plain values are
+            named parts here. */}
+        <SchemaRows schema={schema} section="general" parts={parts} onSet={setOne} />
+        {/* The config file and the feedback are no rows of the schema, so an older bridge shows them too. */}
+        <ConfigFileRow />
+        <div className="group">
+          <button className="row nav" onClick={() => setSection("feedback")}>
+            <span>Feedback</span>
+            <Icon name="forward" size={16} />
+          </button>
+        </div>
         </div>}
 
-        {/* Profiles: each CLI, then the profiles of that CLI. A row opens the CLI or the profile. Default profile is in General. */}
+        {/* Runtimes: the default profile, then each runtime with its profiles under it. A row opens the runtime or the
+            profile. The rows of one runtime, such as the Advisor of Claude Code, are on the page of that runtime. */}
         {section === "agents" && <div className="settings-panel">
+        <SchemaRows schema={schema} section="agents" pick={(s) => s.store !== "claude"} parts={parts} onSet={setOne} />
         <div className="group">
           {profileRows.map((c) => (
             <ProfileRow key={c.id} onClick={() => (c.base ? (setAgent(""), setEditing(c.id)) : setAgent(c.id))} onDefault={c.on && c.id !== clis.cli ? () => setClis({ cli: c.id }) : undefined}>
@@ -1483,7 +1515,6 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
             <span>Add profile</span>
           </button>
         </div>
-        <SchemaRows schema={schema} section="agents" onSet={setOne} />
         {!agent && <Logins key={signing} />}
         <div className="group">
           {joining.map((name) => (
@@ -1493,18 +1524,26 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           ))}
           {registry.some((a) => !a.added) && (
             <div className="row">
-              <span>Add an agent</span>
+              <span>Add a runtime</span>
               <Dropdown value="" onChange={add} options={[{ value: "", label: "Choose" }, ...registry.filter((a) => !a.added).map((a) => ({ value: a.id, label: a.name }))]} />
             </div>
           )}
           <div className="row">
-            <span>Look again</span>
+            <span>Find runtimes</span>
             <button disabled={looking} onClick={() => (setLooking(true), onCheckClis().finally(() => setLooking(false)))}>
               {looking ? "Checking…" : "Check"}
             </button>
           </div>
         </div>
-        <p className="page-note">{swap("A profile runs one CLI with its own name, flags and variables. Add an agent adds a CLI from the ACP registry.")}</p>
+        <p className="page-note">A runtime is a program that runs {word.many}, such as Claude Code. A profile runs one runtime with its own name, sign-in, flags and variables.</p>
+        {/* The usage of the plan of each runtime. It is here and not in Account: it is no number of the Yonder account. */}
+        <div className="group">
+          <button className="row nav" onClick={() => setSection("usage")}>
+            <span>Usage</span>
+            {values.usage && <span className="value">{values.usage}</span>}
+            <Icon name="forward" size={16} />
+          </button>
+        </div>
         </div>}
         {section === "agents" && editing && !agent && (
           <ProfilePage
@@ -1554,7 +1593,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                   </div>
                   {cli.path && !cli.error && (
                     <div className="row">
-                      <span>Account</span>
+                      <span>Sign-in</span>
                       <span className="value">{cli.account ?? "Not signed in"}</span>
                       {cli.id !== "claude" && !cli.account && <button onClick={() => terminal(cli, "login")}>Sign in</button>}
                     </div>
@@ -1563,7 +1602,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                     <div className="row">
                       <span>
                         Auto update
-                        <small>{cli.id === "claude" ? "On installs a new harness. Claude also updates on its own." : "On installs a new harness for this CLI."}</small>
+                        <small>{cli.id === "claude" ? "On installs a new harness. Claude also updates on its own." : "On installs a new harness for this runtime."}</small>
                       </span>
                       <OnOff value={cli.autoUpdate !== false} onChange={(on) => setClis({ id: cli.id, autoUpdate: on })} label="Auto update" />
                     </div>
@@ -1590,19 +1629,21 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                     </div>
                     <p className="page-note">{swap("New agents use the default model, unless you name a model. With Auto, Clef picks a model and an effort from the minimum to the maximum.")}</p>
                     {/* The permission mode of each new agent that names no mode. Plan is only in the menu of a new agent. The
-                        plugins of Yonder (its MCP tools) in each Claude Code session of the user, also in a terminal. Off
-                        until the user turns it on. The screen calls them plugins. */}
+                        tools of Yonder (its MCP server) in each Claude Code session of the user, also in a terminal. Off
+                        until the user turns it on. The screen calls them tools: a plugin is a thing that the user
+                        installs (Settings › Plugins). */}
                     <div className="group">
                       <div className="row">
                         <span>Permissions</span>
                         <Dropdown value={mode} onChange={setMode} options={MODES.filter((m) => m.mode !== "plan").map((m) => ({ value: m.mode, label: m.name }))} />
                       </div>
                       <div className="row">
-                        <span>Yonder plugins</span>
-                        <OnOff value={claudeMcp} onChange={setClaudeMcp} label="Yonder plugins" />
+                        <span>Yonder tools</span>
+                        <OnOff value={claudeMcp} onChange={setClaudeMcp} label="Yonder tools" />
                       </div>
                     </div>
-                    <p className="page-note">{swap("New agents start in this permission mode. Accept edits waits for you before each command. Yonder plugins lets all your Claude Code sessions use the plugins of Yonder. Yonder agents always have them.")}</p>
+                    <p className="page-note">{swap("New agents start in this permission mode. Accept edits waits for you before each command. Yonder tools lets all your Claude Code sessions use the tools of Yonder. Yonder agents always have them.")}</p>
+                    <SchemaRows schema={schema} section="agents" pick={(s) => s.store === "claude"} parts={parts} onSet={setOne} />
                   </>
                 ) : cli.on && (
                   <>
@@ -1633,14 +1674,14 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                       </div>
                       {cli.mcp !== undefined && (
                         <div className="row">
-                          <span>Yonder plugins</span>
-                          <OnOff value={cli.mcp} onChange={(on) => setClis({ id: cli.id, mcp: on })} label={`Yonder plugins in ${cli.name}`} />
+                          <span>Yonder tools</span>
+                          <OnOff value={cli.mcp} onChange={(on) => setClis({ id: cli.id, mcp: on })} label={`Yonder tools in ${cli.name}`} />
                         </div>
                       )}
                     </div>
                     <p className="page-note">
                       {swap("New agents use this model, unless you name a model.")}{cli.efforts.length > 0 && " Auto lets Clef pick the effort from the task."} {swap(`An agent in ${cli.name} never stops to ask.`)}
-                      {cli.mcp !== undefined && swap(cli.mcpRun ? " Yonder agents always have the plugins of Yonder." : ` Yonder agents in ${cli.name} get the plugins of Yonder only when they are on.`)}
+                      {cli.mcp !== undefined && swap(cli.mcpRun ? " Yonder agents always have the tools of Yonder." : ` Yonder agents in ${cli.name} get the tools of Yonder only when they are on.`)}
                     </p>
                   </>
                 )}
@@ -1663,7 +1704,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                         <span>Add profile</span>
                       </button>
                     </div>
-                    <p className="page-note">A profile runs {cli.name} with its own name, flags and variables{cli.id === "claude" && ", and can have its own account"}.</p>
+                    <p className="page-note">A profile runs {cli.name} with its own name, flags and variables{cli.id === "claude" && ", and can have its own sign-in"}.</p>
                   </>
                 )}
               </div>
@@ -1674,7 +1715,10 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           </div>
         )}
 
-        {starts && <ScheduleList list={schedules.filter((s) => isTrigger(s) === (section === "triggers"))} triggers={section === "triggers"} onOpen={setSchedule} />}
+        {/* Automations (the section "schedules") has both lists. The section "triggers" stays for an older screen. */}
+        {starts && (section === "schedules" ? [false, true] : [true]).map((t) => (
+          <ScheduleList key={String(t)} title={section === "schedules" ? (t ? "Triggers" : "Schedules") : undefined} list={schedules.filter((s) => isTrigger(s) === t)} triggers={t} onOpen={setSchedule} />
+        ))}
         {starts && schedule && (
           <SchedulePage key={schedule} start={schedule === "new" || schedule === "new-trigger" ? undefined : schedule} trigger={schedule === "new-trigger"} list={schedules} onSaved={reloadSchedules} onOpenAgent={onOpenAgent} onClose={() => setSchedule("")} />
         )}
@@ -1749,6 +1793,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           ))}
         </div>
         <p className="page-note">{swap("Plugins let agents do more on")} {phone ? "your computer" : "this computer"}.</p>
+        <SchemaRows schema={schema} section="tools" parts={parts} onSet={setOne} />
         </div>}
 
         {/* The theme and the color. They have a tab of their own, so General stays short. */}
@@ -1787,7 +1832,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
         {section === "appearance" && <div className="settings-panel">
         <div className="group">
           <div className="row">
-            <span>Theme</span>
+            <span>Mode</span>
             <div className="seg">
               {["light", "dark", "system"].map((t) => (
                 <button key={t} className={theme === t ? "on" : undefined} onClick={() => setTheme(t)}>
@@ -1838,12 +1883,13 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
               </div>
             </Fragment>
           ))}
-          <SchemaRows schema={schema} section="appearance" onSet={setOne} parts={{ agentName: <AgentWord value={schema.find((s) => s.key === "agentName")?.value} onSave={(v) => setOne("agentName", v)} /> }} />
+          <SchemaRows schema={schema} section="appearance" parts={parts} onSet={setOne} />
         </div>}
 
         {section === "marketplace" && <Marketplace entry={startEntry} onPreview={onClose} />}
 
-        {/* The Yonder account gives the tunnel and the backup of the settings. A voice call needs no account. */}
+        {/* The Yonder account gives the tunnel and the backup of the settings. A voice call needs no account. The two
+            backups are on this page, also with no account: Sync, to the account, and the backup file, which needs none. */}
         {section === "account" && <div className="settings-panel">
           {account.account ? (
             <>
@@ -1882,32 +1928,23 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                 )}
               </div>
               {accountNote && <p className="page-note">{accountNote}</p>}
-              {/* Sync settings: the backup of the settings to the account (bridge/sync.ts), with the last sync under the
+              {/* Backup: the backup of the settings to the account (bridge/sync.ts), with the last sync under the
                   switch, and what syncs in plain words. An older bridge has no
                   Sync, so the section does not show. */}
               {schema.some((s) => s.key === "sync") && (
                 <>
-                  <h2 className="page-section">Sync settings</h2>
-                  <SchemaRows schema={schema} section="account" onSet={setOne} />
+                  <h2 className="page-section">Backup</h2>
+                  <SchemaRows schema={schema} section="account" pick={(s) => s.key === "sync"} onSet={setOne} />
                   <p className="page-note">
-                    Syncs: your settings, the look and your custom screens.
+                    Backs up: your settings, the look and your themes.
                     <br />
-                    Never syncs: secrets and keys.
+                    Never: secrets and keys.
                     <br />
-                    Stays on each device: folder paths, CLIs and logins.
+                    Stays on each device: folder paths, runtimes and sign-ins.
                   </p>
                 </>
               )}
-              <div className="group">
-                <button className="row nav" onClick={() => setSection("usage")}>
-                  <span>Usage</span>
-                  <Icon name="forward" size={16} />
-                </button>
-                <button className="row nav" onClick={() => setSection("feedback")}>
-                  <span>Feedback</span>
-                  <Icon name="forward" size={16} />
-                </button>
-              </div>
+              {backupFile}
               <div className="group">
                 <button className="row act" onClick={account.onSignOut}>
                   <span>Sign out</span>
@@ -1928,7 +1965,8 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                   <span>Sign in</span>
                 </button>
               </div>
-              <p className="page-note">Sign up to get your tunnel.</p>
+              <p className="page-note">An account is optional. It backs up your settings and your look, and it gives you a tunnel.</p>
+              {backupFile}
             </>
           )}
         </div>}
@@ -1960,7 +1998,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
         {/* The realtime voice model of the calls: only the providers whose key is in the .env of the computer (`keys` of
             /token?check). The next call uses it. The choices do not fit beside a name, so the control has the full
             width of its group. The voice plugins of the computer, such as Pipecat, come after the built-in ones. */}
-        <h2 className="page-section">Model</h2>
+        <h2 className="page-section">Voice model</h2>
         <div className="group">
           {voiceProviders().some(hasVoiceKey) ? (
             <div className="row">
@@ -1983,7 +2021,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
             </div>
           )}
         </div>
-        <p className="page-note">Add the key of a provider to ~/.config/yonder/.env, or install a voice plugin in Tools.</p>
+        <p className="page-note">Add the key of a provider to ~/.config/yonder/.env, or install a voice plugin in Plugins.</p>
         {/* The speech to text of the dictation and of the Claude call: the speech model of Apple, Parakeet on a Mac that
             has its helper, whisper.cpp, or a model of the cloud whose key is in .env. `parakeet` in `keys` stands for the
             three Parakeet models. Apple is "apple" in the dropdown, because a menu item with an empty value is no choice.

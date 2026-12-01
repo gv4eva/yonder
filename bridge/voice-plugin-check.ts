@@ -1,5 +1,5 @@
 // Check of the call of a voice plugin: `bun bridge/voice-plugin-check.ts [plugin]`, Pipecat by default. Install the plugin
-// first (Settings › Tools). As bridge/claude-call-check.ts, it starts a second bridge from this source on a free port,
+// first (Settings › Plugins). As bridge/claude-call-check.ts, it starts a second bridge from this source on a free port,
 // with its own folder ~/.config/yonder-<port>, the .env of the live bridge and a link to the plugin in the plugins of the
 // live bridge. It runs the part of the app (pluginCall) in this
 // process, with a microphone of 100 ms frames at 48 kHz: silence, one question from `say`, then silence. When the

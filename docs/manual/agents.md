@@ -117,7 +117,7 @@ Claude Code reports it. Yonder needs no setup for this.
 ## Secrets from 1Password
 
 An agent can use a login or a key from 1Password, and never gets its
-value. On the phone, open **Settings › General**, and paste a service
+value. On the phone, open **Settings › Plugins**, and paste a service
 account token in the **1Password** row. When an agent asks, say yes on
 the phone, or with Touch ID on the Mac. A yes lasts 10 minutes by
 default, and 60 at most. This needs a bridge that runs from its source.

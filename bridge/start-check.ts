@@ -573,7 +573,7 @@ try {
   await call("schedule", { action: "save", id: trigger.id, paused: false });
   const firedAt = Date.now();
   const fired = await hook(trigger.hook, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "triggered", data: { event: { title: "TypeError" } } }) });
-  assert(fired.status === 202 && /Settings, Triggers, Fix errors/.test(await missedAfter(trigger.id, firedAt)), "a POST to the hook answers at once and goes to the start, which refuses the removed profile");
+  assert(fired.status === 202 && /Settings, Automations, Fix errors/.test(await missedAfter(trigger.id, firedAt)), "a POST to the hook answers at once and goes to the start, which refuses the removed profile");
   // A signing secret: only a request with the signature of its service goes to the start. The secret never comes back.
   const withSecret = await call("schedule", { action: "save", id: trigger.id, secret: "s3cret" });
   assert(withSecret.signed && !("secret" in withSecret), "a trigger keeps its signing secret, and says only that it has one");
@@ -582,7 +582,7 @@ try {
   assert((await hook(trigger.hook, { method: "POST", body })).status === 401 && (await hook(trigger.hook, { method: "POST", body, headers: github("wrong") })).status === 401, "a request with no signature, or a wrong one, gets 401");
   const signedAt = Date.now();
   const signedPost = await hook(trigger.hook, { method: "POST", body, headers: github("s3cret") });
-  assert(signedPost.status === 202 && /Settings, Triggers, Fix errors/.test(await missedAfter(trigger.id, signedAt)), "a request with the right signature goes to the start");
+  assert(signedPost.status === 202 && /Settings, Automations, Fix errors/.test(await missedAfter(trigger.id, signedAt)), "a request with the right signature goes to the start");
   const bypass = await client.callTool({ name: "schedule", arguments: { action: "save", id: trigger.id, mode: "bypassPermissions" } });
   assert(bypass.isError, "a trigger refuses the Bypass mode");
   const timed = await call("schedule", { action: "save", id: trigger.id, every: 24 });
@@ -597,7 +597,7 @@ try {
   assert(/No new line/.test(noted.note), "the first run of a script notes its lines and starts no agent");
   writeFileSync(join(home, "lines.txt"), "a\nb\nc\n");
   const runLines = () => call("schedule", { action: "run", id: lines.id }).then(() => "", (e) => (e as Error).message);
-  assert(/Settings, Triggers, Watch lines/.test(await runLines()) && /Settings, Triggers, Watch lines/.test(await runLines()), "a new line goes to the start, and waits for the next run when its agent did not start");
+  assert(/Settings, Automations, Watch lines/.test(await runLines()) && /Settings, Automations, Watch lines/.test(await runLines()), "a new line goes to the start, and waits for the next run when its agent did not start");
   await call("schedule", { action: "save", id: lines.id, script: "echo boom >&2; exit 3" });
   assert(/ended with 3: boom/.test(await runLines()), "a script that fails says why");
   await call("schedule", { action: "remove", id: lines.id });

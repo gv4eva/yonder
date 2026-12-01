@@ -2,6 +2,7 @@
   "id": "keys",
   "name": "Keys",
   "icon": "keyboard",
+  "group": 2,
   "only": "mac",
   "settings": [
     {"key": "newAgentKey", "type": "string", "label": "New agent", "store": "keys", "control": "custom", "component": "keys", "help": "The key that opens the notch of a new agent: \"right-command\" (the default), \"right-option\", \"right-shift\", \"right-control\" or \"left-command\" and the other left keys for a tap of the key alone, a shortcut such as \"ctrl+option+k\" or \"f13\", or \"off\". A key that types needs a modifier. The front app gets the shortcut too.", "words": "key keys shortcut hotkey keyboard custom record notch"},

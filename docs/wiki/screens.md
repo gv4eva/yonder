@@ -70,7 +70,8 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
 
 ## Settings and sync
 
-- **The Settings come from one schema, `bridge/settings/`.** So the user adds a setting with no new build.
+- **The Settings come from one schema, `bridge/settings/`.** So the user adds a setting with no new build. The
+  layout of the sections is in [Settings](settings.md).
 - **The sync reads only the keys with `"sync": true`, never a whole file (`bridge/sync.ts`).** So a key, a token,
   `vault.json`, `relay.json` and `.env` never sync. The server keeps the settings encrypted.
 - **The paths, the CLIs, the logins, the permission mode and the Tunnel stay on each device, and never sync.**

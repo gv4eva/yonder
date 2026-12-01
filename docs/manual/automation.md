@@ -3,8 +3,8 @@
 ## Schedules
 
 A schedule starts an agent at set times, such as "every day at 9:00,
-check the new issues in shop". Open **Settings › Schedules**, or tell an
-agent to make one.
+check the new issues in shop". Open **Settings › Automations**, or tell
+an agent to make one.
 
 A schedule has a name, a workspace, a task and a timing. It can also have
 its own profile, model and effort. You can pause it, and read its past
@@ -19,7 +19,7 @@ runs.
 ## Triggers
 
 A trigger starts an agent when something happens, such as a new error in
-your error tracker. Open **Settings › Triggers**.
+your error tracker. Open **Settings › Automations**.
 
 A trigger starts in one of two ways:
 

@@ -2,6 +2,7 @@
   "id": "environment",
   "name": "Environments",
   "icon": "smartphone",
+  "group": 3,
   "settings": [
     {"key": "computerName", "type": "string", "default": "", "label": "Name", "store": "config", "control": "text", "only": "mac", "help": "The name of this computer in the environment dropdown, on the phone and on the other computers. Empty gives the name of the system.", "words": "name rename computer environment mac label"},
     {"key": "hiddenComputers", "type": "list", "default": [], "label": "Show", "store": "device", "control": "custom", "component": "computers", "only": "phone", "help": "The computers whose agents and apps this phone shows, with a check. The computer in use always shows. Each phone keeps its own list.", "words": "show hide isolate separate other computers environments agents apps checkbox"},

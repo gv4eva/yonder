@@ -1,5 +1,5 @@
 // The check of the test call of the Mac (macCall and toggleCall in src/App.tsx): `bun bridge/maccall-e2e.ts`. It needs
-// uv, Chrome for Testing and the voice plugin Pipecat in ~/.config/yonder/plugins/pipecat (Settings › Tools), so GitHub
+// uv, Chrome for Testing and the voice plugin Pipecat in ~/.config/yonder/plugins/pipecat (Settings › Plugins), so GitHub
 // does not run it. It uses no credits: a test bridge with its own config folder, and a Mac page in headless Chrome with
 // a fake microphone. The brain gets no words, so it sends nothing to Claude. It does not touch the bridge on port 7787.
 // It copies the plugin into the test folder, and uv installs its packages there from its cache. A page with no super

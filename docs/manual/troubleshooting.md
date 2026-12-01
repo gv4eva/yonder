@@ -17,8 +17,8 @@ says "listening for the keys" when the keys work.
 
 ## An agent does not start
 
-- Open **Settings › Profiles**, and make sure that the CLI is installed
-  and signed in.
+- Open **Settings › Runtimes**, and make sure that the runtime is
+  installed and signed in.
 - Read the end of `~/.config/yonder/bridge.log`.
 - If the sign-in of Codex says that the device code is not enabled, turn
   it on in ChatGPT, **Settings › Security**.
