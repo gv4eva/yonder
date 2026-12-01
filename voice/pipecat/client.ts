@@ -51,9 +51,10 @@ export function pipecatCall(io: PipecatIO) {
         if (e.type === "audio") io.play(bytes(e.audio!));
         else if (e.type === "interrupt") io.hush();
         else if (e.type === "heard") io.heard(e.text!);
-        else if (e.type === "error") io.fail(`The call ended: ${e.text}`);
-        // end_call of the brain: the bot sent its last sound, and the call ends when it played.
-        else if (e.type === "hangup") io.hangUp();
+        else if (e.type === "error") (live = false), io.fail(`The call ended: ${e.text}`);
+        // end_call of the brain: the bot sent its last sound, and the call ends when it played. The bot stops, so the
+        // polls stop too. Else the next poll got "This Pipecat call has ended." and ended the call with an error (YONDER-1K).
+        else if (e.type === "hangup") (live = false), io.hangUp();
         else {
           io.note(e);
           if (e.type === "text") io.spoke(e.text!);
