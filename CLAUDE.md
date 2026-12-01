@@ -23,6 +23,8 @@ Each folder in more detail: [A map of the repository](docs/guide.md#a-map-of-the
 - Before a pull request, run `bun run check`, `bun run build` and
   `bun run check-bridge`. For a change to the bridge, also call one of its
   tools with `curl`.
+- A pull request for a change that you can see on a screen has a screenshot
+  or a recording in its description, before and after, for the review.
 - Do not run `bun run test` unless the user asks for it. It starts six
   real agents, and each one uses credits.
 - A check or a script for pictures starts Chrome for Testing (`CHROME` in
