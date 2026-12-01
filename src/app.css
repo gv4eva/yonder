@@ -6345,6 +6345,53 @@ html[data-phone] .market-acts .market-get {
   font-size: 13px;
   color: var(--muted);
 }
+/* The tabs of the kinds, when the list has more than one kind. */
+.market-kinds {
+  align-self: start;
+  width: max-content;
+  margin-bottom: 16px;
+}
+/* A pack with no picture: a speaker in the middle of its square. */
+.market-pv:has(> svg) {
+  place-items: center;
+  color: var(--muted);
+}
+/* The sounds of a pack: one row for each event, with a play button. */
+.market-sounds {
+  width: min(100%, 440px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.market-sounds li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.market-play {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.market-play:active {
+  scale: 0.92;
+}
+/* The bar of a pack shows over the Settings, which stay open: a pack has nothing to show behind them. */
+.keep-bar.market-keep {
+  z-index: 55;
+  bottom: calc(var(--inset-bottom, env(safe-area-inset-bottom)) + 16px);
+  max-width: 480px;
+  margin-inline: auto;
+}
 /* An own screen (src/OwnScreen.tsx): the page of an agent over the default screen, under the notch. It goes down to the
    bottom edge, under the home bar, so the tab bar of a page sits on the edge as the tab bar of iOS. The page gets the
    space of the home bar as `--under`. Else the tab bar of a page stops 34 px over the edge, and the glass bar of the

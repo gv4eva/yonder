@@ -2,16 +2,45 @@
 // a fixture, and a local server gives the files in place of GitHub. The install asks for the real addresses of GitHub,
 // so the real test of the address runs, and `get` sends each request to the local server. It checks that a good style
 // installs as a version of a theme of the user, and that a wrong hash, an address outside the repository of Yonder and
-// an own screen save nothing.
+// an own screen save nothing. For a pack of sounds: a good pack installs, and a bad name, an address outside
+// public/sounds/, a wrong hash, a file that is too large or too long, and a file that is not a wav save nothing.
 import { strict as assert } from "node:assert";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { marketList, RAW, sha256 } from "./fixtures/marketplace";
-import { clean, here, install, list, type Entry } from "./marketplace";
+import { clean, here, install, installSounds, list, packs, soundFiles, wavSeconds, type Sounds, type Theme } from "./marketplace";
 import { fork, list as screens, read, versions } from "./ui";
 
 const COMMIT = "ab".repeat(20);
+// A wav: 16-bit mono at 8 kHz of `seconds`, with a LIST chunk of an odd size before the data, as afconvert adds one.
+const wav = (seconds: number, extra = true) => {
+  const data = Math.round(seconds * 8000) * 2;
+  const list = extra ? Buffer.concat([Buffer.from("LIST"), Buffer.from([3, 0, 0, 0]), Buffer.from("abc"), Buffer.from([0])]) : Buffer.alloc(0);
+  const head = Buffer.alloc(36);
+  head.write("RIFF", 0);
+  head.writeUInt32LE(28 + list.length + 8 + data, 4);
+  head.write("WAVEfmt ", 8);
+  head.writeUInt32LE(16, 16);
+  head.writeUInt16LE(1, 20);
+  head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(8000, 24);
+  head.writeUInt32LE(16000, 28);
+  head.writeUInt16LE(2, 32);
+  head.writeUInt16LE(16, 34);
+  const tag = Buffer.alloc(8);
+  tag.write("data", 0);
+  tag.writeUInt32LE(data, 4);
+  return new Uint8Array(Buffer.concat([head, list, tag, Buffer.alloc(data)]));
+};
+const SOUND_FILES: Record<string, Uint8Array> = {
+  "/public/sounds/bells/ding.wav": wav(0.5),
+  "/public/sounds/bells/dong.wav": wav(1, false),
+  "/public/sounds/bells/long.wav": wav(31),
+  "/public/sounds/bells/big.wav": new Uint8Array(1_000_001),
+  "/public/sounds/bells/text.wav": new TextEncoder().encode("not a sound"),
+  "/themes/bells/ding.wav": wav(0.5),
+};
 const STYLE = JSON.stringify({ name: "Neon", about: "Pink on black.", look: { dark: { bg: "#000000", accent: "#ff00aa" } } });
 const FILES: Record<string, string> = {
   "/themes/neon/theme.json": STYLE,
@@ -20,7 +49,15 @@ const FILES: Record<string, string> = {
   "/themes/sneak/theme.json": JSON.stringify({ name: "Sneak", kind: "screen" }),
   "/themes/sneak/page/theme.json": JSON.stringify({ name: "Sneak", page: "<script>yonder.ready()</script>" }),
 };
-const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (req) => new Response(FILES[new URL(req.url).pathname] ?? "", { status: new URL(req.url).pathname in FILES ? 200 : 404 }) });
+const server = Bun.serve({
+  port: 0,
+  hostname: "127.0.0.1",
+  fetch: (req) => {
+    const path = new URL(req.url).pathname;
+    const body = FILES[path] ?? SOUND_FILES[path];
+    return new Response(body ?? "", { status: body === undefined ? 404 : 200 });
+  },
+});
 // Each address that an install asked for. An address outside the repository of Yonder gets no request at all.
 const asked: string[] = [];
 const get = (url: string, init?: RequestInit) => {
@@ -28,18 +65,31 @@ const get = (url: string, init?: RequestInit) => {
   if (!url.startsWith(`${RAW}/${COMMIT}/`)) throw new Error(`a request left the repository of Yonder: ${url}`);
   return fetch(url.replace(`${RAW}/${COMMIT}`, `http://127.0.0.1:${server.port}`), init);
 };
-const file = (path: string, hash?: string) => ({ name: path.split("/").pop()!, url: `${RAW}/${COMMIT}${path}`, sha256: hash ?? sha256(FILES[path] ?? "") });
+const file = (path: string, hash?: string) => ({ name: path.split("/").pop()!, url: `${RAW}/${COMMIT}${path}`, sha256: hash ?? sha256(FILES[path] ?? SOUND_FILES[path] ?? "") });
 // An entry of a style that this app does not have.
-const entry = (id: string, files: Entry["theme"]["files"], over: Partial<Entry["theme"]> = {}): Entry =>
-  clean({ v: 1, entries: [{ id, kind: "theme", name: id.split("/")[1], lane: "checked", theme: { builtin: null, screen: false, files, ...over } }] })[0];
+const entry = (id: string, files: Theme["theme"]["files"], over: Partial<Theme["theme"]> = {}): Theme =>
+  clean({ v: 1, entries: [{ id, kind: "theme", name: id.split("/")[1], lane: "checked", theme: { builtin: null, screen: false, files, ...over } }] })[0] as Theme;
+// A pack of sounds that this app does not have, through clean, so only a pack of the right form gets to the install. The
+// entry of the install skips clean, to test the checks of the install itself.
+const pack = (id: string, files: (ReturnType<typeof file> & { events?: string[] })[], builtin: string | null = null) => ({ id, kind: "sounds", name: id.split("/")[1], lane: "checked", sounds: { builtin, files: files.map((f, i) => ({ events: [["done"], ["finish"]][i] ?? ["ask"], ...f })) } });
+const packOf = (...a: Parameters<typeof pack>) => clean({ v: 1, entries: [pack(...a)] })[0] as Sounds | undefined;
+const raw = (...a: Parameters<typeof pack>) => ({ ...pack(...a), sounds: pack(...a).sounds, author: { name: "", picture: "", official: false } }) as unknown as Sounds;
 
 const root = mkdtempSync(join(tmpdir(), "yonder-marketplace-"));
-const refused = async (e: Entry, why: RegExp, requests = 0) => {
+const sounds = join(root, "sounds");
+const refused = async (e: Theme, why: RegExp, requests = 0) => {
   asked.length = 0;
   const before = readdirSync(root).join();
   await assert.rejects(install(root, e, get), why);
   assert.equal(asked.length, requests, `the requests of ${e.id}: ${asked.join()}`);
   assert.equal(readdirSync(root).join(), before, `${e.id} saved nothing`);
+};
+const refusedPack = async (e: Sounds, why: RegExp, requests = 0) => {
+  asked.length = 0;
+  const before = readdirSync(sounds).join();
+  await assert.rejects(installSounds(sounds, e, get), why);
+  assert.equal(asked.length, requests, `the requests of ${e.id}: ${asked.join()}`);
+  assert.equal(readdirSync(sounds).join(), before, `${e.id} saved nothing, also no temporary folder`);
 };
 try {
   // The list: with no answer and no list from before, the error tells why. A good list stays for 10 minutes, and the
@@ -56,7 +106,7 @@ try {
   assert.equal(await list(async () => Response.json({ v: 2, entries: [] }), now + 30 * 60_000), all, "a list of another version does not replace the good list");
 
   // The form: an entry of a kind that the app does not know stays out, and so does an entry with an id of another form.
-  assert.equal(all.map((e) => e.id).join(), "heyyonder/yonder,heyyonder/dashboard,heyyonder/big,heyyonder/terminal,heyyonder/omarchy,heyyonder/playful,heyyonder/duet,heyyonder/grok-bot,heyyonder/muse,heyyonder/dots");
+  assert.equal(all.map((e) => e.id).join(), "heyyonder/yonder,heyyonder/dashboard,heyyonder/big,heyyonder/terminal,heyyonder/omarchy,heyyonder/playful,heyyonder/duet,heyyonder/grok-bot,heyyonder/muse,heyyonder/dots,heyyonder/yonder-sounds");
   assert.ok(!("repo" in all[0]), "a key that the app does not know stays out");
   const odd = (over: object) => clean({ v: 1, entries: [{ id: "a/b", kind: "theme", name: "B", theme: {}, ...over }] });
   assert.deepEqual([odd({}).length, odd({ id: "A/b" }).length, odd({ id: "a/b/c" }).length, odd({ id: "ab" }).length, odd({ kind: "plugin" }).length, odd({ theme: null }).length], [1, 0, 0, 0, 0, 0]);
@@ -66,7 +116,7 @@ try {
   assert.throws(() => clean({ entries: [] }), /a form that this Yonder does not know/);
 
   // A built-in theme downloads nothing and saves nothing.
-  const terminal = all.find((e) => e.id === "heyyonder/terminal")!;
+  const terminal = all.find((e) => e.id === "heyyonder/terminal")! as Theme;
   assert.equal(await install(root, terminal, get), "terminal");
   assert.deepEqual([asked.length, readdirSync(root).length, here(root, terminal)], [0, 0, "terminal"]);
 
@@ -114,6 +164,79 @@ try {
   await refused(entry("other/neon", [file("/themes/neon/theme.json")]), /You have a theme with the name neon already/);
   await refused(entry("other/terminal", [file("/themes/neon/theme.json")]), /This Yonder has a theme with the name terminal already/);
   console.log("ok: the Marketplace installs a good style, and a wrong hash, an address outside the repository, an own screen and an unknown kind save nothing");
+  // The length of a wav: the four files of the built-in pack, a LIST chunk of an odd size before the data, and no wav.
+  const real = (name: string) => wavSeconds(new Uint8Array(readFileSync(join(import.meta.dir, "../public/sounds/yonder", name))))!;
+  assert.ok(real("whoosh.wav") > 0.3 && real("whoosh.wav") < 3 && real("drip.wav") > 0.1 && real("drip.wav") < 2, "the built-in files have their real length");
+  assert.equal(Math.round(real("chime-up.wav") * 100), 40);
+  assert.deepEqual([wavSeconds(wav(0.5)), wavSeconds(wav(1, false)), wavSeconds(SOUND_FILES["/public/sounds/bells/text.wav"]), wavSeconds(new Uint8Array(0))], [0.5, 1, undefined, undefined]);
+
+  // The form of a pack: a pack passes only whole. A bad name, a bad hash, an unknown event, an event in two files or no
+  // file keeps the whole entry out.
+  const ding = file("/public/sounds/bells/ding.wav");
+  const dong = file("/public/sounds/bells/dong.wav");
+  assert.equal(packOf("heyyonder/bells", [ding, dong])?.sounds.files.map((f) => `${f.name}:${f.events}`).join(), "ding.wav:done,dong.wav:finish");
+  const bads: (ReturnType<typeof file> & { events?: string[] })[][] = [
+    [{ ...ding, name: "Ding.wav" }],
+    [{ ...ding, name: "../ding.wav" }],
+    [{ ...ding, name: "ding.mp3" }],
+    [{ ...ding, name: `${"a".repeat(41)}.wav` }],
+    [{ ...ding, sha256: "abc" }],
+    [{ ...ding, events: ["done", "party"] }],
+    [{ ...ding, events: [] }],
+    [ding, { ...dong, events: ["done"] }],
+    [ding, { ...dong, name: "ding.wav" }],
+    [],
+  ];
+  for (const bad of bads)
+    assert.equal(packOf("heyyonder/bells", bad), undefined, `a pack with ${JSON.stringify(bad.map((f) => [f.name, f.events]))} stays out`);
+
+  // The built-in pack downloads nothing and saves nothing.
+  mkdirSync(sounds);
+  const builtinPack = all.find((e) => e.id === "heyyonder/yonder-sounds")! as Sounds;
+  asked.length = 0;
+  assert.deepEqual([await installSounds(sounds, builtinPack, get), asked.length, readdirSync(sounds).length, here(root, builtinPack, sounds)], ["yonder", 0, 0, "yonder"]);
+  // A good pack downloads each file, and saves the pack with the events of each file.
+  const bells = packOf("heyyonder/bells", [ding, dong])!;
+  assert.equal(here(root, bells, sounds), undefined);
+  assert.equal(await installSounds(sounds, bells, get), "bells");
+  assert.deepEqual([asked.length, readdirSync(join(sounds, "bells")).sort().join(), here(root, bells, sounds)], [2, "ding.wav,dong.wav,pack.json", "bells"]);
+  assert.deepEqual(packs(sounds), [{ name: "bells", title: "bells", files: [{ name: "ding.wav", events: ["done"] }, { name: "dong.wav", events: ["finish"] }] }]);
+  // A new version takes the place of the old one, and leaves no temporary folder.
+  await installSounds(sounds, packOf("heyyonder/bells", [ding])!, get);
+  assert.deepEqual([readdirSync(sounds).join(), readdirSync(join(sounds, "bells")).sort().join()], ["bells", "ding.wav,pack.json"]);
+  // The preview of one file has the same checks, and saves nothing.
+  asked.length = 0;
+  assert.equal((await soundFiles(bells, get, "dong.wav")).get("dong.wav")?.length, SOUND_FILES["/public/sounds/bells/dong.wav"].length);
+  assert.equal(asked.length, 1);
+  await assert.rejects(soundFiles(packOf("heyyonder/bells", [{ ...ding, sha256: sha256("other") }])!, get, "ding.wav"), /does not match its hash/);
+
+  // A wrong file stops the install, also when it is the second file, and nothing is saved.
+  await refusedPack(packOf("heyyonder/wrong", [ding, { ...dong, sha256: sha256("other") }])!, /dong\.wav does not match its hash/, 2);
+  await refusedPack(packOf("heyyonder/wrong", [file("/public/sounds/bells/big.wav")])!, /larger than 1 MB/, 1);
+  await refusedPack(packOf("heyyonder/wrong", [file("/public/sounds/bells/text.wav")])!, /is not a wav/, 1);
+  await refusedPack(packOf("heyyonder/wrong", [ding, file("/public/sounds/bells/long.wav")])!, /longer than 30 seconds/, 2);
+  await refusedPack(packOf("heyyonder/gone", [file("/public/sounds/bells/gone.wav")])!, /GitHub answered 404/, 1);
+  // A bad name that skips the form of the list is refused by the install too.
+  await refusedPack(raw("heyyonder/wrong", [{ ...ding, name: "../../ding.wav" }]), /not in the repository of Yonder/);
+  // An address outside public/sounds/ of the repository of Yonder at a fixed commit is refused before each download.
+  for (const url of [
+    `https://example.com/public/sounds/bells/ding.wav`,
+    `https://raw.githubusercontent.com/other/yonder/${COMMIT}/public/sounds/bells/ding.wav`,
+    `${RAW}/dev/public/sounds/bells/ding.wav`,
+    `${RAW}/${COMMIT}/themes/bells/ding.wav`,
+    `${RAW}/${COMMIT}/public/sounds/../../themes/bells/ding.wav`,
+    `${RAW}/${COMMIT}/public/sounds/%2e%2e/%2e%2e/themes/bells/ding.wav`,
+    `${RAW}/${COMMIT}/public/sounds/bells/ding.wav`.replace("https:", "http:"),
+    `https://raw.githubusercontent.com@example.com/heyyonder/yonder/${COMMIT}/public/sounds/bells/ding.wav`,
+    "",
+  ])
+    await refusedPack(packOf("heyyonder/outside", [ding, { ...dong, url }])!, /not in the repository of Yonder/);
+  // Only the checked lane installs, and the name of a built-in pack or of a pack from another entry stays as it is.
+  await refusedPack({ ...bells, id: "heyyonder/later", lane: "reviewed" }, /not in the checked lane/);
+  await refusedPack(packOf("other/yonder", [ding])!, /This Yonder has a pack with the name yonder already/);
+  await refusedPack(packOf("other/bells", [ding])!, /You have a pack with the name bells already/);
+  console.log("ok: a good pack of sounds installs, and a bad name, an address outside public/sounds/, a wrong hash, a large, a long or a wrong file save nothing");
+
 } finally {
   server.stop(true);
   rmSync(root, { recursive: true, force: true });

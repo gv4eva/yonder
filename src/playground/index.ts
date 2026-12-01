@@ -250,6 +250,8 @@ export async function playFetch(input: RequestInfo | URL, init?: RequestInit): P
   if (p === "/ui" && !post) return screenFiles(p, url.search);
   if (p === "/canvas") return json(CANVAS);
   if (p === "/marketplace" && !post) return json(MARKET);
+  // The demo has no saved pack of sounds. The built-in pack comes from the page itself.
+  if (p === "/sounds") return json({ packs: [] });
   if (p === "/elsewhere") return json({ calls: [] });
   if (p === "/dictate") return json({ text: DICTATED });
   if (p === "/favicon") {

@@ -11,6 +11,7 @@ import { saved } from "./account";
 import { guard, guardedPost, isPeerRead, linkFetch, PEER_READ_MS, store, type Pairing } from "./link";
 import { word } from "./names";
 import { playground, playFetch, playSrc, playTool } from "./playground";
+import { BUILTIN, EVENTS, fileFor, packFor, type Pack, type SoundEvent } from "./sounds";
 
 // The address of each request on the wire of the relay (LOCAL in bridge/relay.ts): a phone and another computer name
 // the bridge with it, whatever its port.
@@ -34,10 +35,11 @@ export const haptic = (style: ImpactFeedbackStyle = "light") => phone && impactF
 // A short run of taps, one each `gap` ms: three rising taps start a call, three falling taps end it, and two taps close
 // an agent.
 export const haptics = (styles: ImpactFeedbackStyle[], gap = 110) => styles.forEach((s, i) => setTimeout(() => haptic(s), i * gap));
-// The sounds of the app, from public/: a soft water drip (our own, made in code) when the user marks an agent as done, and a soft
-// swish (Mixkit sound 3220, softened) when a new agent or a voice note leaves. The notch of the Mac plays the same whoosh
-// (src-tauri/wake/main.swift). The app decodes each sound once at the start and
-// plays it from memory, so it starts at the tap: an <audio> element was late. drip.wav has no silence at its start.
+// The sounds of the app (src/sounds.ts): each event plays the file of the pack of its choice, or nothing. The built-in pack
+// is in public/sounds/yonder/: a soft swish (Mixkit sound 3220, softened) when a new agent or a voice note leaves, a soft
+// water drip (our own, made in code) when the user marks an agent as done, and the two notes of a call. The notch of the
+// Mac plays public/whoosh.m4a (src-tauri/wake/main.swift). The app decodes each file once and plays it from memory, so it
+// starts at the tap: an <audio> element was late. drip.wav has no silence at its start.
 // The AudioContext is suspended when no sound plays. A running one renders silence all the time, and with the
 // background audio mode it keeps the iPhone app awake, which uses a lot of battery.
 const audio = new AudioContext();
@@ -65,24 +67,65 @@ if (!phone && "__TAURI_INTERNALS__" in window) {
 // (src/voice.ts), and the sound of a done agent glitches and comes late.
 let micAudio: AudioContext | undefined;
 export const shareAudio = (ctx: AudioContext) => void (micAudio = ctx);
-const sound = (src: string) => {
-  const buffer = fetch(src).then((r) => r.arrayBuffer()).then((b) => audio.decodeAudioData(b)).catch(() => null);
-  return () => {
-    const mic = micAudio?.state === "running" ? micAudio : undefined;
-    if (!mic) audio.resume().catch(() => {});
-    buffer.then((b) => {
-      if (!b) return void (mic || rest());
-      const ctx = mic ?? audio;
-      const s = ctx.createBufferSource();
-      s.buffer = b;
-      s.connect(ctx.destination);
-      if (!mic) (s.onended = () => (playing--, rest())), playing++;
-      s.start();
-    });
-  };
+// The packs that the bridge saved from the Marketplace (/sounds), kept for a start with no computer.
+let savedPacks: Pack[] = [];
+try {
+  savedPacks = JSON.parse(localStorage.getItem("soundPacks") ?? "[]");
+} catch {}
+export const soundPacks = () => [...Object.values(BUILTIN), ...savedPacks];
+export const loadSoundPacks = () =>
+  bridgeFetch("/sounds")
+    .then((r) => (r.ok ? r.json() : Promise.reject()))
+    .then((r: { packs?: Pack[] }) => (localStorage.setItem("soundPacks", JSON.stringify((savedPacks = r.packs ?? []))), warmSounds(), soundPacks()))
+    .catch(() => soundPacks());
+// The path of the file that plays an event, or nothing for Off. The bridge serves each file at /sounds/<pack>/<file>.
+export const soundPath = (event: SoundEvent, value = localStorage.getItem(`sound.${event}`)) => {
+  const pack = packFor(event, value, soundPacks());
+  return pack && `/sounds/${pack.name}/${fileFor(pack, event)!.name}`;
 };
-export const ding = sound("/drip.wav");
-export const whoosh = sound("/whoosh.m4a");
+// The decoded file of each path. A file of the built-in pack comes from the app itself. A phone app from before the pack
+// has no such file, and its web view can answer with the page in place of a 404, so a fetch or a decode that fails asks
+// the bridge, which has the file. A file that did not decode is tried again at the next play.
+const buffers = new Map<string, Promise<AudioBuffer | null>>();
+export function soundBuffer(path: string) {
+  let b = buffers.get(path);
+  if (!b) {
+    const own = Object.hasOwn(BUILTIN, path.split("/")[2]);
+    const load = (get: (path: string) => Promise<Response>) => get(path).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((bytes) => audio.decodeAudioData(bytes));
+    const far = () => load((p) => bridgeFetch(p));
+    b = (own ? load(fetch).catch(far) : far()).catch(() => (buffers.delete(path), null));
+    buffers.set(path, b);
+  }
+  return b;
+}
+// Plays a file from memory, on the AudioContext of the dictation when its microphone is open.
+export function playSound(path: string) {
+  const mic = micAudio?.state === "running" ? micAudio : undefined;
+  if (!mic) audio.resume().catch(() => {});
+  void soundBuffer(path).then((b) => {
+    if (!b) return void (mic || rest());
+    const ctx = mic ?? audio;
+    const s = ctx.createBufferSource();
+    s.buffer = b;
+    s.connect(ctx.destination);
+    if (!mic) (s.onended = () => (playing--, rest())), playing++;
+    s.start();
+  });
+}
+// Plays the sound of an event, or nothing for Off. Each place that plays a sound calls it.
+export const play = (event: SoundEvent) => {
+  const path = soundPath(event);
+  if (path) playSound(path);
+};
+// The sounds of the choice decode at the start, and again after each change of the choice or of the packs, so a play
+// starts at once, also the start tone of a dictation. A file of the bridge waits for the rest of this file.
+export function warmSounds() {
+  for (const e of EVENTS) {
+    const path = soundPath(e.id);
+    if (path) void soundBuffer(path);
+  }
+}
+setTimeout(warmSounds);
 // The spoken brief of the listen button of a conversation (src/App.tsx) plays on the same AudioContext. `holdAudio`
 // runs in the tap, because iOS starts sound only in a tap, and the brief comes from the bridge a moment later. It
 // returns the release. The brief plays with the silent switch on, and the side buttons change its volume.

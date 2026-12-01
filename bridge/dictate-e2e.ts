@@ -139,7 +139,7 @@ try {
     const blurred = await once();
     // The sound of a done agent plays on the AudioContext of the open microphone, not on the suspended one of the sounds.
     const made = window.__sources.length;
-    B.ding();
+    B.play("done");
     await wait(300);
     const dingOnMic = window.__sources.slice(made).some((c) => c.__mic);
     D.dropMic();

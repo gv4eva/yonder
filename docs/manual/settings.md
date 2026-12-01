@@ -40,6 +40,10 @@ another computer, read [Back up and move](backup.md).
 - **General › Face ID for the relay** (iPhone): away from the network of
   the computer, the computer answers only after Face ID.
 - **Appearance › Summaries** (on by default): off hides the Summary tab.
+- **Sounds**: the pack of each sound, as `sound.start`, `sound.send`,
+  `sound.done`, `sound.finish`, `sound.ask`, `sound.call-start` and
+  `sound.call-end` in `phone.json`. The value is the name of a pack, such
+  as `"yonder"`, or `"off"`. No key gives the default.
 - **Runtimes › Default profile**: the profile of each new agent on this
   computer.
 - **Runtimes › Claude Code**: **Default model**, and the model range in

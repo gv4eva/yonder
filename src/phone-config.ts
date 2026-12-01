@@ -1,5 +1,6 @@
-import { bridgeFetch, isPaired, phone, setPush } from "./bridge";
+import { bridgeFetch, isPaired, phone, setPush, warmSounds } from "./bridge";
 import { loadPairing, loadPairings, pickMac, switchPairing } from "./link";
+import { SOUND_KEYS } from "./sounds";
 
 // The settings of the phone that phone.json on the Mac also holds (/phone-config of the bridge), so that the user or a
 // Claude Code agent can change them on the Mac. The values are the strings of
@@ -12,7 +13,8 @@ import { loadPairing, loadPairings, pickMac, switchPairing } from "./link";
 // computer to forget the others, and other_computer then finds no computer.
 // `onboarded` is "on" when the Agent and the Look steps of the first run (src/Setup.tsx) ended or were skipped, once for each computer.
 // `push` is the Notifications switch of the iPhone (src/bridge.ts), so that an agent on the Mac can turn the pushes off.
-export const KEYS = ["ui", "theme", "chatFont", "chatSize", "summaryFont", "summarySize", "usageBar", "voiceProvider", "brainModel", "stt", "appsView", "onboarded", "push"];
+// `sound.<event>` is the pack of each sound (src/sounds.ts), kept where the screen in use is kept.
+export const KEYS = ["ui", "theme", "chatFont", "chatSize", "summaryFont", "summarySize", "usageBar", "voiceProvider", "brainModel", "stt", "appsView", "onboarded", "push", ...SOUND_KEYS];
 // phone.json at the last sync, to tell a change in the file from a change on this phone. Each computer has its own
 // phone.json, so a switch of the computer forgets it (PER_MAC in src/link.ts).
 const SEEN = "phoneConfigSeen";
@@ -63,25 +65,30 @@ async function sync() {
   }
   const next = Object.keys(patch).length ? await post(patch) : file;
   localStorage.setItem(SEEN, JSON.stringify(Object.fromEntries(KEYS.map((k) => [k, norm(next[k])]))));
-  if (changed) apply();
+  if (changed) (warmSounds(), apply());
 }
 
-// The Mac window follows `ui` of the file, so that `customize` with `use` of an agent also switches the screen of the Mac.
-// It reads only `ui` and never writes the file, so a pick on the Mac stays on the Mac until the file changes. Thus an
-// agent can switch the theme of the Mac.
-const MAC_SEEN = "macUiSeen";
-// True when the Mac takes `ui` of the file: it changed since the last pull, and the Mac shows another screen. The first
-// pull takes only a screen of the file, so the default in the file does not clear a pick of the Mac.
+// The Mac window follows `ui` and the sounds of the file, so that `customize` or `marketplace` with `use` of an agent also
+// switches the screen and the sounds of the Mac. It reads only these keys and never writes the file, so a pick on the
+// Mac stays on the Mac until the file changes. Thus an agent can switch the theme of the Mac.
+const FOLLOW = ["ui", ...SOUND_KEYS];
+const macSeen = (key: string) => (key === "ui" ? "macUiSeen" : `macSeen:${key}`);
+// True when the Mac takes a key of the file: it changed since the last pull, and the Mac has another value. The first
+// pull takes only a value of the file, so the default in the file does not clear a pick of the Mac.
 export const takeUi = (seen: string | null, ui: string | null, local: string | null) =>
   seen !== JSON.stringify(ui) && !(seen === null && ui === null) && local !== ui;
 async function follow() {
   const file = await bridgeFetch("/phone-config").then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
-  const ui = norm(file.ui);
-  const seen = localStorage.getItem(MAC_SEEN);
-  localStorage.setItem(MAC_SEEN, JSON.stringify(ui));
-  if (!takeUi(seen, ui, localStorage.getItem("ui"))) return;
-  ui === null ? localStorage.removeItem("ui") : localStorage.setItem("ui", ui);
-  apply();
+  let changed = false;
+  for (const key of FOLLOW) {
+    const value = norm(file[key]);
+    const seen = localStorage.getItem(macSeen(key));
+    localStorage.setItem(macSeen(key), JSON.stringify(value));
+    if (!takeUi(seen, value, localStorage.getItem(key))) continue;
+    value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value);
+    changed = true;
+  }
+  if (changed) (warmSounds(), apply());
 }
 
 // Syncs now, or once more after the sync that runs. `onChange` applies the values that came from the file.

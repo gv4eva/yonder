@@ -66,6 +66,8 @@ function timeline() {
 const loud = (bar: number) => ((bar * 0.88 + 0.12) / 1.8) ** 2;
 // The start chime plays for 400 ms, and the microphone hears it. A bar of VOICE after CHIME_MS is the voice of the
 // user, for call.log, so the log has a step for the first voice and for the orb.
+// shortcut: a call-start sound of a pack that is longer than 700 ms can count as the voice; use the length of the
+// decoded file when packs of the community come.
 const CHIME_MS = 700;
 const VOICE = 0.25;
 // A frame of only zeros is -180 dBFS, and a live microphone is never under DEAD. An iPhone with Walkie-talkie on can

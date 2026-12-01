@@ -13,6 +13,7 @@ import tools from "./tools.json";
 import voice from "./voice.json";
 import keys from "./keys.json";
 import appearance from "./appearance.json";
+import sounds from "./sounds.json";
 import marketplace from "./marketplace.json";
 import usage from "./usage.json";
 import feedback from "./feedback.json";
@@ -29,6 +30,6 @@ import superuser from "./superuser.json";
 // a phone app with an older screen draws a row only in the section of this schema. Move the rows when no phone app
 // in use holds a screen from before MOVED.
 export type Section = { id: string; name: string; icon: string; group?: number; only?: "phone" | "mac"; superuser?: boolean; home?: boolean; settings: Record<string, unknown>[] };
-export const SECTIONS = [agents, schedules, triggers, tools, marketplace, appearance, voice, keys, environment, general, account, usage, feedback, mcp, superuser] as Section[];
+export const SECTIONS = [agents, schedules, triggers, tools, marketplace, appearance, sounds, voice, keys, environment, general, account, usage, feedback, mcp, superuser] as Section[];
 // Each setting with the id of its section.
 export const SCHEMA = SECTIONS.flatMap((s) => s.settings.map((x) => ({ ...x, section: s.id })));

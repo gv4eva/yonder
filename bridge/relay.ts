@@ -50,16 +50,20 @@ const LOCAL = "http://127.0.0.1:7787";
 // the backup of the settings, on a computer with none (bridge/sync.ts). /access is the folder step of the first run.
 // /link and /link/start are the sheet and the start of a new task link (bridge/link.ts).
 // /setup-agent is the task "Customize Yonder" of a new user: it starts the agent that sets up the rest.
-// /marketplace is the list of the Marketplace and the install of a theme from it (bridge/marketplace.ts).
+// /marketplace is the list of the Marketplace and the install of a theme or a pack of sounds from it
+// (bridge/marketplace.ts). /sounds lists the saved packs, and /sounds/<pack>/<file> is one file of a pack (`pathOf`).
 // /panel is a panel of Claude Code, such as /mcp, as a card of the app (bridge/panel.ts). Another computer does not
 // get it: its keys go into a live session.
-const PATHS = new Set(["/mcp", "/token", "/car", "/grok-usage", "/claude-usage", "/commands", "/panel", "/favicon", "/log", "/awake", "/transcript", "/image", "/paste", "/file", "/video", "/calls", "/conversation", "/tool", "/summary", "/summaries", "/mods", "/steer", "/model", "/mode", "/talk", "/version", "/media", "/front", "/dictate", "/show", "/brain", "/voice", "/speak", "/subagents", "/clis", "/clis/terminal", "/logins", "/setup", "/tools", "/preview", "/phone-config", "/elsewhere", "/location", "/answer", "/permission", "/vault", "/vault/approve", "/canvas", "/shot", "/ui", "/agent-name", "/settings", "/sync", "/access", "/link", "/link/start", "/setup-agent", "/people", "/marketplace"]);
+const PATHS = new Set(["/mcp", "/token", "/car", "/grok-usage", "/claude-usage", "/commands", "/panel", "/favicon", "/log", "/awake", "/transcript", "/image", "/paste", "/file", "/video", "/calls", "/conversation", "/tool", "/summary", "/summaries", "/mods", "/steer", "/model", "/mode", "/talk", "/version", "/media", "/front", "/dictate", "/show", "/brain", "/voice", "/speak", "/subagents", "/clis", "/clis/terminal", "/logins", "/setup", "/tools", "/preview", "/phone-config", "/elsewhere", "/location", "/answer", "/permission", "/vault", "/vault/approve", "/canvas", "/shot", "/ui", "/agent-name", "/settings", "/sync", "/access", "/link", "/link/start", "/setup-agent", "/people", "/marketplace", "/sounds"]);
 // The paths that another computer can use: the tools, and the chat of an agent, which the Mac shows when the user opens an
 // agent of another computer (`/peer` in main.ts). The tools already let it start an agent there, so the chat gives it no
 // more power.
 // /claude-usage gives the title bar of the Mac the usage of the computer that its environment dropdown picks.
 // /image takes a picture that the user pastes or drops in the chat of an agent of this computer on the Mac. The tools
 // already let the other computer give an agent any task, so a saved picture gives it no more power.
+// The path in the sets above: each file of a pack of sounds counts as /sounds, and only in the form that the bridge
+// serves.
+const pathOf = (path: string) => (/^\/sounds\/[a-z0-9-]+\/[a-z0-9-]{1,40}\.wav$/.test(path) ? "/sounds" : path);
 const PEER_PATHS = new Set(["/version", "/mcp", "/conversation", "/summary", "/commands", "/subagents", "/tool", "/canvas", "/media", "/shot", "/favicon", "/claude-usage", "/image"]);
 // The paths of the keys in Swift of a phone: the car call and the watch (CarCall.swift), and the share sheet
 // (ShareViewController.swift). They have no Face ID, so they get only these, not the yes of an approval or 1Password.
@@ -543,7 +547,7 @@ export function connectRelay(
       res = Response.json(lan ? lanUrls(lan.port!) : []);
     } else if (!phone && peer && blocked(peer)) {
       res = new Response(`This computer does not let ${peer.name} reach it.`, { status: 403 });
-    } else if (target.origin !== LOCAL || !(own ? PATHS : phone ? CAR_PATHS : PEER_PATHS).has(target.pathname)) {
+    } else if (target.origin !== LOCAL || !(own ? PATHS : phone ? CAR_PATHS : PEER_PATHS).has(pathOf(target.pathname))) {
       res = new Response(phone ? "A phone cannot use this path." : "Another computer can only call the tools and read the chats.", { status: 403 });
     } else {
       // Another computer calls the tools as itself, never as an agent of this computer.
