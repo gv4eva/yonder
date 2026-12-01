@@ -8,7 +8,7 @@ restart.
 |---|---|
 | `config.json` | The settings of the computer: the workspaces, the profiles, the people, the model range, the permissions, the word for an agent, the name of the computer, the settings of each plugin (`plugins`), and the `port` and `token` of the bridge. |
 | `phone.json` | The settings of the phone, such as the theme and the fonts. |
-| `.env` | The keys, such as `XAI_API_KEY`, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` for Clef, and `YONDER_RELAY` for your own relay. |
+| `.env` | The keys, such as `XAI_API_KEY`, `OPENROUTER_API_KEY` for the speech models from OpenRouter, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` for Clef, and `YONDER_RELAY` for your own relay. |
 | `state.json` | The agents, the stars and the schedules. |
 | `keybindings.json` | The keys that you changed in **Settings › Keys** on the Mac, such as `"settingsKey": "cmd+k"`. A value is a shortcut (`ctrl+option+k`, `f13`), several shortcuts with commas, or `off`. |
 
@@ -47,6 +47,12 @@ another computer, read [Back up and move](backup.md).
 - **Appearance › Orb**: the orb of the talk button, as `orb` in
   `phone.json`. The value is the name of an orb, such as `"rings"` or
   `"calm"`. No key gives Rings.
+- **Voice › Speech to text** and **Voice › Text to speech**: the speech
+  model of each slot, as `stt` and `tts` in `phone.json`. No key, or
+  `""`, gives the default: Apple speech, and Grok voice. A model on the
+  computer has a short name, such as `"whisper"`, `"parakeet-v3"` or
+  `"kokoro"`. A model from OpenRouter names its entry, such as
+  `"heyyonder/whisper-large-v3@openrouter"`.
 - **Runtimes › Default profile**: the profile of each new agent on this
   computer.
 - **Runtimes › Claude Code**: **Default model**, and the model range in

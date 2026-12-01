@@ -56,5 +56,7 @@ the text of a message, and you send it as a chat:
 - On a Mac, the notch: tap the right ⌘ key, say the task, and tap again
   to send.
 - On Linux, Voxtype. On Windows, Windows + H.
+- More models, on the computer or from OpenRouter, in Settings ›
+  Marketplace › Speech ([Speech models](../manual/themes.md#speech-models)).
 
 [Local speech](local.md) tells more.

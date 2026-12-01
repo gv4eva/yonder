@@ -49,7 +49,7 @@ const MIND_ZIP = "https://github.com/heyyonder/the-mind/archive/refs/heads/main"
 
 // Kokoro: a free text to speech model of 82M parameters that runs on the CPU. The kokoro-tts CLI reads the model files
 // (337 MB) from KOKORO, and the skill (plugins/kokoro/) tells agents where they are.
-const KOKORO = join(HOME, ".local/share/kokoro");
+export const KOKORO = join(HOME, ".local/share/kokoro");
 const KOKORO_FILES = "https://github.com/nazdridoy/kokoro-tts/releases/download/v1.0.0";
 // Whisper: a speech to text model on this computer, for dictation and Walkie-talkie (bridge/dictate.ts). whisper-cli of
 // whisper.cpp, from Homebrew, runs the model. The model is large-v3-turbo, quantized to about 550 MB, in the first path of

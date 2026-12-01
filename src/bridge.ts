@@ -1,4 +1,5 @@
 // The app is one more MCP client of the bridge.
+import { serviceOf } from "./speech";
 import * as Sentry from "@sentry/react";
 import { useEffect, useState } from "react";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -614,12 +615,15 @@ export const STT = {
 let walkieOn = false;
 export const walkie = () => walkieOn;
 export const setWalkie = (on: unknown) => void (walkieOn = on === true);
-export const stt = (talk = false) => {
-  if (talk && walkie()) return "&stt=whisper";
-  const s = localStorage.getItem("stt");
-  // A call needs the words while the user talks, and whisper gives them only at the end, so a call keeps the default.
-  if (s === "whisper" && !talk) return "";
-  return s && s in STT ? `&stt=${s}` : "";
+// A speech model of the Marketplace at OpenRouter is a choice such as "heyyonder/whisper-large-v3@openrouter"
+// (src/speech.ts). `choice` is the model to use in place of the choice of the Settings, for Try it of the Marketplace.
+export const stt = (talk = false, choice?: string) => {
+  if (talk && walkie() && choice === undefined) return "&stt=whisper";
+  const s = choice ?? localStorage.getItem("stt");
+  // A call needs the words while the user talks, and whisper and OpenRouter give them only at the end, so a call keeps
+  // the default.
+  if ((s === "whisper" || serviceOf(s)) && !talk) return "";
+  return s && (s in STT || serviceOf(s)) ? `&stt=${encodeURIComponent(s)}` : "";
 };
 // The text of a whole sound in one part (bridge/dictate.ts). An answer of the bridge that is not OK is `final`: the same
 // sound again does not help. Any other error is the link, so the sound can go again.

@@ -1,7 +1,7 @@
 # Marketplace
 
 The Marketplace is the public list of yonder.so, with the things that a person adds to Yonder. Its kinds are the theme,
-the pack of sounds and the orb. The code: `bridge/marketplace.ts`, `src/Marketplace.tsx`, `src/look.ts`, `bridge/marketplace-check.ts`,
+the pack of sounds, the orb and the speech model. The code: `bridge/marketplace.ts`, `src/Marketplace.tsx`, `src/look.ts`, `bridge/marketplace-check.ts`,
 `bridge/marketplace-e2e.ts`. The install saves a theme with the code of the screens (`bridge/ui.ts`,
 [screens](screens.md)).
 
@@ -169,6 +169,74 @@ The code: `src/orbs.ts`, `src/Orb.tsx`, `orbs/`, `installOrb` in `bridge/marketp
 - **Each phone lists an orb, also the iPhone.** An orb is data.
 - Limit: the card of an orb that is not on the computer shows no orb until its page opens, because the list has no
   values. The orb does not show on CarPlay or on the watch, which draw their own call.
+
+## The speech models
+
+The code: `src/speech.ts`, `bridge/speech.ts`, `speechOf` in `bridge/marketplace.ts`, the OpenRouter source in
+`bridge/dictate.ts`, `/speak` in `bridge/main.ts`, `Try` in `src/Marketplace.tsx`, the rows Speech to text and Text to
+speech in `src/Settings.tsx`, and `bridge/speech-e2e.ts` (#117).
+
+- **The code, not the list, decides where a sound or a text goes and which key it sends (`SERVICES`).** Each source id
+  has a fixed address and a fixed key name in the bridge: `openrouter` is `https://openrouter.ai/api/v1` with
+  `OPENROUTER_API_KEY`, and `xai` is `https://api.x.ai/v1` with `XAI_API_KEY`. The list gives only a model id of
+  `^[a-z0-9-]+/[a-z0-9.:-]+$`, and a source with another id or a model id of another form drops. So a changed list cannot
+  send a key or a sound to another server.
+- **A choice names the entry and the source, never the model (`<entry>@openrouter`).** The bridge takes the model id from
+  its own copy of the list. So a page, a phone or an agent cannot send a sound to a model that the list does not have.
+- **A local source passes only for an entry whose program the app knows (`LOCAL`).** Whisper large v3 is the Whisper
+  tool, Parakeet v3 is `yonder-parakeet`, and Kokoro is the Kokoro tool. The install is the code of the Tools section, so
+  no command comes from the list, and the program gets no new rights. Parakeet has no tool: it runs only on a Mac that
+  builds its helper, and elsewhere its row says "Not available".
+- **A source that is ready is the install.** A local program that is here, or the key of a service in `.env`, makes the
+  source ready, and each ready source is a choice of its slot in Settings › Voice. The app keeps no second list of the
+  installed speech models, so no list can say "installed" for a program that is gone.
+- **The choice of each slot is `stt` and `tts` of phone.json, where `stt` was.** So the phones of a computer share it,
+  and the `marketplace` tool sets it. The Mac window follows both keys of the file, as it follows the orb. `""` is the
+  default of each slot, Apple speech and Grok voice, as before. A local source keeps its value of before, such as
+  `whisper` or `parakeet-v3`, so an older app still knows it, and an older app takes a choice that it does not know as
+  the default. The first pull of the Mac window does not take `stt`, because the file can hold the pick of a phone from
+  before the Mac followed it. After it, a pick on a phone also changes the Mac window, as for the orb. Limit: a pick in
+  the Mac window stays in the Mac window, as for the screen in use.
+- **The screen sends the choice with each request**, `&stt=` of a dictation and `tts` of `/speak`, as `stt` did before.
+  So a phone that uses its own recognizer knows that a model of the computer is picked, and sends its sound there.
+- **The rows of Settings › Voice keep the models of before that the list does not have:** Soniox, Deepgram, Parakeet v2
+  and ultra, and "Apple on the Mac" on the phone. So no pick of before is lost.
+- **A model from OpenRouter gives the words only at the end.** OpenRouter takes one file for each request, so the bridge
+  gathers the parts and sends one WAV, as for whisper.cpp. A call needs the words while the user talks, so a call keeps
+  the default, as for whisper. Parakeet v3 is `live` on this Mac, and not from OpenRouter.
+- **The request form of OpenRouter is the form that made the samples of yonder.so:** JSON with the sound in base64
+  (`input_audio`), and JSON with `input`, `voice` and `response_format: "wav"` for a voice. The pages of the API
+  reference answered 404 when this was built.
+- **A voice that the bridge does not know fails, and never falls back to xAI.** So a text never goes to a service that
+  the user did not pick. The fallback of a staff account to yonder.so (`briefOf`) runs only for the default voice, so
+  Kokoro and OpenRouter keep their promise of where the text goes.
+- **The key field writes the line with `setEnvLine`, as the secret field of a plugin does.** The page sends the source
+  id, and the bridge picks the name of the line, so a page cannot write another line of `.env`. A key of two lines is
+  refused. The field shows only "Set", and the bridge never gives a key back. A phone sends the key to the computer
+  through the relay, encrypted.
+- **The `marketplace` tool never writes a key.** An agent must not handle a secret of the user. It says where the user
+  types the key.
+- **Use of a speech model needs no "Keep X?".** A slot shows nothing to keep, and Use of the other model goes back.
+- **The logo and the sample come only from `yonder.so/marketplace/logos/` and `/samples/`.** A logo or a sample of
+  another address drops, and the entry stays, because Kokoro has no logo. The logo is a mask, so it takes the color of
+  the text in both looks. The sample plays through the bridge (`/marketplace?sample=`), with 1 MB at most, so the screen
+  asks no other server.
+- **Try it uses the code of the slot.** Speech to text records with the dictation of the app and the picked source, so
+  Try it tests the same path as a voice note. A source that is not ready shows the sample of the list.
+- **A voice answers in a form that fits one frame of the relay (1 MiB).** A WAV has 48 KB for each second, so a brief of
+  more than about 20 seconds would not reach a phone. Kokoro writes an MP3 (about 8 KB for each second, with no other
+  program), and on macOS `afconvert` makes an AAC file of the WAV of OpenRouter (about 9 KB for each second). Each web
+  view decodes both. `bridge/speech-e2e.ts` gets a brief of Kokoro of about a minute on a fake phone through the relay.
+- **`/speak` and `/dictate` have no idle limit.** Kokoro and OpenRouter make the whole sound before they answer, and
+  Kokoro took 11 seconds for a brief of a minute, more than the 10 seconds of the server.
+- shortcut: each model of OpenRouter speaks with Kore, a voice of Gemini, because the list gives no voice; add a voice
+  to the source of the list when a model of another maker comes.
+- Limit: Whisper large v3 on this computer is the Whisper tool, which installs large-v3-turbo of about 0.55 GB, not the
+  3.1 GB of the list.
+- Limit: OpenRouter gets one file for each voice note, so a very long note can be larger than OpenRouter takes.
+- Limit: Kokoro makes the whole sound before it plays, so a long brief waits.
+- Limit: on Linux and Windows the voice of OpenRouter stays a WAV, so a brief of more than about 20 seconds reaches only
+  the window of the computer there.
 
 ## The shells
 

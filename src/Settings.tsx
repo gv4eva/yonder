@@ -36,7 +36,8 @@ import { syncPhoneConfig } from "./phone-config";
 import { enterPlayground, leavePlayground, playground } from "./playground";
 import { ScreenSettings } from "./Looks";
 import { Marketplace } from "./Marketplace";
-import { shown } from "./look";
+import { loadMarket, shown, type Market } from "./look";
+import { choiceOf } from "./speech";
 import { type Section, type Setting, yonder } from "./api";
 import { SCHEMA, SECTIONS } from "../bridge/settings/index";
 import { elsewhere, hidden as hiddenNow, reach, setHidden } from "./elsewhere";
@@ -748,6 +749,31 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
     localStorage.setItem("stt", m);
     syncPhoneConfig();
   };
+  const [ttsModel, setTtsModel] = useState(() => localStorage.getItem("tts") ?? "");
+  const chooseTts = (m: string) => {
+    setTtsModel(m);
+    localStorage.setItem("tts", m);
+    syncPhoneConfig();
+  };
+  // The speech models of the Marketplace (src/speech.ts): each source of a model that is ready on this computer is one
+  // choice of its slot. A source at a service shows its name after the model.
+  const [speech, setSpeech] = useState<Market>();
+  // The Marketplace in the same Settings can change a choice, so the section reads both again when it opens.
+  useEffect(() => {
+    if (section !== "voice") return;
+    setSttModel(localStorage.getItem("stt") ?? "");
+    setTtsModel(localStorage.getItem("tts") ?? "");
+    loadMarket().then(setSpeech, () => {});
+  }, [section]);
+  // The choice in use stays as one item also when it is not ready, such as an OpenRouter model with no key.
+  const slotOptions = (slot: string, now: string) =>
+    (speech?.entries ?? []).flatMap((e) =>
+      e.kind === "speech" && e.speech.slot === slot
+        ? e.speech.sources
+            .filter((x) => speech?.speech?.[e.id]?.[x.id] === "" || choiceOf(e.id, x.id) === now)
+            .map((x) => ({ value: choiceOf(e.id, x.id) ?? "", label: x.id === "openrouter" ? `${e.name} · OpenRouter` : e.name }))
+        : [],
+    );
   const chooseMic = (id: string) => {
     setMic(id);
     localStorage.setItem("mic", id);
@@ -2163,25 +2189,39 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           )}
         </div>
         <p className="page-note">Add the key of a provider to ~/.config/yonder/.env, or install a voice plugin in Plugins.</p>
-        {/* The speech to text of the dictation and of the Claude call: the speech model of Apple, Parakeet on a Mac that
-            has its helper, whisper.cpp, or a model of the cloud whose key is in .env. `parakeet` in `keys` stands for the
-            three Parakeet models. Apple is "apple" in the dropdown, because a menu item with an empty value is no choice.
-            On the phone, the empty choice is the recognizer of the phone, and each other choice sends the sound to the
-            computer. "mac" is only for the phone: on the Mac, which gets it through phone.json, it shows as Apple. */}
-        <h2 className="page-section">Speech to text</h2>
+        {/* The two slots of speech. Speech to text is for the dictation and the Claude call: each speech model of the
+            Marketplace that is ready here, then the models of before that it does not list: Parakeet on a Mac that has its
+            helper, or a model of the cloud whose key is in .env. `parakeet` in `keys` stands for the Parakeet models. The
+            default is "apple" in the dropdown, because a menu item with an empty value is no choice. On the phone, the
+            empty choice is the recognizer of the phone, and each other choice sends the sound to the computer. "mac" is
+            only for the phone: on the Mac, which gets it through phone.json, it shows as the default. Text to speech is
+            the voice of the listen button: Grok voice, the default, and each voice of the Marketplace that is ready here.
+            A choice that the list does not give now, such as an OpenRouter model with no key, stays as one item. */}
+        <h2 className="page-section">Speech</h2>
         <div className="group">
           <div className="row">
-            <span>Model</span>
+            <span>Speech to text</span>
             <Dropdown
               value={!sttModel || (sttModel === "mac" && !phone) ? "apple" : sttModel}
               onChange={(m) => chooseStt(m === "apple" ? "" : m)}
-              options={Object.entries(STT)
-                .filter(([value]) => !value || ((phone || value !== "mac") && hasVoiceKey(value.split("-")[0])))
-                .map(([value, label]) => ({ value: value || "apple", label: !value && phone ? "On the phone" : label }))}
+              options={[
+                ...slotOptions("stt", sttModel),
+                ...Object.entries(STT).filter(([value]) => !value || value === sttModel || ((phone || value !== "mac") && hasVoiceKey(value.split("-")[0]))).map(([value, label]) => ({ value, label })),
+              ]
+                .map((o) => ({ value: o.value || "apple", label: !o.value ? (android && phone ? "On the phone" : "Apple speech") : o.label }))
+                .filter((o, i, all) => (o.value !== "mac" || phone) && all.findIndex((x) => x.value === o.value) === i)}
+            />
+          </div>
+          <div className="row">
+            <span>Text to speech</span>
+            <Dropdown
+              value={ttsModel || "xai"}
+              onChange={(m) => chooseTts(m === "xai" ? "" : m)}
+              options={[{ value: "", label: "Grok voice" }, ...slotOptions("tts", ttsModel)].map((o) => ({ ...o, value: o.value || "xai" })).filter((o, i, all) => all.findIndex((x) => x.value === o.value) === i)}
             />
           </div>
         </div>
-        <p className="page-note">{phone ? "For dictation and Claude calls. Each model but On the phone runs on the computer." : "For dictation and Claude calls."}</p>
+        <p className="page-note">Get more models in Settings › Marketplace.</p>
         {/* Walkie-talkie and its own speech model (bridge/settings/voice.json). */}
         <SchemaRows schema={schema} section="voice" onSet={setOne} />
         <div className="group">

@@ -6,24 +6,30 @@
 // Install of a pack or an orb uses it at once with "Keep X?", and Back goes back to the choice before it. An entry that
 // the computer has says Use, also a built-in one: nothing downloads. A yonder://marketplace link opens the page of an
 // entry (`entry`), and never installs.
+// A speech model shows the logo of its maker, and its page has "Where it runs" (each source, with the key field of a
+// service) and "Try it" (src/speech.ts, bridge/speech.ts).
 import { useEffect, useRef, useState } from "react";
-import type { Entry, Orb as OrbEntry, Sounds } from "../bridge/marketplace";
+import type { Entry, Orb as OrbEntry, Sounds, Source, Speech } from "../bridge/marketplace";
 import { yonder } from "./api";
 import { useSwipeBack } from "./App";
-import { android, loadOrbs, loadSoundPacks, openLink, orbs, phone, playSound, soundPacks, warmSounds } from "./bridge";
+import { android, bridgeFetch, decodeAudio, loadOrbs, loadSoundPacks, openLink, orbs, phone, playSound, say, soundPacks, warmSounds } from "./bridge";
+import { dictate, type Dictation } from "./dictate";
 import { Icon } from "./icons";
-import { installOrb, installPack, installTheme, loadMarket, lookId, orbValues, pickScreen, preview, SAMPLES, useLook, type Market } from "./look";
+import { installOrb, installPack, installSpeech, installTheme, loadMarket, lookId, orbValues, pickScreen, preview, SAMPLES, setKey, useLook, type Market } from "./look";
 import { colorsOf, Swatch } from "./Looks";
 import { Orb } from "./Orb";
 import { BUILTIN as ORBS, orbFor, type OrbValues } from "./orbs";
 import { syncPhoneConfig } from "./phone-config";
 import { BUILTIN, EVENTS, fileFor, packInUse, usePack } from "./sounds";
+import { choiceOf, LOCAL, SERVICE, SOURCES } from "./speech";
+import { saved } from "./account";
 
-const own = (e: Entry) => (e.kind === "theme" ? Object.hasOwn(SAMPLES, e.theme.builtin) : e.kind === "orb" ? Object.hasOwn(ORBS, e.orb.builtin) : Object.hasOwn(BUILTIN, e.sounds.builtin));
+const own = (e: Entry) =>
+  e.kind === "theme" ? Object.hasOwn(SAMPLES, e.theme.builtin) : e.kind === "orb" ? Object.hasOwn(ORBS, e.orb.builtin) : e.kind === "sounds" && Object.hasOwn(BUILTIN, e.sounds.builtin);
 // The iPhone lists a theme that is not built in only when it is a style: an app of the App Store downloads no page. An
 // orb is data, so each phone lists it.
 const listed = (e: Entry) => e.kind !== "theme" || own(e) || android || !phone || !(e.theme.screen || e.theme.files.some((f) => f.name === "page.html"));
-const KINDS = { theme: "Themes", sounds: "Sounds", orb: "Orbs" };
+const KINDS = { theme: "Themes", sounds: "Sounds", orb: "Orbs", speech: "Speech" };
 const value = (key: string) => localStorage.getItem(key);
 // Sets each key of a choice (the sounds or the orb), or the default for null, and gives the values before, for Back. A
 // pack or an orb on trial does not go to phone.json until Keep.
@@ -49,7 +55,9 @@ const bothLooks = (e: Entry) => e.pictures.some(isDark) && e.pictures.some((p) =
 // bar, the Dynamic Island and the home bar go over it, each sized as a part of the width of the picture (src/app.css).
 // An entry with no picture, as in the demo, shows the swatch of its built-in theme.
 // A pack with no picture shows a speaker, and an orb shows itself, with a soft voice on its page (`live`).
+// A speech model shows the logo of its maker, or a microphone.
 function Shot({ e, src, orb, live }: { e: Entry; src?: string; orb?: OrbValues; live?: boolean }) {
+  if (e.kind === "speech") return e.speech.logo ? <Logo url={e.speech.logo} className="market-model" /> : <Icon name="mic" size={phone ? 24 : 40} />;
   if (!src && e.kind === "sounds") return <Icon name="volume" size={phone ? 24 : 40} />;
   if (!src && e.kind === "orb") return orb ? <span className="market-orb"><Orb listening={!!live} levels={soft} values={orb} /></span> : null;
   if (!src) return e.kind === "theme" && own(e) ? <Swatch colors={colorsOf(SAMPLES[e.theme.builtin])} dark={appLook() === "dark"} /> : null;
@@ -74,13 +82,80 @@ function Shot({ e, src, orb, live }: { e: Entry; src?: string; orb?: OrbValues; 
 // A soft voice that comes and goes, for the orb on the page of an orb.
 const soft = () => ({ mic: 0.015 + 0.012 * Math.sin(performance.now() / 450) });
 
+// The logo of a maker is a mask, so it takes the color of the text in both looks, as on yonder.so.
+const Logo = ({ url, className }: { url: string; className: string }) => <i className={className} style={{ ["--src" as string]: `url("${url}")` }} />;
+
+// The author of an entry, or the maker of a speech model with its logo.
 function Author({ e }: { e: Entry }) {
+  if (e.kind === "speech")
+    return (
+      <span className="market-by">
+        {e.speech.logo && <Logo url={e.speech.logo} className="market-maker" />}
+        {e.speech.maker}
+      </span>
+    );
   return (
     <span className="market-by">
       {e.author.picture && <img src={e.author.picture} alt="" draggable={false} />}
       {e.author.name}
       {e.author.official && <Icon name="check" size={14} />}
     </span>
+  );
+}
+
+// Try it of a speech model. Speech to text records a sentence with the dictation of the app, and shows the text of the
+// picked source. Text to speech speaks the text of the field with the picked source. A source that is not ready shows
+// the sample of the list, through the bridge: the text that the model wrote from a recording of SENTENCE, or its sound.
+const SENTENCE = "Start an agent in the landing project and make the hero shorter.";
+function Try({ e, choice, ready, onError }: { e: Speech; choice: string; ready: boolean; onError: (e: unknown) => void }) {
+  const [text, setText] = useState("");
+  const [words, setWords] = useState(SENTENCE);
+  const [busy, setBusy] = useState(false);
+  const [listening, setListening] = useState(false);
+  const rec = useRef<Dictation>(undefined);
+  const sample = `/marketplace?sample=${encodeURIComponent(e.id)}`;
+  useEffect(() => () => rec.current?.cancel(), []);
+  useEffect(() => {
+    setText("");
+    if (!ready && e.speech.slot === "stt" && e.speech.sample) void bridgeFetch(sample).then((r) => (r.ok ? r.text() : "")).then((t) => setText(t.trim()), () => {});
+  }, [e.id, choice, ready]);
+  if (e.speech.slot === "tts") {
+    const speak = async () => {
+      const r = ready
+        ? await bridgeFetch("/speak", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: words, voice: saved()?.account.voice || "liora", tts: choice }) })
+        : await bridgeFetch(sample);
+      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? `The bridge answered ${r.status}.`);
+      say(await decodeAudio(await r.arrayBuffer()), () => {});
+    };
+    return (
+      <div className="market-try">
+        <input value={words} readOnly={!ready} onChange={(ev) => setWords(ev.target.value)} aria-label="The text to speak" />
+        <button className="market-play" disabled={busy || (!ready && !e.speech.sample) || !words.trim()} aria-label="Speak the text" onClick={() => (setBusy(true), speak().catch(onError).finally(() => setBusy(false)))}>
+          <Icon name="play" size={14} />
+        </button>
+      </div>
+    );
+  }
+  const tap = async () => {
+    const now = rec.current;
+    rec.current = undefined;
+    if (!now) {
+      setListening(true);
+      rec.current = await dictate((t) => setText(t), (m) => (onError(new Error(m)), (rec.current = undefined), setListening(false)), undefined, choice).catch((x) => (setListening(false), Promise.reject(x)));
+      return;
+    }
+    setListening(false);
+    setBusy(true);
+    const out = await now.stop().finally(() => setBusy(false));
+    setText(typeof out === "string" ? out : "");
+  };
+  return (
+    <div className="market-try">
+      <button className="market-play" disabled={!ready || busy} aria-label={listening ? "Stop" : "Say a sentence"} onClick={() => (setText(""), tap().catch(onError))}>
+        <Icon name={listening ? "stop" : "mic"} size={14} />
+      </button>
+      <p>{busy ? "…" : text}</p>
+    </div>
   );
 }
 
@@ -100,6 +175,9 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
   const [seen, setSeen] = useState<Record<string, OrbValues>>({});
   // The pack or the orb that an install uses now, with the choice before it, until Keep, Back or 30 seconds.
   const [keep, setKeep] = useState<{ name: string; before: Record<string, string | null> }>();
+  // The source that the person picked on the page of each speech model, and the draft of a key.
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const [draft, setDraft] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // The look of the pictures of an entry: first the look of the app, and the person can show the other look.
   const [look, setLook] = useState(appLook);
@@ -107,10 +185,10 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
   const edge = useSwipeBack(() => setOpen(""));
   const fail = (e: unknown) => setError((e as Error).message);
   useEffect(() => void loadMarket().then(setMarket, fail), []);
-  useEffect(() => (setTold(false), setAt(0), setError(""), setLook(appLook())), [open]);
+  useEffect(() => (setTold(false), setAt(0), setError(""), setLook(appLook()), setDraft("")), [open]);
 
   const inUse = lookId().split("@")[0];
-  const screenOf = (e: Entry) => (own(e) ? (e.kind === "sounds" ? e.sounds.builtin : e.kind === "orb" ? e.orb.builtin : e.theme.builtin) : market?.here[e.id]);
+  const screenOf = (e: Entry) => (own(e) ? (e.kind === "sounds" ? e.sounds.builtin : e.kind === "orb" ? e.orb.builtin : e.kind === "theme" ? e.theme.builtin : undefined) : market?.here[e.id]);
   const orbOf = (e: Entry) => (e.kind === "orb" ? (orbs().find((o) => o.name === screenOf(e))?.values ?? seen[e.id]) : undefined);
   // The page of an orb that this computer does not have gets its values from the bridge, which checks them.
   useEffect(() => {
@@ -162,6 +240,44 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
       .catch(fail)
       .finally(() => setBusy(""));
   };
+  // A speech model: the state of each source (states in bridge/speech.ts), and the source of the page: the one that the
+  // person picked, else the one in use, else the first that is ready, else the first.
+  const statesOf = (e: Speech) => market?.speech?.[e.id] ?? {};
+  const inUseOf = (e: Speech) => e.speech.sources.find((x) => statesOf(e)[x.id] === "" && choiceOf(e.id, x.id) === (value(e.speech.slot) ?? ""));
+  const sourceOf = (e: Speech): Source =>
+    e.speech.sources.find((x) => x.id === picked[e.id]) ?? inUseOf(e) ?? e.speech.sources.find((x) => statesOf(e)[x.id] === "") ?? e.speech.sources[0];
+  const reload = () => loadMarket().then(setMarket);
+  // Use makes the model of the source the choice of its slot at once, with no question: a choice of a slot shows
+  // nothing to keep. Install gets the program of the local source with the code of the Tools section, in the
+  // background, and uses it when it is ready.
+  const useSpeech = (e: Speech) => {
+    const choice = choiceOf(e.id, sourceOf(e).id) ?? "";
+    setChoice({ [e.speech.slot]: choice });
+    setMarket((m) => m && { ...m });
+  };
+  const getSpeech = (e: Speech) => {
+    if (statesOf(e)[sourceOf(e).id] === "") return useSpeech(e);
+    setError("");
+    setBusy(e.id);
+    void installSpeech(e.id)
+      .then(async () => {
+        for (let n = 0; n < 300; n++) {
+          await new Promise((r) => setTimeout(r, 2000));
+          const m = await loadMarket();
+          setMarket(m);
+          const st = m.speech?.[e.id]?.local;
+          if (st === "") return useSpeech(e);
+          if (st !== "busy") throw new Error(`The install of ${e.name} did not finish. Settings › Plugins shows the error.`);
+        }
+      })
+      .catch(fail)
+      .finally(() => setBusy(""));
+  };
+  const saveKey = (source: string) => {
+    if (!draft.trim()) return;
+    setDraft("");
+    void setKey(source, draft).then(reload).catch(fail);
+  };
   // The play button of a sound: the file on this computer, else the file through the bridge, with the checks of an
   // install and no save.
   const listen = (e: Sounds, event: string) => {
@@ -172,6 +288,7 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
   // Install shows the theme live, and Keep of the bar uses it. A theme that the app does not have comes from the bridge
   // first, which checks each file. Use shows a theme that is already on the computer at once.
   const get = (e: Entry) => {
+    if (e.kind === "speech") return getSpeech(e);
     if (e.kind === "sounds") return getPack(e);
     if (e.kind === "orb") return getOrb(e);
     const screen = screenOf(e);
@@ -184,6 +301,15 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
       .finally(() => setBusy(""));
   };
   const button = (e: Entry) => {
+    if (e.kind === "speech") {
+      const st = statesOf(e)[sourceOf(e).id];
+      const on = st === "" && inUseOf(e) === sourceOf(e);
+      return (
+        <button className={on ? "market-get" : "market-get primary"} disabled={on || !!busy || (st !== "" && st !== "install")} onClick={() => get(e)}>
+          {busy === e.id || st === "busy" ? "…" : on ? "In use" : st === "install" ? "Install" : "Use"}
+        </button>
+      );
+    }
     const screen = screenOf(e);
     const pack = e.kind === "sounds" && packOf(screen);
     const on = pack ? packInUse(pack, value, soundPacks()) : e.kind === "orb" ? screen === orbFor(value("orb"), orbs()).name : e.kind === "theme" && screen === inUse;
@@ -196,7 +322,7 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
   // The task names the entry only by its id, which has no free text, so a list cannot put its own words into a task.
   const tell = (e: Entry) => {
     setTold(true);
-    yonder.mice.start(`Install the ${e.kind === "sounds" ? "sound pack" : e.kind === "orb" ? "orb" : "theme"} ${e.id} from the Yonder Marketplace with the marketplace tool of Yonder, and use it.`).catch((x) => (setTold(false), fail(x)));
+    yonder.mice.start(`Install the ${e.kind === "sounds" ? "sound pack" : e.kind === "orb" ? "orb" : e.kind === "speech" ? "speech model" : "theme"} ${e.id} from the Yonder Marketplace with the marketplace tool of Yonder, and use it.`).catch((x) => (setTold(false), fail(x)));
   };
 
   const all = (market?.entries ?? []).filter(listed);
@@ -254,7 +380,7 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
               <h1 className="page-title">{one.name}</h1>
             </div>
             <div className="market-entry">
-              {one.kind === "orb" && one.pictures.length === 0 && (
+              {(one.kind === "orb" || one.kind === "speech") && one.pictures.length === 0 && (
                 <div className="market-gallery">
                   <span className="market-pv">
                     <Shot e={one} orb={orbOf(one)} live />
@@ -328,6 +454,39 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
                       </li>
                     ))}
                   </ul>
+                )}
+                {one.kind === "speech" && (
+                  <>
+                    <h3 className="market-head">Where it runs</h3>
+                    <div className="market-sources" role="radiogroup" aria-label="Where it runs">
+                      {one.speech.sources.map((x) => {
+                        const st = statesOf(one)[x.id];
+                        return (
+                          <button key={x.id} role="radio" aria-checked={sourceOf(one) === x} onClick={() => (setPicked((p) => ({ ...p, [one.id]: x.id })), setDraft(""))}>
+                            <i />
+                            {x.id === "local" && LOCAL[one.id]?.mac ? "This Mac" : SOURCES[x.id]}
+                            <span>{st === "key" ? "Needs a key" : st === "install" && x.gb ? `${x.gb} GB` : st === "busy" ? "…" : st === "none" ? "Not available" : ""}</span>
+                          </button>
+                        );
+                      })}
+                      {/* The key of a service goes into .env of the computer. The field shows only whether a key is set. */}
+                      {SERVICE.includes(sourceOf(one).id) && (
+                        <input
+                          className="market-key"
+                          type="password"
+                          value={draft}
+                          placeholder={statesOf(one)[sourceOf(one).id] === "key" ? `${SOURCES[sourceOf(one).id]} key` : "Set"}
+                          aria-label={`${SOURCES[sourceOf(one).id]} key`}
+                          autoComplete="off"
+                          onChange={(ev) => setDraft(ev.target.value)}
+                          onBlur={() => saveKey(sourceOf(one).id)}
+                          onKeyDown={(ev) => ev.key === "Enter" && ev.currentTarget.blur()}
+                        />
+                      )}
+                    </div>
+                    <h3 className="market-head">Try it</h3>
+                    <Try key={one.id} e={one} choice={choiceOf(one.id, sourceOf(one).id) ?? ""} ready={statesOf(one)[sourceOf(one).id] === ""} onError={fail} />
+                  </>
                 )}
                 {one.can.length > 0 && (
                   <dl>

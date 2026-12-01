@@ -1,5 +1,5 @@
 // The Marketplace (docs/wiki/marketplace.md): the public list of yonder.so, and the install of a theme, a pack of sounds
-// or an orb from it. The screen reads the list at /marketplace of the bridge (bridge/main.ts), and the agents read it with the marketplace
+// or an orb from it. A speech model installs and runs in bridge/speech.ts. The screen reads the list at /marketplace of the bridge (bridge/main.ts), and the agents read it with the marketplace
 // tool. The bridge asks yonder.so only for the list, and sends nothing about the user. Check this file with
 // `bun bridge/marketplace-check.ts`.
 import { createHash } from "node:crypto";
@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import { join } from "node:path";
 import { BUILTIN, EVENTS, type Pack } from "../src/sounds";
 import { badOrb, BUILTIN as ORBS, readOrb, type OrbFile, type OrbValues } from "../src/orbs";
+import { LOCAL, MODEL, SOURCES, type SourceId } from "../src/speech";
 import { read, SAMPLES, take } from "./ui";
 
 type File = { name: string; url: string; sha256: string };
@@ -15,7 +16,11 @@ type File = { name: string; url: string; sha256: string };
 export type Theme = Common & { kind: "theme"; theme: { builtin: string; screen: boolean; files: File[] } };
 export type Sounds = Common & { kind: "sounds"; sounds: { builtin: string; files: (File & { events: string[] })[] } };
 export type Orb = Common & { kind: "orb"; orb: { builtin: string; files: File[] } };
-export type Entry = Theme | Sounds | Orb;
+// A speech model: its slot, its maker with a logo, whether it gives the words while the user talks, the sources that
+// this app knows, and a sample (src/speech.ts).
+export type Source = { id: SourceId; gb?: number; model?: string };
+export type Speech = Common & { kind: "speech"; speech: { slot: "stt" | "tts"; maker: string; logo: string; live: boolean; sources: Source[]; sample: string } };
+export type Entry = Theme | Sounds | Orb | Speech;
 type Common = {
   id: string;
   name: string;
@@ -45,6 +50,11 @@ export const WAV = /^[a-z0-9-]{1,40}\.wav$/;
 const MAX_BYTES = 1_000_000;
 const MAX_SECONDS = 30;
 const SHA = /^[0-9a-f]{64}$/;
+// The logo and the sample of a speech model come only from yonder.so, so the page and the bridge ask no other server.
+export const LOGO = /^https:\/\/yonder\.so\/marketplace\/logos\/[a-z0-9-]+\.svg$/;
+export const SAMPLE = /^https:\/\/yonder\.so\/marketplace\/samples\/[a-z0-9-]+\.(txt|mp3|wav)$/;
+// The address as fetch reads it, so "/logos/../other.svg" does not pass a prefix.
+const href = (v: unknown) => (URL.canParse(text(v)) ? new URL(text(v)).href : "");
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 const texts = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -57,7 +67,7 @@ export function clean(doc: unknown): Entry[] {
   const d = doc as { v?: unknown; entries?: unknown } | null;
   if (d?.v !== 1 || !Array.isArray(d.entries)) throw new Error("The list of the Marketplace has a form that this Yonder does not know.");
   return d.entries.flatMap((e): Entry[] => {
-    const part = e?.kind === "theme" ? e.theme : e?.kind === "sounds" ? e.sounds : e?.kind === "orb" ? e.orb : undefined;
+    const part = e?.kind === "theme" ? e.theme : e?.kind === "sounds" ? e.sounds : e?.kind === "orb" ? e.orb : e?.kind === "speech" ? e.speech : undefined;
     if (!ID.test(text(e?.id)) || !text(e.name) || !part || typeof part !== "object") return [];
     const files = (Array.isArray(part.files) ? part.files : []).map((f: Record<string, unknown> | null) => ({ name: text(f?.name), url: text(f?.url), sha256: text(f?.sha256) }));
     const common: Common = {
@@ -73,6 +83,7 @@ export function clean(doc: unknown): Entry[] {
       version: text(e.version),
     };
     if (e.kind === "theme") return [{ ...common, kind: "theme", theme: { builtin: text(part.builtin), screen: part.screen === true, files } }];
+    if (e.kind === "speech") return speechOf(common, part);
     // An orb passes only with one file, orb.json, with a sha256.
     if (e.kind === "orb") return files.length === 1 && files[0].name === "orb.json" && SHA.test(files[0].sha256) ? [{ ...common, kind: "orb", orb: { builtin: text(part.builtin), files } }] : [];
     // A pack passes only whole: each file has a name of the form, a sha256, and events that this app knows, and no event
@@ -87,6 +98,37 @@ export function clean(doc: unknown): Entry[] {
       new Set(sounds.map((f: File) => f.name)).size === sounds.length;
     return ok ? [{ ...common, kind: "sounds", sounds: { builtin: text(part.builtin), files: sounds } }] : [];
   });
+}
+
+// A speech model passes with a slot and one source that this app knows, at least. A source of another id drops. A source
+// at a service passes only with a model id of the form, and a local source only for an entry whose program this app
+// knows (LOCAL), so the list names no address, no key and no command. A logo or a sample that is not on yonder.so drops,
+// and the entry stays.
+function speechOf(common: Common, part: Record<string, unknown>): Speech[] {
+  const slot = part.slot === "stt" || part.slot === "tts" ? part.slot : undefined;
+  const sources = (Array.isArray(part.sources) ? part.sources : []).flatMap((x: Record<string, unknown> | null): Source[] => {
+    const id = text(x?.id) as SourceId;
+    if (!Object.hasOwn(SOURCES, id) || (id === "local" && !LOCAL[common.id]) || (id === "openrouter" && !MODEL.test(text(x?.model)))) return [];
+    const gb = typeof x?.gb === "number" && x.gb > 0 && x.gb < 100 ? x.gb : undefined;
+    return [{ id, ...(gb && { gb }), ...(id === "openrouter" && { model: text(x?.model) }) }];
+  });
+  const ids = sources.map((x) => x.id);
+  if (!slot || !sources.length || new Set(ids).size !== ids.length) return [];
+  const logo = href(part.logo);
+  const sample = href(part.sample);
+  return [{ ...common, kind: "speech", speech: { slot, maker: text(part.maker), logo: LOGO.test(logo) ? logo : "", live: part.live === true, sources, sample: SAMPLE.test(sample) ? sample : "" } }];
+}
+
+// The bytes of the sample of a speech model, for its page: a text for speech to text, a sound for text to speech. The
+// address must be on yonder.so (SAMPLE), and the file has 1 MB at most.
+export async function sample(e: Speech, get: Get = fetch): Promise<{ bytes: Uint8Array<ArrayBuffer>; type: string }> {
+  if (!SAMPLE.test(e.speech.sample)) throw new Error(`${e.name} has no sample.`);
+  const r = await get(e.speech.sample, { redirect: "error", signal: AbortSignal.timeout(20_000) });
+  if (!r.ok) throw new Error(`yonder.so answered ${r.status} for the sample of ${e.name}.`);
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  if (bytes.length > MAX_BYTES) throw new Error(`The sample of ${e.name} is larger than 1 MB.`);
+  const ext = e.speech.sample.split(".").pop()!;
+  return { bytes, type: ext === "txt" ? "text/plain; charset=utf-8" : ext === "mp3" ? "audio/mpeg" : "audio/wav" };
 }
 
 // The list stays for 10 minutes. When yonder.so gives no good answer, the last good list stays, and the next try comes
@@ -107,7 +149,8 @@ export async function list(get: Get = fetch, now = Date.now()): Promise<Entry[]>
   return kept.entries;
 }
 
-const builtin = (e: Entry) => (e.kind === "theme" ? Object.hasOwn(SAMPLES, e.theme.builtin) : e.kind === "orb" ? Object.hasOwn(ORBS, e.orb.builtin) : Object.hasOwn(BUILTIN, e.sounds.builtin));
+const builtin = (e: Entry) =>
+  e.kind === "theme" ? Object.hasOwn(SAMPLES, e.theme.builtin) : e.kind === "orb" ? Object.hasOwn(ORBS, e.orb.builtin) : e.kind === "sounds" && Object.hasOwn(BUILTIN, e.sounds.builtin);
 // The folder of a downloaded theme: the name of the entry.
 // shortcut: two entries with the same name from two owners get the same folder, so the second one is refused; put the
 // owner in the folder name when the list has themes of the community.
@@ -115,8 +158,10 @@ const folder = (e: Entry) => e.id.split("/")[1];
 
 // The screen of a theme that this computer has: the built-in theme of this app, else the theme of the user that an
 // install saved (`from` is the id of the entry). For a pack, its name, in `sounds` (the folder of the packs), and for an
-// orb, its name, in `orbs`. Nothing for an entry that is not here.
+// orb, its name, in `orbs`. Nothing for an entry that is not here, and for a speech model, whose sources tell it
+// (states in bridge/speech.ts).
 export function here(root: string, e: Entry, sounds = "", orbs = ""): string | undefined {
+  if (e.kind === "speech") return undefined;
   if (builtin(e)) return e.kind === "theme" ? e.theme.builtin : e.kind === "orb" ? e.orb.builtin : e.sounds.builtin;
   try {
     if (e.kind === "sounds") return manifest(sounds, folder(e))?.from === e.id ? folder(e) : undefined;

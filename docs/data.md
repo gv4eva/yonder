@@ -36,6 +36,10 @@ this document in the same commit.
 | Computer name, relay key | yonder.so, public DNS | after sign-in | on after sign-in |
 | A request for the Marketplace list, with no user data | yonder.so | when the Marketplace opens, or an agent uses the `marketplace` tool | on |
 | Requests for the pictures and the files of a theme, a pack of sounds or an orb, with no user data | GitHub, yonder.so | when the Marketplace shows a picture, plays a sound of a pack that is not installed, shows an orb that is not installed, or installs a theme, a pack or an orb that the app does not have | user choice |
+| Requests for the logo and the sample of a speech model, with no user data | yonder.so | when the Marketplace shows a speech model, or plays its sample | user choice |
+| The sound of each dictation and voice note, as one WAV file | OpenRouter, with the key of the computer | when a speech to text model of the Marketplace from OpenRouter is picked | user choice |
+| The text of each brief for "Listen", and the text of Try it | OpenRouter, with the key of the computer | when a voice of the Marketplace from OpenRouter is picked | user choice |
+| A key of OpenRouter or xAI | the `.env` of the computer only | when the user types it on the page of a speech model | user choice |
 | Feedback, screenshot, call transcript | yonder.so | when the user sends feedback | user choice |
 | Feedback, screenshot, call transcript, once | OpenRouter, then Google or Amazon (Claude Haiku), with zero data retention | when the user sends feedback | user choice |
 | An issue with no personal data, written from feedback | GitHub, public | after the triage of the feedback | user choice |
@@ -140,6 +144,27 @@ this document in the same commit.
   download that one file from `raw.githubusercontent.com`. The page of an
   orb that is not installed does the same for its `orb.json`. The bridge
   saves nothing.
+- A speech model shows the logo of its maker from yonder.so. Try it of a
+  model that is not ready plays its sample: the bridge downloads the file
+  from yonder.so, and saves nothing.
+- The code of the bridge, not the list, decides where the sound or the
+  text of a speech model goes, and which key it sends
+  (`bridge/speech.ts`). The list gives only a model id.
+- **A speech to text model from OpenRouter**, such as Whisper large v3:
+  the bridge sends the sound of each dictation and voice note to
+  `openrouter.ai`, as one WAV file at the end, with `OPENROUTER_API_KEY`.
+  OpenRouter sends it on to the provider of the model. A phone sends the
+  sound to the computer first, through the relay.
+- **A voice from OpenRouter**, such as Gemini 2.5 Flash TTS: the bridge
+  sends the text of each brief of "Listen", and the text of Try it, to
+  `openrouter.ai`, with `OPENROUTER_API_KEY`.
+- **A local source**, such as Whisper or Kokoro on this computer, sends
+  nothing. Its install downloads the program and the model as the Tools
+  section does.
+- **The key field** of the page of a speech model writes the key into
+  `~/.config/yonder/.env` of the computer. A phone sends it to the
+  computer through the relay, encrypted. The key goes only to its service,
+  and never to yonder.so.
 
 ## The yonder.so account
 
@@ -208,7 +233,10 @@ tunnel, its DNS record and its Worker route at Cloudflare. It keeps:
   the key of the computer. With no key on the computer, a staff account of
   yonder.so sends the text to yonder.so, which speaks it with its own xAI
   key. Another account sends nothing to yonder.so and shows the error of the
-  computer (`briefOf` in `src/App.tsx`).
+  computer (`briefOf` in `src/App.tsx`). With another voice picked in
+  Settings › Voice › Text to speech, the text goes only to that voice:
+  Kokoro keeps it on the computer, and a voice from OpenRouter sends it
+  to OpenRouter. Then the text never goes to yonder.so.
 - **Dictation** stays on the device on the Mac. On the iPhone it stays on
   the device when the phone supports it, else it goes to Apple. On Android
   it can go to Google. Linux and the walkie-talkie use local models.

@@ -162,8 +162,9 @@ if (phone || mac) addEventListener("pagehide", dropMic);
 // The test of `muted` is only for a kept microphone: a microphone that opens at the tap can be mute for a moment.
 const live = (s: MediaStream, kept: boolean) => s.getAudioTracks().length > 0 && s.getAudioTracks().every((t) => t.readyState === "live" && !(kept && t.muted));
 
-export async function dictate(onText: (text: string) => void, onError: (message: string) => void, onAway?: () => void): Promise<Dictation> {
-  const native = onPhone();
+// `choice` is a speech to text model in place of the choice of the Settings, for Try it of the Marketplace.
+export async function dictate(onText: (text: string) => void, onError: (message: string) => void, onAway?: () => void, choice?: string): Promise<Dictation> {
+  const native = onPhone(choice);
   const own = native && (await dictateOnPhone(native, onText, onError));
   if (own) return own;
   // iOS: "play-and-record", as in a call (openMic in src/voice.ts), so that the chime plays on the speaker. The end of
@@ -330,7 +331,7 @@ export async function dictate(onText: (text: string) => void, onError: (message:
       if (!part.length && !end) continue;
       let res;
       try {
-        res = await bridgeFetch(`/dictate?id=${id}${end ? "&end" : ""}${stt(true)}`, { method: "POST", body: part });
+        res = await bridgeFetch(`/dictate?id=${id}${end ? "&end" : ""}${stt(true, choice)}`, { method: "POST", body: part });
       } catch (e) {
         // The Mac is offline, or the link dropped during the part. The phone keeps recording, and the stop makes the
         // text from the whole sound, or gives the sound to the outbox when the Mac is still offline.
@@ -369,8 +370,8 @@ export async function dictate(onText: (text: string) => void, onError: (message:
 // key only the bridge has), or an Android app from before this feature. An iPhone app from before it has no `dictation`
 // command, and dictateOnPhone gives undefined.
 type Native = (op: string) => Promise<string>;
-function onPhone(): Native | undefined {
-  if (!phone || stt(true) || !("__TAURI_INTERNALS__" in window)) return undefined;
+function onPhone(choice?: string): Native | undefined {
+  if (!phone || stt(true, choice) || !("__TAURI_INTERNALS__" in window)) return undefined;
   if (!android) return (op) => invoke<string>("dictation", { op });
   const own = shell?.dictation?.bind(shell);
   return own && (async (op) => own(op));
