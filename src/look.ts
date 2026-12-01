@@ -300,10 +300,12 @@ const post = (body?: object, path = "/ui") =>
     return out;
   });
 // The Marketplace (bridge/marketplace.ts, src/Marketplace.tsx): the list of yonder.so from the bridge, with the screen
-// of each entry that the computer has. An install saves a theme on the computer, and gives its screen.
+// or the pack of each entry that the computer has. An install saves a theme or a pack on the computer, and gives its
+// screen or its pack.
 export type Market = { entries: Entry[]; here: Record<string, string | undefined> };
 export const loadMarket = (): Promise<Market> => post(undefined, "/marketplace");
 export const installTheme = (id: string): Promise<string> => post({ install: id }, "/marketplace").then((out) => out.screen);
+export const installPack = (id: string): Promise<string> => post({ install: id }, "/marketplace").then((out) => out.pack);
 // The entry of a yonder://marketplace?entry=<owner>/<name> link: "" for a link with no entry, and nothing for a link of
 // another kind. A browser can put a slash before the "?", so the link is parsed, not matched by its start. An older web
 // view gives the host of a yonder:// link as the start of its path.

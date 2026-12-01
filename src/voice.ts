@@ -6,7 +6,7 @@ import { saved } from "./account";
 import { brainCall } from "./brain";
 import { pluginCall } from "./voicePlugin";
 import { onOther } from "./elsewhere";
-import { bridgeFetch, callTool, phone, shell, showSite, stt } from "./bridge";
+import { bridgeFetch, callTool, phone, shell, showSite, soundBuffer, soundPath, stt } from "./bridge";
 import { showArtifact } from "./Canvas";
 import { accept, forHost, running } from "./front";
 import { names, sameRequest, saysStarted, startedNum, swap, word, asksClose, asksGroup, asksComplete } from "./names";
@@ -176,26 +176,25 @@ function openPage(result: string) {
   if (!archived) showArtifact({ path, title });
   return result;
 }
-// A short two-note sound: up when the call starts, down when it ends. The start plays on the AudioContext of the
-// call. With echo cancellation off, the microphone can send nothing for the first seconds of a call, while macOS
-// reconfigures the audio again and again. A second AudioContext for the chime is a likely trigger, but not a proven one.
+// The sound of `call-start` (up) or `call-end` (down) of the choice (src/sounds.ts), by default the two notes of
+// public/sounds/yonder/ (bridge/render-sounds.ts). The start plays on the AudioContext of the call. With echo
+// cancellation off, the microphone can send nothing for the first seconds of a call, while macOS reconfigures the audio
+// again and again. A second AudioContext for the chime is a likely trigger, but not a proven one. The file decodes at
+// the start of the app, so it plays at once.
 // `why`: the cause of a down tone, for call.log, so that an end tone in the middle of a dictation names its source.
 export function chime(up: boolean, ctx?: AudioContext, why?: string) {
   if (why) log(`chime down: ${why}`);
-  const audio = ctx ?? new AudioContext();
-  const tone = audio.createOscillator();
-  const gain = audio.createGain();
-  tone.frequency.setValueAtTime(up ? 660 : 880, audio.currentTime);
-  tone.frequency.setValueAtTime(up ? 880 : 660, audio.currentTime + 0.09);
-  // The level holds through both notes, then fades. If it fades at once, the second note is almost silent, and the
-  // chime of the talk view is hard to hear on the phone.
-  gain.gain.setValueAtTime(0.2, audio.currentTime);
-  gain.gain.setValueAtTime(0.2, audio.currentTime + 0.18);
-  gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.4);
-  tone.connect(gain).connect(audio.destination);
-  if (!ctx) tone.onended = () => audio.close();
-  tone.start();
-  tone.stop(audio.currentTime + 0.4);
+  const path = soundPath(up ? "call-start" : "call-end");
+  if (!path) return;
+  void soundBuffer(path).then((buffer) => {
+    if (!buffer) return;
+    const audio = ctx ?? new AudioContext();
+    const s = audio.createBufferSource();
+    s.buffer = buffer;
+    s.connect(audio.destination);
+    if (!ctx) s.onended = () => audio.close();
+    s.start();
+  });
 }
 
 // The microphone, with the echo cancellation of the system, which keeps the voice of Grok out of it and so lets

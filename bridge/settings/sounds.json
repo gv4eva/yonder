@@ -1,0 +1,15 @@
+{
+  "id": "sounds",
+  "name": "Sounds",
+  "icon": "volume",
+  "group": 2,
+  "settings": [
+    {"key": "sound.start", "type": "string", "default": "yonder", "label": "New agent", "store": "phone", "control": "custom", "component": "sounds", "sync": true, "help": "The sound pack for this event, such as \"yonder\", or \"off\"."},
+    {"key": "sound.send", "type": "string", "default": "yonder", "label": "Voice note", "store": "phone", "control": "custom", "component": "sounds", "sync": true, "help": "The sound pack for this event, such as \"yonder\", or \"off\"."},
+    {"key": "sound.done", "type": "string", "default": "yonder", "label": "Done", "store": "phone", "control": "custom", "component": "sounds", "sync": true, "help": "The sound pack for this event, such as \"yonder\", or \"off\"."},
+    {"key": "sound.finish", "type": "string", "default": "off", "label": "Finished", "store": "phone", "control": "custom", "component": "sounds", "sync": true, "help": "The sound pack for this event, such as \"yonder\", or \"off\"."},
+    {"key": "sound.ask", "type": "string", "default": "off", "label": "Needs you", "store": "phone", "control": "custom", "component": "sounds", "sync": true, "help": "The sound pack for this event, such as \"yonder\", or \"off\"."},
+    {"key": "sound.call-start", "type": "string", "default": "yonder", "label": "Call starts", "store": "phone", "control": "custom", "component": "sounds", "sync": true, "help": "The sound pack for this event, such as \"yonder\", or \"off\"."},
+    {"key": "sound.call-end", "type": "string", "default": "yonder", "label": "Call ends", "store": "phone", "control": "custom", "component": "sounds", "sync": true, "help": "The sound pack for this event, such as \"yonder\", or \"off\"."}
+  ]
+}

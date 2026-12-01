@@ -50,6 +50,7 @@ import { check as checkScreen, DEFAULT as DEFAULT_SCREEN, fork as forkScreen, re
 import { syncer } from "./sync";
 import * as People from "./people";
 import * as market from "./marketplace";
+import { BUILTIN as SOUND_PACKS, EVENTS, fileFor, packInUse, type SoundEvent, usePack } from "../src/sounds";
 import { check as checkLink, isIssueLink, isLink, issue as issueOf, parse as parseLink, prune as pruneNonces } from "./link";
 import { type AgentName, callName, type Naming, prOf, stripNoun, swap, voiceRef } from "../src/names";
 // The compiled bridge of a downloaded app carries a copy of the README, the FAQ and the user manual (manual.ts) for
@@ -513,6 +514,16 @@ installSkills(CONFIG, HOME, !TEST);
 const mods = new Map<string, { at: number; band?: unknown; panes: unknown[]; status: string[]; toasts: { at: number }[] }>();
 refreshRules(SCREENS);
 const PHONE_FILE = join(CONFIG, "phone.json");
+// The packs of sounds from the Marketplace (bridge/marketplace.ts), and the pack of each event: `sound.<event>` in
+// phone.json, as the screen in use (src/sounds.ts).
+const SOUNDS = join(CONFIG, "sounds");
+const soundValue = (key: string): string | null => {
+  try {
+    return JSON.parse(readFileSync(PHONE_FILE, "utf8"))[key] ?? null;
+  } catch {
+    return null;
+  }
+};
 const screenInUse = (): string => {
   try {
     return JSON.parse(readFileSync(PHONE_FILE, "utf8")).ui || DEFAULT_SCREEN;
@@ -7014,34 +7025,56 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
     "marketplace",
     {
       description:
-        "Find and install a theme from the Yonder Marketplace, the public list of yonder.so. " +
+        "Find and install a theme or a pack of sounds from the Yonder Marketplace, the public list of yonder.so. " +
         "search: the entries that match the words, or each entry with no words. show: one entry, with its description, its author, what it can do and its source. " +
-        "install: put a theme of the checked lane on this computer. An app that has the theme built in downloads nothing. It does not change the screen. " +
-        "use: show an installed theme on the phones and the Mac window in about 10 seconds, as customize with use does. " +
-        "Call it when the user asks to find, see or get a theme from the Marketplace, such as \"find me a darker theme\". Install and use an entry only when the user asks for it. " +
+        "install: put a theme or a pack of the checked lane on this computer. An app that has it built in downloads nothing. It does not change the screen or the sounds. " +
+        "use: show an installed theme on the phones and the Mac window in about 10 seconds, as customize with use does. For a pack: each event of the pack that is not Off plays it. " +
+        "use with event: only that event plays the pack, or nothing with entry \"off\". The events: start (a new agent), send (a voice note), done (the user marks an agent as done), finish (an agent finishes), ask (an agent needs the user), call-start and call-end. " +
+        "Call it when the user asks to find, see or get a theme or sounds from the Marketplace, such as \"find me a darker theme\", or to change or turn off a sound of Yonder, such as \"turn off the sound when I mark an agent as done\". Install and use an entry only when the user asks for it. " +
         "To change the screen in use from the words of the user, call customize.",
       inputSchema: {
         action: z.enum(["search", "show", "install", "use"]),
         query: z.string().optional().describe("For search: the words to look for, such as \"dark\" or \"terminal\"."),
-        entry: z.string().optional().describe("For show, install and use: the id of the entry, such as \"heyyonder/terminal\"."),
+        entry: z.string().optional().describe("For show, install and use: the id of the entry, such as \"heyyonder/terminal\". For use with event: \"off\" turns the sound of that event off."),
+        event: z.enum(EVENTS.map((e) => e.id) as [SoundEvent, ...SoundEvent[]]).optional().describe("For use of a pack of sounds: set only this event."),
       },
     },
-    ({ action, query, entry }) =>
+    ({ action, query, entry, event }) =>
       reply(async () => {
+        const row = (id: string) => EVENTS.find((e) => e.id === id)!;
+        const setSounds = (values: Record<string, string>) => editJson(PHONE_FILE, (c) => void Object.assign(c, values));
+        if (action === "use" && event && entry?.trim() === "off") {
+          setSounds({ [row(event).key]: "off" });
+          return `The sound of ${row(event).row} is off on the phones and the Mac window in a few seconds.`;
+        }
         const entries = await market.list();
+        const where = (e: market.Entry) => market.here(SCREENS, e, SOUNDS);
+        const all = () => [...Object.values(SOUND_PACKS), ...market.packs(SOUNDS)];
+        const using = (e: market.Entry) => (e.kind === "theme" ? where(e) === screenInUse().split("@")[0] : !!where(e) && packInUse(all().find((p) => p.name === where(e))!, soundValue, all()));
         if (action === "search") {
           const words = (query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
           return entries
-            .filter((e) => words.every((w) => `${e.id} ${e.name} ${e.about} ${e.long}`.toLowerCase().includes(w)))
-            .map((e) => ({ id: e.id, kind: e.kind, name: e.name, about: e.about, author: e.author.name, lane: e.lane, installed: !!market.here(SCREENS, e) }));
+            .filter((e) => words.every((w) => `${e.id} ${e.kind} ${e.name} ${e.about} ${e.long}`.toLowerCase().includes(w)))
+            .map((e) => ({ id: e.id, kind: e.kind, name: e.name, about: e.about, author: e.author.name, lane: e.lane, installed: !!where(e) }));
         }
         const e = entries.find((x) => x.id === entry?.trim());
         if (!e) throw new Error(`The Marketplace has no entry "${entry ?? ""}". Call marketplace with search for the ids.`);
-        if (action === "show") return { ...e, installed: !!market.here(SCREENS, e), in_use: market.here(SCREENS, e) === screenInUse().split("@")[0] };
-        if (action === "install") return { screen: await market.install(SCREENS, e), note: `${e.name} is on this computer. Call marketplace with use to show it.` };
-        const screen = market.here(SCREENS, e);
-        if (!screen) throw new Error(`${e.name} is not on this computer. Call marketplace with install first.`);
-        setScreen(screen);
+        if (action === "show") return { ...e, installed: !!where(e), in_use: using(e) };
+        if (action === "install") {
+          if (e.kind === "sounds") return { pack: await market.installSounds(SOUNDS, e), note: `${e.name} is on this computer. Call marketplace with use to play it.` };
+          return { screen: await market.install(SCREENS, e), note: `${e.name} is on this computer. Call marketplace with use to show it.` };
+        }
+        const name = where(e);
+        if (!name) throw new Error(`${e.name} is not on this computer. Call marketplace with install first.`);
+        if (e.kind === "sounds") {
+          const pack = all().find((p) => p.name === name)!;
+          if (event && !fileFor(pack, event)) throw new Error(`${e.name} has no sound for ${row(event).row}.`);
+          const values = event ? { [row(event).key]: name } : usePack(pack, soundValue);
+          setSounds(values);
+          return `The phones and the Mac window play ${e.name} for ${Object.keys(values).map((k) => row(k.slice("sound.".length)).row).join(", ")} in a few seconds.`;
+        }
+        if (event) throw new Error("event is only for a pack of sounds.");
+        setScreen(name);
         return `The phones and the Mac window show ${e.name} in about 10 seconds. A shake of the phone, or customize with reset, goes back.`;
       }),
   );
@@ -9278,20 +9311,41 @@ Bun.serve({
         res = Response.json({ error: `${file} is not valid JSON: ${(e as Error).message}` }, { status: 500 });
       }
     } else if (url.pathname === "/marketplace") {
-      // The Marketplace (bridge/marketplace.ts): GET gives the list, and the screen of each entry that this computer has.
-      // POST with `install` installs a theme and gives its screen. The page sends it only after a tap on Install: a
-      // yonder://marketplace link only opens the page of an entry (docs/wiki/marketplace.md).
+      // The Marketplace (bridge/marketplace.ts): GET gives the list, and the screen or the pack of each entry that this
+      // computer has. GET with `play` and `file` gives one file of a pack that is not installed, after the checks of an
+      // install and with no save, for its play button. POST with `install` installs a theme or a pack and gives its
+      // screen or its pack. The page sends it only after a tap on Install: a yonder://marketplace link only opens the
+      // page of an entry (docs/wiki/marketplace.md).
       try {
         const entries = await market.list();
+        const play = url.searchParams.get("play");
         if (req.method === "POST") {
           const { install } = await req.json();
           const e = entries.find((x) => x.id === install);
           if (!e) throw new Error("The Marketplace has no such entry.");
-          res = Response.json({ screen: await market.install(SCREENS, e) });
-        } else res = Response.json({ entries, here: Object.fromEntries(entries.map((e) => [e.id, market.here(SCREENS, e)])) });
+          res = Response.json(e.kind === "sounds" ? { pack: await market.installSounds(SOUNDS, e) } : { screen: await market.install(SCREENS, e) });
+        } else if (play) {
+          const e = entries.find((x) => x.id === play);
+          if (e?.kind !== "sounds") throw new Error("The Marketplace has no such pack.");
+          const file = String(url.searchParams.get("file"));
+          res = new Response((await market.soundFiles(e, fetch, file)).get(file), { headers: { "content-type": "audio/wav" } });
+        } else res = Response.json({ entries, here: Object.fromEntries(entries.map((e) => [e.id, market.here(SCREENS, e, SOUNDS)])) });
       } catch (e) {
         res = Response.json({ error: (e as Error).message }, { status: 400 });
       }
+    } else if (url.pathname === "/sounds" || url.pathname.startsWith("/sounds/")) {
+      // The packs of sounds (src/sounds.ts): GET /sounds lists the packs that an install saved, and
+      // /sounds/<pack>/<file> gives one file. A built-in pack comes from the build of the screen, else from public/, for a
+      // phone app from before the pack. Both names must have the form of a pack and of a file, so a path cannot leave
+      // the folder.
+      const [, name, file] = url.pathname.match(/^\/sounds\/([a-z0-9-]+)\/([a-z0-9-]{1,40}\.wav)$/) ?? [];
+      const path = !file
+        ? undefined
+        : Object.hasOwn(SOUND_PACKS, name)
+          ? [join(ROOT, "dist", "sounds", name, file), join(ROOT, "public", "sounds", name, file)].find((f) => existsSync(f))
+          : join(SOUNDS, name, file);
+      if (url.pathname === "/sounds") res = Response.json({ packs: market.packs(SOUNDS) });
+      else res = path && existsSync(path) ? new Response(Bun.file(path), { headers: { "content-type": "audio/wav" } }) : new Response("No such sound.", { status: 404 });
     } else if (url.pathname === "/ui") {
       // The screens of the user (bridge/ui.ts, src/look.ts): GET lists them, GET ?name= gives one version (&n=, else the
       // newest good one), and &try gives a page to test in a browser. POST forks, marks a bad version, or starts Build

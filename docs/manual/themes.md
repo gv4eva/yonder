@@ -34,6 +34,43 @@ Appearance, with its versions.
 
 You can also ask an agent: "find me a darker theme in the Marketplace".
 
+## Sounds
+
+Open **Settings › Sounds**. It has one row for each sound:
+
+| Row | When it plays | By default |
+|---|---|---|
+| New agent | You start an agent. | The swish |
+| Voice note | You send a voice note to an agent. | The swish |
+| Done | You mark an agent as done. | The drip |
+| Finished | An agent finishes, while the app is open. | Off |
+| Needs you | An agent needs you, while the app is open. | Off |
+| Call starts | The microphone opens for a call or a dictation. | Two notes up |
+| Call ends | The microphone closes. | Two notes down |
+
+- Tap a row to hear its sound.
+- Pick a pack or **Off** in the menu of a row. The menu lists each pack
+  on your computer that has a sound for that row.
+- During a call, only Call starts and Call ends play.
+
+The phones of a computer share the sounds, as they share the theme. A
+change in the Mac window stays in the Mac window.
+
+### Get a pack of sounds
+
+Open **Settings › Marketplace**, then the tab **Sounds**.
+
+1. Tap a pack, and tap the play button of a row to hear it.
+2. Tap **Install**. Yonder uses the pack at once, with a bar such as
+   "Keep Bells?".
+3. Tap **Keep**. Back, or 30 seconds with no answer, goes back.
+
+A row that is Off stays Off. Your computer checks each file of a pack
+before it saves the pack in `~/.config/yonder/sounds/`.
+
+You can also ask an agent: "turn off the sound when I mark an agent as
+done".
+
 ## Build your own
 
 Tell an agent what you want: "make me a screen with big buttons and a

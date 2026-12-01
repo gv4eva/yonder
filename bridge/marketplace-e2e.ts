@@ -3,15 +3,16 @@
 // does not run it. It uses no credits: a test bridge with the made-up agents of fixtures/themes-mock.ts and a stand-in
 // for Claude Code. It does not touch the bridge on port 7787 or ~/.config/yonder. The list comes from a server of the
 // check in place of yonder.so (YONDER_SITE): each built-in theme, a style that the app does not have (the Terminal
-// style at a fixed commit, as "Night"), and an own screen that the app does not have. Chrome gets each picture from
-// themes/ of this checkout.
+// style at a fixed commit, as "Night"), an own screen that the app does not have, the built-in pack of sounds, and a
+// pack that the app does not have (the files of the built-in pack at a fixed commit, as "Bells"). Chrome gets each
+// picture from themes/ of this checkout. Headless Chrome plays no sound, so the page counts each sound that starts.
 // The computer: the page under Vite, with each request for 127.0.0.1:7787 sent to the test bridge. The phone: the same
 // page with the user agent of an iPhone, paired through the relay. SHOTS gives the folder of the pictures.
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { marketList, RAW } from "./fixtures/marketplace";
+import { marketList, RAW, soundEntry } from "./fixtures/marketplace";
 import { writeMock } from "./fixtures/themes-mock";
 import { CHROME } from "./test-chrome";
 import { SAMPLES } from "./ui";
@@ -52,6 +53,8 @@ doc.entries.push(
   extra("heyyonder/night", "Night", "The Terminal style, as a download.", { builtin: null, screen: false, files: [{ name: "theme.json", url: `${at}/terminal/theme.json`, sha256: "02c93ca3e7472349cc0d1cf9ba7882d4acf9e18de82db9f46000e2249b49df4f" }] }),
   extra("heyyonder/arcade", "Arcade", "An own screen that this app does not have.", { builtin: null, screen: true, files: [{ name: "theme.json", url: `${at}/duet/theme.json`, sha256: "" }, { name: "page.html", url: `${at}/duet/page.html`, sha256: "" }] }),
 );
+// A commit of the repository of the app that has the four files of public/sounds/yonder/.
+doc.entries.push(soundEntry("heyyonder/bells", "Bells", "bb03e95e08467d5cf96735885d9fdda66f05b19d", null));
 const site = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (req) => (new URL(req.url).pathname === "/api/marketplace/" ? Response.json(doc) : new Response("", { status: 404 })) });
 
 const vitePort = free();
@@ -102,6 +105,19 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: join(SHOTS, name) });
   console.log(`shot: ${join(SHOTS, name)}`);
 };
+// Each sound that starts in the page, with its length in ms.
+const ears = (context: BrowserContext) =>
+  context.addInitScript(() => {
+    const w = window as unknown as { __played: number[] };
+    w.__played = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...a) {
+      w.__played.push(Math.round((this.buffer?.duration ?? 0) * 1000));
+      return start.apply(this, a);
+    };
+  });
+const played = (page: Page) => page.evaluate(() => (window as unknown as { __played: number[] }).__played.slice());
+const sounds = (page: Page) => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith("sound.")).map((k) => [k, localStorage.getItem(k)])));
 const card = (page: Page, name: string) => page.locator(".market-card, .market-row", { has: page.locator(".market-open", { hasText: name }) });
 
 try {
@@ -115,6 +131,7 @@ try {
   // The computer.
   const mac = await browser.newContext({ viewport: { width: 1100, height: 760 }, deviceScaleFactor: 2 });
   await pictures(mac);
+  await ears(mac);
   // The links that the page gave to the bridge (src/NewTask.tsx), and the task of the agent that the page started.
   let links = 0;
   let told = "";
@@ -129,6 +146,93 @@ try {
   await page.evaluate(() => localStorage.setItem("welcomed", "1"));
   await page.reload();
   await until(() => page.evaluate(() => !!document.querySelector(".worker.row")), "the computer shows the agents");
+
+  // Settings › Sounds: one row for each event, with the sounds of today, and Off for Finished and Needs you.
+  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: join(SHOTS, "mac-settings-list.png") });
+  await page.locator(".group .row.nav", { hasText: "Sounds" }).click();
+  await until(async () => (await title(page)) === "Sounds", "Settings › Sounds opens");
+  const soundRows = () => text(page, ".settings-panel .group .row");
+  assert((await soundRows()) === "New agentYonder|Voice noteYonder|DoneYonder|FinishedOff|Needs youOff|Call startsYonder|Call endsYonder", "Settings › Sounds has a row for each event, with the sounds of today");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(SHOTS, "mac-sounds.png") });
+  const heard = (await played(page)).length;
+  await page.locator(".settings-panel .group .row", { hasText: "Done" }).locator("span").first().click();
+  await until(async () => (await played(page)).length === heard + 1 && (await played(page)).at(-1)! > 100, "a tap on a row plays its sound, the drip of the built-in pack");
+  await page.locator(".settings-panel .group .row", { hasText: "Finished" }).locator("span").first().click();
+  await page.waitForTimeout(500);
+  assert((await played(page)).length === heard + 1, "a row that is Off plays nothing");
+  await page.locator(".page-back").last().click();
+  await page.locator(".page-back").last().click();
+
+  // The Marketplace has a tab for each kind. The page of a pack has a play button for each sound, also before the
+  // install: the bridge gets the file from GitHub with the checks of an install, and saves nothing.
+  await opened(page, "yonder://marketplace");
+  await until(async () => (await text(page, ".market-kinds button")) === "Themes|Sounds", "the Marketplace has a tab for each kind");
+  await page.locator(".market-kinds button", { hasText: "Sounds" }).click();
+  await until(async () => (await text(page, ".market-card .market-open")).startsWith("Yonder") && (await page.locator(".market-card").count()) === 2, "the tab Sounds lists the packs");
+  assert((await page.locator(".market-card").first().locator(".market-get").textContent()) === "In use" && (await card(page, "Bells").locator(".market-get").textContent()) === "Install", "the built-in pack is in use, and the other pack says Install");
+  await page.screenshot({ path: join(SHOTS, "mac-sounds-list.png") });
+  await card(page, "Bells").locator(".market-open").click();
+  await until(async () => (await title(page)) === "Bells", "a tap on a pack opens its page");
+  assert((await text(page, ".market-sounds li")) === "New agent|Voice note|Done|Finished|Needs you|Call starts|Call ends", "the page of a pack has a row for each event of its files");
+  const before = (await played(page)).length;
+  await page.getByRole("button", { name: "Play Done" }).click();
+  await until(async () => (await played(page)).length === before + 1, "the play button plays a sound of a pack that is not installed", 30_000);
+  assert(!existsSync(join(CONFIG, "sounds", "bells")), "the play button saves nothing");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(SHOTS, "mac-pack.png") });
+
+  // Install downloads each file, checks it, saves the pack, and uses it at once with Keep or Back. An event that is Off
+  // stays Off.
+  await page.locator(".market-acts .primary").click();
+  await until(async () => (await text(page, ".keep-bar")).includes("Keep Bells?"), "Install of a pack uses it with Keep", 60_000);
+  assert(JSON.parse(readFileSync(join(CONFIG, "sounds", "bells", "pack.json"), "utf8")).from === "heyyonder/bells" && existsSync(join(CONFIG, "sounds", "bells", "drip.wav")), "the bridge saved the pack with its files");
+  const used = await sounds(page);
+  assert(used["sound.done"] === "bells" && used["sound.call-end"] === "bells" && !used["sound.finish"], "the pack plays each event that is not Off");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(SHOTS, "mac-pack-keep.png") });
+  await page.locator(".keep-bar .go").click();
+  await until(async () => (await page.locator(".keep-bar").count()) === 0 && (await page.locator(".market-acts .market-get").first().textContent()) === "In use", "Keep keeps the pack");
+  // A built-in pack shows Keep too, and Back goes back to the sounds before it.
+  await page.locator(".page-back").last().click();
+  await page.locator(".market-card").first().locator(".market-get").click();
+  await until(async () => (await text(page, ".keep-bar")).includes("Keep Yonder?") && (await sounds(page))["sound.done"] === "yonder", "Install of the built-in pack uses it with Keep");
+  await page.locator(".keep-bar button", { hasText: "Back" }).click();
+  await until(async () => (await sounds(page))["sound.done"] === "bells" && (await page.locator(".keep-bar").count()) === 0, "Back goes back to the sounds before");
+  // A close of the page with no answer goes back too.
+  await page.locator(".market-card").first().locator(".market-get").click();
+  await until(async () => (await sounds(page))["sound.done"] === "yonder", "Install of the built-in pack again");
+  await page.locator(".page-back").last().click();
+  await until(async () => (await sounds(page))["sound.done"] === "bells" && (await page.locator(".keep-bar").count()) === 0, "a close of the page with no answer goes back to the sounds before");
+  // Settings › Sounds offers the new pack, and the file comes from the bridge.
+  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
+  await page.locator(".group .row.nav", { hasText: "Sounds" }).click();
+  await until(async () => (await soundRows()).startsWith("New agentBells|Voice noteBells|DoneBells|FinishedOff"), "Settings › Sounds shows the pack in use");
+  const now = (await played(page)).length;
+  await page.locator(".settings-panel .group .row", { hasText: "Done" }).locator("span").first().click();
+  await until(async () => (await played(page)).length === now + 1, "a row plays the saved file of the pack from the bridge");
+  await page.locator(".settings-panel .group .row", { hasText: "Finished" }).locator(".select").click();
+  await page.locator(".select-menu .menu-item", { hasText: "Bells" }).click();
+  await until(async () => (await sounds(page))["sound.finish"] === "bells" && (await played(page)).length === now + 2, "a pick in the dropdown plays the new sound");
+  // The start tone of a call plays the file of the choice on the AudioContext of the call, and nothing with Off.
+  const tones = await page.evaluate(async () => {
+    const w = window as unknown as { __played: number[] };
+    const V = await import("/src/voice.ts" as string);
+    const n = w.__played.length;
+    const ctx = new AudioContext();
+    V.chime(true, ctx);
+    await new Promise((r) => setTimeout(r, 500));
+    localStorage.setItem("sound.call-start", "off");
+    V.chime(true, ctx);
+    await new Promise((r) => setTimeout(r, 500));
+    localStorage.removeItem("sound.call-start");
+    return w.__played.slice(n);
+  });
+  assert(tones.length === 1 && Math.abs(tones[0] - 400) < 20, `chime plays the 400 ms file of the choice, and nothing for Off (${tones})`);
+  await page.locator(".page-back").last().click();
+  await page.locator(".page-back").last().click();
 
   // A link opens the page of its entry, and never installs.
   await opened(page, "yonder://marketplace?entry=heyyonder/terminal");
@@ -217,6 +321,8 @@ try {
   const { link } = await relay.pair();
   const iphone = await browser.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148" });
   await pictures(iphone);
+  // A phone app from before the built-in pack has no file of it.
+  await iphone.route(`http://localhost:${vitePort}/sounds/**`, (route) => route.fulfill({ status: 404 }));
   const phone = await iphone.newPage();
   const cdp = await iphone.newCDPSession(phone);
   await cdp.send("Emulation.setSafeAreaInsetsOverride" as never, { insets: { top: 62, bottom: 34 } } as never);
@@ -243,6 +349,21 @@ try {
   await phone.screenshot({ path: join(SHOTS, "phone-keep.png") });
   await phone.locator(".keep-bar .go").click();
   await until(async () => phoneJson().ui === "terminal" && (await look(phone)) === "terminal", "Keep on the phone uses the theme, and the computer gets it");
+
+  // The sounds on the phone come through the relay: a saved pack, and the built-in pack of a phone app from before it,
+  // which has no such file (the page answers 404 for it here). A pick on the phone goes to phone.json.
+  const far = await phone.evaluate(async () => {
+    const B = await import("/src/bridge.ts" as string);
+    return Promise.all(["/sounds/bells/drip.wav", "/sounds/yonder/whoosh.wav"].map((p) => B.soundBuffer(p).then((b: AudioBuffer | null) => b?.duration ?? 0)));
+  });
+  assert(far[0] > 0.1 && far[1] > 0.3, "the phone gets a saved pack and the built-in pack from the computer, through the relay");
+  await opened(phone, "yonder://marketplace?entry=heyyonder/bells");
+  await until(async () => (await title(phone)) === "Bells" && (await text(phone, ".market-acts .market-get")).startsWith("Use|"), "the phone shows the page of the pack that the computer installed, with Use");
+  await phone.waitForTimeout(500);
+  await phone.screenshot({ path: join(SHOTS, "phone-pack.png") });
+  await phone.locator(".page-back").last().click();
+  await phone.evaluate(async () => (localStorage.setItem("sound.ask", "bells"), (await import("/src/phone-config.ts" as string)).syncPhoneConfig()));
+  await until(async () => phoneJson()["sound.ask"] === "bells", "a pick of a sound on the phone goes to phone.json, as the screen in use");
 
   // The Settings of an own screen are the same Settings.
   await phone.evaluate(async () => (await import("/src/look.ts" as string)).pickScreen("duet"));

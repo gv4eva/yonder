@@ -15,7 +15,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { ActionSheet, ask as nativeAsk, AskHost } from "./ask";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { android, BRIDGE, bridgeDown, bridgeFetch, callTool, checkLink, linkVia, pollTime, outbox, OFFLINE, useReport, type Recorded, haptic, haptics, forgetMedia, isPaired, linkCar, listTools, movePhone, phone, resetClient, shell, useBridgeSrc, type Cli, type Clis, type Project, type Site, type Worker, type Confirm, ding, whoosh, holdAudio, decodeAudio, say, hush, walkie, setWalkie, showSite, openLink, linkSite, localPort } from "./bridge";
+import { android, BRIDGE, bridgeDown, bridgeFetch, callTool, checkLink, linkVia, pollTime, outbox, OFFLINE, useReport, type Recorded, haptic, haptics, forgetMedia, isPaired, linkCar, listTools, movePhone, phone, resetClient, shell, useBridgeSrc, type Cli, type Clis, type Project, type Site, type Worker, type Confirm, play, holdAudio, decodeAudio, say, hush, walkie, setWalkie, showSite, openLink, linkSite, localPort } from "./bridge";
 import { accept, channel, count as buildCount, forHost, terminal, installed, platform, running, useFront } from "./front";
 import { Empty } from "./Empty";
 import { find, places } from "./find";
@@ -1194,6 +1194,25 @@ export function App() {
     );
   };
 
+  // The sound of an agent that ends its turn (src/sounds.ts), while the app is in front and no call runs: `ask` when it
+  // needs the user, else `finish`. Both are Off by default. The first poll plays nothing, and one poll plays one sound.
+  // A poll more than 15 seconds after the last one, such as when the phone comes back to the front, plays nothing: its
+  // turns ended while the app was away.
+  const turns = useRef(new Map<string, Status>());
+  const turnPoll = useRef(0);
+  const turnSound = (list: Worker[]) => {
+    const fresh = Date.now() - turnPoll.current < 15_000;
+    turnPoll.current = Date.now();
+    let sound: "ask" | "finish" | undefined;
+    for (const w of list) {
+      if (w.kind || w.parent) continue;
+      const was = turns.current.get(w.id);
+      turns.current.set(w.id, w.status);
+      if (was === "running" && w.status !== "running" && w.status !== "closed") sound = needsYou(w) ? "ask" : sound ?? "finish";
+    }
+    if (sound && fresh && !callRef.current && document.visibilityState === "visible") play(sound);
+  };
+
   // After a long silence with no other news, Grok asks one time if it can close the agents that finished
   // a while ago and that the user read. Grok closes them only after a yes. Each agent comes up one time in a call.
   const closeOffered = useRef(new Set<string>());
@@ -1245,6 +1264,7 @@ export function App() {
         }
         moved.current = false;
         offerNews(raw);
+        turnSound(raw);
         showWorkers(raw);
         setOnline(true);
         seenRef.current = Date.now();
@@ -4769,7 +4789,7 @@ function Age({ w, children }: { w: Worker; children?: ReactNode }) {
             if (closing) return;
             setClosing(true);
             haptics(["rigid", "heavy", "soft"], 70);
-            ding();
+            play("done");
             // The row flicks out to the right, then its height closes, so the rows under it move up. The close then
             // takes away a row of no height, and nothing jumps.
             const row = e.currentTarget.closest<HTMLElement>(".worker.row");
@@ -5605,7 +5625,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
       if (e.repeat || !hit(e, "closeKey")) return;
       e.preventDefault();
       onBack();
-      if (w.status !== "closed" && !w.parent) (ding(), link.act("close_worker", [w], { worker: w.id }).catch(() => {}));
+      if (w.status !== "closed" && !w.parent) (play("done"), link.act("close_worker", [w], { worker: w.id }).catch(() => {}));
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -5774,7 +5794,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
         {/* A check at the top right closes the agent and goes back. A running agent has Stop in this place, so it has
             no check. It is a white check with no circle, as the back button, on the phone and on the Mac. */}
         {!canStop && w.status !== "closed" && w.status !== "running" && (
-          <button className="icon" data-native="done" data-icon="tick" data-glyph="22" onClick={() => (ding(), onBack(), link.act("close_worker", [w], { worker: w.id }).catch(() => {}))} title="Done" aria-label={`Mark ${called(w)} as done`}>
+          <button className="icon" data-native="done" data-icon="tick" data-glyph="22" onClick={() => (play("done"), onBack(), link.act("close_worker", [w], { worker: w.id }).catch(() => {}))} title="Done" aria-label={`Mark ${called(w)} as done`}>
             <Icon name="tick" />
           </button>
         )}
@@ -6065,7 +6085,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
             setTalking(false);
             if (typeof text === "string" && !text.trim()) return;
             // The whoosh of a sent voice note, as for a new agent. Not during a call, where the microphone would hear it.
-            if (!calling) whoosh();
+            if (!calling) play("send");
             if (walkie() && !calling) (endWalkie(), (walkieTurn.current = { phase: w.status === "running" ? "running" : "sent", release: holdAudio() }));
             setView("chat");
             // A dictation while the Mac is offline is its sound, and the outbox makes the text later (src/bridge.ts).
@@ -6402,7 +6422,7 @@ function NewAgent({ typed, onTalk, project, far, onBack, onFail, images, attache
       if (!task && !paths.length) return onFail("Yonder did not hear you. Tap the microphone and talk again.");
       // The whoosh of an agent that leaves, when the words are final, so that it does not touch the microphone of the
       // dictation. Not during a call, where the microphone would hear it.
-      if (!calling) whoosh();
+      if (!calling) play("start");
       // The images leave the screen at once, and come back when the agent does not start.
       back = paths.length ? images.sent(paths) : undefined;
       // The default profile goes as no CLI, so the bridge can start the agent on another account when the default has

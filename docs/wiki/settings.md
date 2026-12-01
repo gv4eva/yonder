@@ -7,11 +7,12 @@ The layout of the Settings: the sections, the words, and the place of each row. 
 ## The list
 
 - **The list has three boxes under the account card (`group` in `bridge/settings/`).** The first box is what does the
-  work: Runtimes, Automations and Plugins. The second box is the app itself: its look, its voice and its keys
-  (Appearance, Voice and Keys). The third box is the computers and the rest: Environments and General. One box of nine rows had no order that a user
+  work: Runtimes, Automations, Plugins and Marketplace. The second box is the app itself: its look, its sounds, its
+  voice and its keys (Appearance, Sounds, Voice and Keys). Sounds is its own section, after Appearance, because it has
+  one row for each event, and Appearance is long already. The third box is the computers and the rest: Environments and General. One box of nine rows had no order that a user
   can learn.
 - **A section is a list of things or a list of values, not both.** Runtimes, Automations, Plugins and Environments
-  list things, and each thing opens its own page. Appearance, Voice, Keys and General hold values. A page that mixes
+  list things, and each thing opens its own page. Appearance, Sounds, Voice, Keys and General hold values. A page that mixes
   both gets longer with each feature.
 - **The settings of one thing are on the page of that thing.** The Advisor is a setting of Claude Code, so it is on
   the page of Claude Code: the rows of the schema with `"store": "claude"`. A theme that brings its own settings

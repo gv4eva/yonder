@@ -1,9 +1,11 @@
-// Renders the chime of a call (`chime` in src/voice.ts) to two wav files of the built-in sound pack, so that the pack
-// is files only and the notch, the push and the Marketplace need no second format. Run: bun bridge/render-sounds.ts
-// whoosh.wav is public/whoosh.m4a as 16-bit wav (afconvert -f WAVE -d LEI16@44100), and drip.wav is public/drip.wav.
+// Renders the two notes of a call (the tone that `chime` in src/voice.ts made before the pack) to two wav files of the
+// built-in sound pack, so that the pack is files only and the notch, the push and the Marketplace need no second
+// format. Run: bun bridge/render-sounds.ts
+// whoosh.wav is public/whoosh.m4a as 16-bit wav (afconvert -f WAVE -d LEI16@44100). drip.wav is the drip of the app
+// before the pack.
 const RATE = 44100;
 
-// The same curve as `chime`: two notes of 0.09 s, the level holds 0.18 s, then it falls to 0.0001 at 0.4 s.
+// The same curve as the old `chime`: two notes of 0.09 s, the level holds 0.18 s, then it falls to 0.0001 at 0.4 s.
 function chime(up: boolean) {
   const n = Math.round(RATE * 0.4);
   const out = new Int16Array(n);

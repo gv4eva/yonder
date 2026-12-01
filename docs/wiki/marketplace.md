@@ -1,7 +1,7 @@
 # Marketplace
 
-The Marketplace is the public list of yonder.so, with the things that a person adds to Yonder. Its first kind is the
-theme. The code: `bridge/marketplace.ts`, `src/Marketplace.tsx`, `src/look.ts`, `bridge/marketplace-check.ts`,
+The Marketplace is the public list of yonder.so, with the things that a person adds to Yonder. Its kinds are the theme
+and the pack of sounds. The code: `bridge/marketplace.ts`, `src/Marketplace.tsx`, `src/look.ts`, `bridge/marketplace-check.ts`,
 `bridge/marketplace-e2e.ts`. The install saves a theme with the code of the screens (`bridge/ui.ts`,
 [screens](screens.md)).
 
@@ -47,6 +47,54 @@ theme. The code: `bridge/marketplace.ts`, `src/Marketplace.tsx`, `src/look.ts`, 
   theme, is refused.
 - **Install shows the theme live with "Keep X?", as Settings › Appearance does.** A built-in theme that is not in use
   says Install too: the app keeps no list of the built-in themes that a person kept one time.
+
+## The sounds
+
+The code: `src/sounds.ts`, `play` and `soundBuffer` in `src/bridge.ts`, `Sounds` in `src/Settings.tsx`,
+`bridge/settings/sounds.json`, and `installSounds` in `bridge/marketplace.ts`.
+
+- **Each place that played a sound calls `play(event)`, and plays the file of the pack of its choice.** No place was
+  added, except `finish` and `ask`. So the default of each event is the sound of before, and a person hears no change.
+- **`finish` and `ask` start as Off.** A sound for each turn of each agent is too much as a default. They play when the
+  poll sees a top agent go from running to another state, while the page is in front and no call runs. `ask` wins over
+  `finish`, and one poll plays one sound. The first poll plays nothing, so a start of the app does not play for old
+  turns.
+- **The choice of each event is a key of phone.json (`sound.<event>`), as the screen in use.** So the phones of a
+  computer share it, the Mac window follows a change in the file (`follow` in `src/phone-config.ts`), the backup and the
+  sync of the account carry it, and the `marketplace` tool sets it. One key for each event, not one object: the sync
+  of phone.json merges by key and keeps each value as a string. Limit: a pick in the Mac window stays in the Mac
+  window, as for the screen in use.
+- **A choice of a pack that this computer does not have plays the default of the event.** A choice can come from the
+  sync of another computer.
+- **`use` of a pack leaves an event that is Off as Off.** So the built-in pack is in use by default, and a pack does not
+  turn on `finish` and `ask` by itself. A pack for only events that are Off takes them all.
+- **The built-in pack is in the app (`public/sounds/yonder/`), and the bridge also serves it.** A phone gets a new
+  screen over the air, but not the files of `public/`. A phone app from before the pack has no such file, and its web
+  view can answer with the page. So a fetch or a decode that fails asks the bridge (`/sounds/yonder/<file>`).
+- **The call sounds are files too.** `chime` plays the decoded file of `call-start` or `call-end` on the AudioContext
+  of the call, as the tone did. `bridge/render-sounds.ts` made the two files from the tone.
+- **An own screen uses the same choice.** No page of a theme plays a sound of its own. The host plays the call sounds
+  and `finish` and `ask` over the page, and the Settings over a page are the same Settings.
+- **A pack is wav files only.** A `wav` plays in each web view, in the notch and in an iOS push, so a pack needs no
+  second format.
+- **A pack of the list passes only whole (`clean`).** Each file needs a name of `^[a-z0-9-]{1,40}\.wav$`, a sha256 and
+  events that the app knows, and no event has two files. A reader with no `sounds` ignores the entry.
+- **A file comes only from `raw.githubusercontent.com/heyyonder/yonder/<commit>/public/sounds/`**, with the same
+  reasons and the same test as a theme. Each file must match its sha256, have 1 MB at most, and be a RIFF/WAVE of 30
+  seconds at most. The length comes from the chunks, which the bridge walks, because afconvert puts other chunks before
+  the data. Each check comes before the save, and the pack goes to a temporary folder that takes the place of the old
+  one, so a wrong file saves nothing.
+- **The play button of a pack that is not installed asks the bridge (`/marketplace?play=`).** The bridge downloads that
+  one file with the checks of an install and saves nothing, so the screen talks to no other server.
+- **The bridge serves a saved file at `/sounds/<pack>/<file>`.** The relay lets a phone reach it only in that form, so
+  a path cannot leave the folder.
+- **Install of a pack uses it at once with "Keep X?".** A pack has nothing to see, so the Settings stay open, and Back
+  sets the sounds of before again.
+- **The section shows a tab for each kind only when two kinds have entries.**
+- Limit: the notch of the Mac and the sound of an iOS push do not use the choice yet, and the iPhone plays the start
+  tone of a dictation in its own audio (`Dictate.swift`). The next step of the sounds changes them.
+- Limit: a `call-start` sound longer than 700 ms can count as the voice in a dictation (`CHIME_MS` in
+  `src/dictate.ts`). The built-in sound is 400 ms.
 
 ## The shells
 

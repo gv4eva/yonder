@@ -35,7 +35,7 @@ this document in the same commit.
 | Settings backup | yonder.so, readable by the server | after sign-in | on after sign-in |
 | Computer name, relay key | yonder.so, public DNS | after sign-in | on after sign-in |
 | A request for the Marketplace list, with no user data | yonder.so | when the Marketplace opens, or an agent uses the `marketplace` tool | on |
-| Requests for the pictures and the files of a theme, with no user data | GitHub, yonder.so | when the Marketplace shows a picture, or installs a theme that the app does not have | user choice |
+| Requests for the pictures and the files of a theme or a pack of sounds, with no user data | GitHub, yonder.so | when the Marketplace shows a picture, plays a sound of a pack that is not installed, or installs a theme or a pack that the app does not have | user choice |
 | Feedback, screenshot, call transcript | yonder.so | when the user sends feedback | user choice |
 | Feedback, screenshot, call transcript, once | OpenRouter, then Google or Amazon (Claude Haiku), with zero data retention | when the user sends feedback | user choice |
 | An issue with no personal data, written from feedback | GitHub, public | after the triage of the feedback | user choice |
@@ -133,9 +133,12 @@ this document in the same commit.
   `raw.githubusercontent.com`, and the picture of an author from
   yonder.so. Each server sees the IP address of the device, as for each
   web request.
-- For a theme that the app does not have, the bridge downloads the files
-  of the theme from `raw.githubusercontent.com`. An install sends nothing
-  to yonder.so, so yonder.so does not know what a user installs.
+- For a theme or a pack of sounds that the app does not have, the bridge
+  downloads its files from `raw.githubusercontent.com`. An install sends
+  nothing to yonder.so, so yonder.so does not know what a user installs.
+- The play button of a pack that is not installed makes the bridge
+  download that one file from `raw.githubusercontent.com`. The bridge
+  saves nothing.
 
 ## The yonder.so account
 

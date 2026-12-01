@@ -23,7 +23,8 @@ import { themed, useLook } from "./look";
 import { invoke } from "@tauri-apps/api/core";
 import qrcode from "qrcode-generator";
 import { authenticate, checkStatus } from "@tauri-apps/plugin-biometric";
-import { android, bridgeFetch, type Cli, type Clis, linkVia, openLink, pollTime, phone, pushOn, setPush, shell, STT, useReport } from "./bridge";
+import { android, bridgeFetch, type Cli, type Clis, linkVia, loadSoundPacks, openLink, play, pollTime, phone, pushOn, setPush, shell, soundPacks, STT, useReport, warmSounds } from "./bridge";
+import { EVENTS, fileFor, packFor } from "./sounds";
 import { type Account, refreshAccount, saved, sendFeedback, setAvatar, setEmail, setVoice } from "./account";
 import { Icon } from "./icons";
 import { menus } from "./chrome";
@@ -105,6 +106,39 @@ export function Dropdown({ value, onChange, options, align = "end" }: { value: s
         </Select.Positioner>
       </Select.Portal>
     </Select.Root>
+  );
+}
+
+// Settings › Sounds (src/sounds.ts): one row for each event, with a dropdown of each pack on this computer that has a
+// file for it, and Off. A tap on a row plays its sound. The choice lives where the screen in use lives (src/phone-config.ts).
+function Sounds() {
+  const [packs, setPacks] = useState(soundPacks);
+  const [, render] = useState(0);
+  useEffect(() => void loadSoundPacks().then(setPacks), []);
+  const pick = (key: string, value: string) => {
+    localStorage.setItem(key, value);
+    syncPhoneConfig();
+    warmSounds();
+    render((n) => n + 1);
+  };
+  return (
+    <div className="settings-panel">
+      <div className="group">
+        {EVENTS.map((e) => {
+          const options = [...packs.filter((p) => fileFor(p, e.id)).map((p) => ({ value: p.name, label: p.title })), { value: "off", label: "Off" }];
+          const now = packFor(e.id, localStorage.getItem(e.key), packs)?.name ?? "off";
+          return (
+            // The menu is a portal, and its clicks still reach the row in React, so a click in the dropdown plays nothing.
+            <div key={e.id} className="row" onClick={(k) => !(k.target as Element).closest(".select, .select-menu") && play(e.id)}>
+              <span role="button" tabIndex={0} onKeyDown={(k) => k.key === "Enter" && play(e.id)}>
+                {e.row}
+              </span>
+              <Dropdown value={now} onChange={(v) => (pick(e.key, v), play(e.id))} options={options} />
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -409,7 +443,8 @@ const INDEX: Entry[] = [
   { section: "agents", name: "Permissions", agent: "claude", words: "permission mode bypass accept edits ask auto" },
   { section: "agents", name: "Yonder tools", agent: "claude", words: "mcp plugins tools server claude code sessions" },
   { section: "agents", name: "Profiles", agent: "claude", words: "profile account work personal flags variables add" },
-  { section: "marketplace", name: "Themes", words: "marketplace store gallery install download get more new theme style look screen official community" },
+  { section: "marketplace", name: "Themes", words: "marketplace store gallery install download get more new theme style look screen official community sound sounds pack" },
+  { section: "sounds", name: "Sounds", row: "", words: "sound sounds audio chime whoosh drip ding beep mute silent quiet off done finished new agent voice note call needs you pack" },
   { section: "mcp", name: "Claude app", row: "Address", words: "mcp connector custom url address code pin verification claude ai web desktop phone plugins tools copy add qr scan lock touch id face id" },
   { section: "tools", name: "Browser Harness", row: "", agent: "browser-harness", words: "browser chrome harness tab click install plugin tool skill" },
   { section: "tools", name: "Kokoro", row: "", agent: "kokoro", words: "kokoro text to speech tts voice speak read aloud free install plugin tool skill" },
@@ -1972,6 +2007,8 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
         </div>}
 
         {section === "marketplace" && <Marketplace entry={startEntry} onPreview={onClose} />}
+
+        {section === "sounds" && <Sounds />}
 
         {/* The Yonder account gives the tunnel and the backup of the settings. A voice call needs no account. The two
             backups are on this page, also with no account: Sync, to the account, and the backup file, which needs none. */}

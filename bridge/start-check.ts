@@ -658,7 +658,7 @@ try {
   // The Marketplace (bridge/marketplace.ts): the path of the screen and the tool of the agents read the same list. A
   // built-in theme installs with no download, and `use` shows it as customize does.
   const shop = await fetch(`http://127.0.0.1:${PORT}/marketplace`).then((r) => r.json());
-  assert(shop.entries.length === Object.keys(SAMPLES).length && shop.here["heyyonder/terminal"] === "terminal", "/marketplace gives the themes of the list, with no entry of an unknown kind");
+  assert(shop.entries.length === Object.keys(SAMPLES).length + 1 && shop.here["heyyonder/terminal"] === "terminal" && shop.here["heyyonder/yonder-sounds"] === "yonder", "/marketplace gives the themes and the pack of the list, with no entry of an unknown kind");
   const post = (install: string) => fetch(`http://127.0.0.1:${PORT}/marketplace`, { method: "POST", body: JSON.stringify({ install }) });
   assert((await post("heyyonder/terminal").then((r) => r.json())).screen === "terminal" && (await post("heyyonder/chime")).status === 400, "/marketplace installs a theme, and refuses an entry that the list does not have");
   assert(phoneJson().ui === undefined, "an install does not change the screen");
@@ -669,6 +669,22 @@ try {
   await client.callTool({ name: "marketplace", arguments: { action: "use", entry: "heyyonder/terminal" } });
   assert(phoneJson().ui === "terminal", "marketplace uses a theme, as customize does");
   await call("customize", { action: "reset" });
+  // The sounds (src/sounds.ts): the bridge serves the built-in pack and the saved packs, only by names of the right form,
+  // and the tool sets the pack of an event in phone.json, as the screen in use.
+  const sound = (path: string) => fetch(`http://127.0.0.1:${PORT}${path}`);
+  assert((await sound("/sounds").then((r) => r.json())).packs.length === 0, "/sounds lists no saved pack on a new computer");
+  const drip = await sound("/sounds/yonder/drip.wav");
+  assert(drip.ok && drip.headers.get("content-type") === "audio/wav" && (await drip.arrayBuffer()).byteLength > 1000, "/sounds gives a file of the built-in pack");
+  assert((await Promise.all(["/sounds/yonder/%2e%2e%2fphone.json", "/sounds/..%2f..%2fphone.json/x.wav", "/sounds/nobody/drip.wav", "/sounds/yonder/drip.mp3"].map((p) => sound(p).then((r) => r.status)))).every((s) => s === 404), "/sounds refuses a path of another form");
+  await call("marketplace", { action: "use", entry: "off", event: "done" });
+  assert(phoneJson()["sound.done"] === "off", "marketplace turns off the sound of one event");
+  assert((await call("marketplace", { action: "install", entry: "heyyonder/yonder-sounds" })).pack === "yonder", "marketplace installs the built-in pack with no download");
+  await client.callTool({ name: "marketplace", arguments: { action: "use", entry: "heyyonder/yonder-sounds" } });
+  const p = phoneJson();
+  assert(p["sound.start"] === "yonder" && p["sound.call-end"] === "yonder" && p["sound.done"] === "off" && p["sound.finish"] === undefined, "marketplace uses a pack for each event that is not Off");
+  assert((await call("marketplace", { action: "show", entry: "heyyonder/yonder-sounds" })).in_use === true, "marketplace shows the pack in use");
+  await client.callTool({ name: "marketplace", arguments: { action: "use", entry: "heyyonder/yonder-sounds", event: "finish" } });
+  assert(phoneJson()["sound.finish"] === "yonder", "marketplace uses a pack for one event");
 
   // 1Password for the agents (bridge/vault.ts). An agent gets the tools, the voice does not, and only a phone can give
   // the token or a yes. The fake items keep the check away from 1Password.

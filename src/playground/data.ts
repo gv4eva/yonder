@@ -5,6 +5,7 @@ import type { Cli, Clis, Project, Site, Worker } from "../bridge";
 import type { Schedule } from "../Schedules";
 import type { Market } from "../look";
 import { THEMES } from "../../themes";
+import { BUILTIN } from "../sounds";
 
 // One turn of a chat, as /conversation gives it (Turn in src/App.tsx).
 export type PlayTurn = {
@@ -216,21 +217,38 @@ export const DICTATED = "Make the hero one line on the phone";
 // The canned answer of a new agent or a message in the demo.
 export const REPLY = "This is the demo, so no agent runs. Connect a computer to start real agents.";
 
-// The Marketplace of the demo: the built-in themes. They have no picture, because the demo asks no other server.
+// The Marketplace of the demo: the built-in themes and the built-in pack of sounds. They have no picture, because the
+// demo asks no other server.
 export const MARKET: Market = {
-  entries: Object.entries(THEMES).map(([id, theme]) => ({
-    id: `heyyonder/${id}`,
-    kind: "theme",
-    name: String(theme.name),
-    about: String(theme.about ?? ""),
-    long: "",
-    author: { name: "Yonder", picture: "", official: true },
-    source: `https://github.com/heyyonder/yonder/tree/main/themes/${id}`,
-    pictures: [],
-    lane: "checked",
-    can: [theme.kind === "screen" ? "Draws its own screen" : "Changes the colors, the font and the words"],
-    version: "1",
-    theme: { builtin: id, screen: theme.kind === "screen", files: [] },
-  })),
+  entries: [
+    ...Object.entries(THEMES).map(([id, theme]) => ({
+      id: `heyyonder/${id}`,
+      kind: "theme" as const,
+      name: String(theme.name),
+      about: String(theme.about ?? ""),
+      long: "",
+      author: { name: "Yonder", picture: "", official: true },
+      source: `https://github.com/heyyonder/yonder/tree/main/themes/${id}`,
+      pictures: [],
+      lane: "checked",
+      can: [theme.kind === "screen" ? "Draws its own screen" : "Changes the colors, the font and the words"],
+      version: "1",
+      theme: { builtin: id, screen: theme.kind === "screen", files: [] },
+    })),
+    {
+      id: "heyyonder/yonder-sounds",
+      kind: "sounds",
+      name: "Yonder",
+      about: "A soft swish, a water drip and two notes.",
+      long: "",
+      author: { name: "Yonder", picture: "", official: true },
+      source: "https://github.com/heyyonder/yonder/tree/main/public/sounds/yonder",
+      pictures: [],
+      lane: "checked",
+      can: ["Plays a sound for 5 events"],
+      version: "1",
+      sounds: { builtin: "yonder", files: BUILTIN.yonder.files.map((f) => ({ ...f, url: "", sha256: "" })) },
+    },
+  ],
   here: {},
 };
