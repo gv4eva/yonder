@@ -14,7 +14,7 @@
     {"key": "update", "control": "custom", "component": "update", "label": "Version"},
     {"key": "defaultProfile", "control": "custom", "component": "defaultProfile", "label": "Default profile", "words": "default profile new tasks cli"},
     {"key": "pair", "control": "custom", "component": "pair", "label": "Pair a phone"},
-    {"key": "vault", "control": "custom", "component": "vault", "label": "1Password"},
+    {"key": "vault", "control": "custom", "component": "vault", "label": "Vault", "plugin": "op"},
     {"key": "backup", "control": "custom", "component": "backup", "label": "Backup"}
   ]
 }

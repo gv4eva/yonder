@@ -14,8 +14,18 @@ The layout of the Settings: the sections, the words, and the place of each row. 
   list things, and each thing opens its own page. Appearance, Voice, Keys and General hold values. A page that mixes
   both gets longer with each feature.
 - **The settings of one thing are on the page of that thing.** The Advisor is a setting of Claude Code, so it is on
-  the page of Claude Code: the rows of the schema with `"store": "claude"`. A plugin, a theme or a runtime that brings
-  its own settings shows them on its own page, never in General (issue #93).
+  the page of Claude Code: the rows of the schema with `"store": "claude"`. A theme that brings its own settings
+  shows them on its own page, never in General (issue #93).
+- **Each plugin has a page, and its settings are there.** A row of the schema with `"plugin": "<id>"` shows on the
+  page of that plugin and not in its section. The Vault row is on the page of 1Password. An older screen does not
+  know the key, and keeps the row in its section. Install is on the page too: a row that opens a page cannot hold a
+  second button.
+- **The Mods stay under the list of Plugins.** They are a setting of all the plugins, not of one.
+- **Whisper file and Brain stay in Voice.** Whisper file has the note of the Walkie-talkie box, and Brain is a
+  setting of the call, not of one plugin.
+- **No plugin gives its own rows yet.** The bridge reads no file of a plugin. The rows of the user in
+  `~/.config/yonder/settings.json` can have `plugin`. A row that a plugin gives could sync, so that step waits for
+  its own design (issue #93).
 - **The list of Runtimes has only runtimes, and the page of a runtime lists each of its profiles.** The first row
   under Profiles is the runtime itself. Before, one list had runtimes and profiles in rows that look the same, and
   the page of Claude Code listed Work and Fast but not Claude Code, which each menu of profiles offers. A new

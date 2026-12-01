@@ -78,7 +78,7 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "op",
-    name: "1Password CLI",
+    name: "1Password",
     about: "Lets agents get passwords and keys from 1Password",
     url: "https://developer.1password.com/docs/cli",
     bins: ["op", "op.exe"],
