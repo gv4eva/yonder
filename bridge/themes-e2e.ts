@@ -6,7 +6,7 @@
 //
 // 1. The pictures: each sample in the light and the dark look, in three views with the same data (the agents, an
 //    approval, a chat), into themes/<theme>/shots/, for the theme gallery.
-// 2. The phone check of the samples Duet and Grok Bot at three iPhone sizes, in both engines: the page never scrolls,
+// 2. The phone check of the samples with a picture for each agent (Duet, Grok Bot, Muse, Dots) at three iPhone sizes, in both engines: the page never scrolls,
 //    the edit sheet fits with no scroll, the bubbles sit on their side, each placeholder fits on one line, and the frame
 //    follows the keyboard when it opens and closes (src/main.tsx, app.css), also when iOS 26 makes the web view shorter.
 //    A headless browser has no keyboard: the check gives the app the sizes of the keyboard of iOS, and the app runs its
@@ -52,9 +52,16 @@ process.env.YONDER_RELAY_MARK = MARK; // Before relay.ts loads.
 process.env.YONDER_PORT = String(PORT); // relay.ts takes the mark only with a test port.
 const bin = writeMock(HOME, CONFIG, join(TMP, "projects"));
 
-// The samples in the order of the gallery (src/look.ts), and the two with the pixel look.
+// The samples in the order of the gallery (src/look.ts), and the ones that give each agent a picture. For each of
+// those: the pick of the edit sheet to tap, a test of a saved shape, and a test of the shape after that pick.
 const THEMES = process.env.THEMES?.split(",") ?? Object.keys(SAMPLES);
-const PIXEL = ["duet", "grok-bot"];
+const LOOKS: Record<string, { pick: string; valid: (shape: string) => boolean; picked: (shape: string) => boolean }> = {
+  duet: { pick: `[data-hat="tophat"]`, valid: (s) => s.split("-").length === 3, picked: (s) => s.startsWith("tophat-") },
+  "grok-bot": { pick: `[data-shape="star"]`, valid: (s) => /^[a-z]+$/.test(s), picked: (s) => s === "star" },
+  muse: { pick: `[data-mood="wow"]`, valid: (s) => /^muse-[a-z]+$/.test(s), picked: (s) => s === "muse-wow" },
+  dots: { pick: `[data-hat="beret"]`, valid: (s) => s.split("-").length === 4, picked: (s) => s.split("-")[1] === "beret" },
+};
+const PIXEL = Object.keys(LOOKS);
 const ENGINES: BrowserType[] = [webkit, chromium].filter((e) => !process.env.ENGINES || process.env.ENGINES.split(",").includes(e.name()));
 // Three iPhones: the size of the screen, the notch and the home bar, and the height of the keyboard with its bar of
 // suggestions.
@@ -212,7 +219,7 @@ class App {
     else await this.page.waitForTimeout(1500);
   }
 
-  // The phone check of Duet or Grok Bot at one size.
+  // The phone check of a sample with a picture for each agent, at one size.
   async check(theme: string, phone: Phone, ask: () => void) {
     const at = `${this.engine} ${theme} ${phone.name}`;
     // The frame of the page, found again at each step: the app can draw a new frame after a change of the settings.
@@ -226,10 +233,11 @@ class App {
     let s = await still();
     assert(s.scroll <= 0 && s.wide <= 0 && s.under === `${phone.bottom}px`, `${at}: the list fits the frame with no scroll, with --under ${s.under}`);
     assert(!(await f.evaluate(CUT)).length, `${at}: the list cuts no text and no control (${await f.evaluate(CUT)})`);
-    await this.tap(f, theme === "duet" ? "#find" : "#q", () => f.evaluate(() => document.activeElement?.id === "q"), `${at}: the search takes the focus`);
+    // Grok Bot shows its search. The others open it with a button.
+    await this.tap(f, theme === "grok-bot" ? "#q" : "#find", () => f.evaluate(() => document.activeElement?.id === "q"), `${at}: the search takes the focus`);
     assert(await f.evaluate(FITS, "#q"), `${at}: the placeholder of the search fits on one line`);
     await f.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    if (theme === "duet") await f.evaluate(() => document.getElementById("unfind")!.click());
+    if (theme !== "grok-bot") await f.evaluate(() => document.getElementById("unfind")!.click());
     await this.until(() => this.page.evaluate(() => !document.documentElement.hasAttribute("data-keyboard")), `${at}: the keyboard of the search closes`);
     // An approval: its card cuts nothing.
     ask();
@@ -444,7 +452,7 @@ async function flows(page: Page, theme: string, engine: string) {
   await page.goto("http://screen.test/");
   const calls = () => page.evaluate(() => (window as unknown as { calls: unknown[][] }).calls);
   const avatars = async () => (await calls()).filter((c) => c[0] === "avatar") as [string, string, { shape: string; color: string }][];
-  const valid = (a: { shape: string }) => (theme === "duet" ? a.shape.split("-").length === 3 : /^[a-z]+$/.test(a.shape));
+  const valid = (a: { shape: string }) => LOOKS[theme].valid(a.shape);
   await page.waitForTimeout(1500);
   let saved = await avatars();
   assert(saved.length === 1 && saved[0][1] === "a3" && valid(saved[0][2]), `${at}: an old agent with no look gets a surprise look at once, and the one with a look keeps it`);
@@ -464,12 +472,12 @@ async function flows(page: Page, theme: string, engine: string) {
   await page.click(`[data-tab="done"]`);
   await page.click(`[data-num="9"]`);
   await page.click("#who");
-  await page.click(theme === "duet" ? `[data-hat="tophat"]` : `[data-shape="star"]`);
+  await page.click(LOOKS[theme].pick);
   await page.fill("#nm", "Invoices");
   await page.click("#ok");
   await page.waitForTimeout(300);
   const edit = (await avatars()).at(-1)!, renamed = (await calls()).find((c) => c[0] === "rename");
-  assert(edit[1] === "a3" && (theme === "duet" ? edit[2].shape.startsWith("tophat-") : edit[2].shape === "star") && renamed?.[2] === "Invoices", `${at}: Edit saves the new look and the new name`);
+  assert(edit[1] === "a3" && LOOKS[theme].picked(edit[2].shape) && renamed?.[2] === "Invoices", `${at}: Edit saves the new look and the new name`);
   await page.close();
 }
 
@@ -561,7 +569,7 @@ try {
       console.log(`gallery: ${GALLERY}`);
     }
 
-    // 2. The phone check of Duet and Grok Bot at each size.
+    // 2. The phone check of each sample with a picture, at each size.
     for (const phone of PHONES)
       for (const theme of PIXEL) {
         await app.phone(phone);

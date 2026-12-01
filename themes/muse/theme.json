@@ -1,0 +1,50 @@
+{
+  "name": "Muse",
+  "about": "The look of Muse: a clean white page, a soft hooded figure for each agent, gray and pale blue bubbles, and a blue Allow.",
+  "kind": "screen",
+  "look": {
+    "light": {
+      "bg": "#f9f9fa",
+      "page": "#efeff1",
+      "panel": "#ffffff",
+      "hover": "#f1f2f4",
+      "text": "#14161a",
+      "muted": "#6b6f76",
+      "line": "#e7e8eb",
+      "accent": "#0866ff",
+      "accent-text": "#ffffff",
+      "green": "#1fa45a",
+      "red": "#e0283c",
+      "amber": "#c27a00",
+      "blue": "#0866ff",
+      "purple": "#6b5cf0",
+      "live": "#1fa45a",
+      "call": "#0866ff",
+      "call-text": "#ffffff"
+    },
+    "dark": {
+      "bg": "#0e0f11",
+      "page": "#191a1d",
+      "panel": "#1c1d21",
+      "hover": "#222328",
+      "text": "#f3f4f6",
+      "muted": "#9a9ea6",
+      "line": "#2a2b30",
+      "accent": "#4b95ff",
+      "accent-text": "#ffffff",
+      "green": "#35c477",
+      "red": "#ff5466",
+      "amber": "#f2a33a",
+      "blue": "#4b95ff",
+      "purple": "#9a8cff",
+      "live": "#2fb36a",
+      "call": "#4b95ff",
+      "call-text": "#ffffff"
+    },
+    "font": "system"
+  },
+  "abilities": [
+    "dictation"
+  ],
+  "tools": []
+}

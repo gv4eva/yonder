@@ -56,7 +56,7 @@ try {
   assert.equal(await list(async () => Response.json({ v: 2, entries: [] }), now + 30 * 60_000), all, "a list of another version does not replace the good list");
 
   // The form: an entry of a kind that the app does not know stays out, and so does an entry with an id of another form.
-  assert.equal(all.map((e) => e.id).join(), "heyyonder/yonder,heyyonder/dashboard,heyyonder/big,heyyonder/terminal,heyyonder/omarchy,heyyonder/playful,heyyonder/duet,heyyonder/grok-bot");
+  assert.equal(all.map((e) => e.id).join(), "heyyonder/yonder,heyyonder/dashboard,heyyonder/big,heyyonder/terminal,heyyonder/omarchy,heyyonder/playful,heyyonder/duet,heyyonder/grok-bot,heyyonder/muse,heyyonder/dots");
   assert.ok(!("repo" in all[0]), "a key that the app does not know stays out");
   const odd = (over: object) => clean({ v: 1, entries: [{ id: "a/b", kind: "theme", name: "B", theme: {}, ...over }] });
   assert.deepEqual([odd({}).length, odd({ id: "A/b" }).length, odd({ id: "a/b/c" }).length, odd({ id: "ab" }).length, odd({ kind: "plugin" }).length, odd({ theme: null }).length], [1, 0, 0, 0, 0, 0]);
