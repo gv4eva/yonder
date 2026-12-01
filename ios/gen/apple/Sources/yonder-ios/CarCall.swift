@@ -1,4 +1,4 @@
-// The voice call of the car and of the Apple Watch: the call of src/voice.ts, in Swift (docs/carplay.md, docs/watch.md). WebKit starts a microphone only in
+// The voice call of the car and of the Apple Watch: the call of src/voice.ts, in Swift (docs/wiki/carplay.md, docs/wiki/watch.md). WebKit starts a microphone only in
 // a web view that is on the screen, and in the car the iPhone is often locked, so this call is all native: the audio,
 // the WebSocket to Grok, and the tool calls to the bridge through CarLink. The bridge gives the prompt and the tools of
 // the car (`/car` in bridge/main.ts), so most of the rules of the car change with no new app.

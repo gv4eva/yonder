@@ -2,7 +2,7 @@
 // can start Yonder with the iPhone locked and with no web view, so the car call cannot use the link of the web app.
 // It has its own key, which the web app gives to the Mac (`/car-key` in bridge/relay.ts). The protocol is the same:
 // a handshake with an ephemeral P-256 key, HKDF over both ECDH results, and AES-GCM with a counter as the nonce.
-// It uses only Foundation and CryptoKit, so that a check can run it on the Mac (docs/carplay.md).
+// It uses only Foundation and CryptoKit, so that a check can run it on the Mac (docs/wiki/carplay.md).
 import CryptoKit
 import Foundation
 

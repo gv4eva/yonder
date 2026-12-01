@@ -43,9 +43,6 @@ for (const file of files) {
         else if (anchor && dest.endsWith(".md") && !anchorsOf(dest).has(anchor)) bad.push(`${at}: no heading #${anchor} in ${dest}`);
       }
     }
-    // shortcut: the comments of ios/ and android/ still name docs that moved, because an edit there starts a store
-    // build. Remove this line with the next native change that points them at the wiki.
-    if (file.startsWith("ios/") || file.startsWith("android/")) return;
     for (const m of line.matchAll(/(?<![\w./-])docs\/[\w./-]+\.md\b/g))
       if (!existsSync(join(ROOT, m[0]))) bad.push(`${at}: no file ${m[0]}`);
     // A doc names a file of the code in backticks. The file must exist, so a moved file fails here. Not a build output.
