@@ -15,6 +15,8 @@ import json
 import os
 import secrets
 import sys
+import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import aiohttp
@@ -22,6 +24,8 @@ from loguru import logger
 
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.frames.frames import (
+    BotStartedSpeakingFrame,
+    BotStoppedSpeakingFrame,
     CancelFrame,
     EndFrame,
     EndWorkerFrame,
@@ -33,8 +37,11 @@ from pipecat.frames.frames import (
     OutputTransportMessageFrame,
     OutputTransportMessageUrgentFrame,
     StartFrame,
+    SystemFrame,
     TranscriptionFrame,
     TTSSpeakFrame,
+    UserStartedSpeakingFrame,
+    UserStoppedSpeakingFrame,
 )
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
@@ -67,6 +74,16 @@ BRIDGE = os.getenv("YONDER_BRIDGE") or f"http://127.0.0.1:{CONFIG.get('port', 77
 HEADERS = {"x-yonder-token": os.getenv("YONDER_TOKEN") or CONFIG.get("token", "")}
 # The brain answers a note of the app that needs no words with "(quiet)". A model can add a dot or drop the brackets.
 QUIET = {"quiet", "(quiet)", "(quiet).", "quiet."}
+# A natural pause, in seconds: a note of the app goes to the brain only after this time with no words of the user and
+# no voice of the bot.
+PAUSE = 2.0
+
+
+@dataclass
+class NoteFrame(SystemFrame):
+    """A note of the app, such as news of the agents. A system frame, so an interruption does not drop it."""
+
+    text: str
 
 
 class YonderSerializer(FrameSerializer):
@@ -88,7 +105,9 @@ class YonderSerializer(FrameSerializer):
     async def deserialize(self, data: str | bytes) -> Frame | None:
         if isinstance(data, bytes):
             return InputAudioRawFrame(audio=data, sample_rate=IN_RATE, num_channels=1)
-        return None
+        # A note of the app, such as news of the agents (POST /pipecat?note of the bridge).
+        event = json.loads(data)
+        return NoteFrame(text=event["text"]) if event.get("type") == "note" else None
 
 
 async def dictate(http: aiohttp.ClientSession, pcm: bytes) -> str:
@@ -139,6 +158,11 @@ class YonderBrain(FrameProcessor):
     Each turn of the user goes to POST /brain, and each text of the brain from GET /brain goes to Kokoro. New words of
     the user stop the turn that runs, as in the Claude call. Each event also goes to the app, which shows the words and
     does the tools of the screen.
+
+    The bot never speaks over the user, as in a phone call. A note of the app, such as "an agent needs you", waits for
+    a natural pause: the user does not talk, the bot does not speak, the brain has no turn, and PAUSE seconds passed.
+    An event of the brain that comes while the user talks waits for the end of the turn. The next words of the user
+    make it stale, and a note that the user did not hear goes again in the next pause.
     """
 
     def __init__(self, call: str):
@@ -148,7 +172,15 @@ class YonderBrain(FrameProcessor):
         self._stale = 0
         self._ending = False
         self._poll = None
+        self._pump_task = None
         self._http = None
+        self._notes: list[str] = []  # The notes of the app that wait for a pause.
+        self._held: list[dict] = []  # The events of the brain that came while the user talked.
+        self._note: str | None = None  # The note that the brain answers now, until the user hears a word of it.
+        self._user = False  # The user talks: a turn of Smart Turn runs.
+        self._bot = False  # The bot speaks, or Kokoro makes the sound of a text.
+        self._busy = False  # The brain has a turn.
+        self._last = time.monotonic()  # The end of the last words of the user or of the bot.
 
     async def _post(self, body: dict) -> dict:
         async with self._http.post(f"{BRIDGE}/brain", json={"call": self.call, **body}, headers=HEADERS) as r:
@@ -169,19 +201,52 @@ class YonderBrain(FrameProcessor):
                 continue
             for e in events:
                 self._after = max(self._after, e["n"])
-                if e["n"] <= self._stale:
-                    continue
-                logger.info(f"Brain {e['type']}: {e['text']}")
-                if e["type"] == "text":
-                    if e["text"].lower() in QUIET:
-                        continue
-                    await self.push_frame(TTSSpeakFrame(e["text"]))
-                await self._tell(e)
-                if e["type"] == "end":
-                    self._ending = True
-                elif e["type"] == "done" and self._ending:
-                    # end_call of the brain: the call ends when its last words play.
-                    await self.push_frame(EndWorkerFrame())
+                # The events stay in order, so an event after a held one waits too.
+                if self._user or self._held:
+                    self._held.append(e)
+                else:
+                    await self._event(e)
+
+    async def _event(self, e: dict):
+        if e["n"] <= self._stale:
+            return
+        logger.info(f"Brain {e['type']}: {e['text']}")
+        if e["type"] == "text":
+            if e["text"].lower() in QUIET:
+                return
+            self._note = None
+            # Kokoro needs a moment before the first sound, and the pause must not start before it.
+            self._bot = True
+            await self.push_frame(TTSSpeakFrame(e["text"]))
+        await self._tell(e)
+        if e["type"] == "done" and e["text"] != "stopped":
+            self._busy = False
+            self._note = None
+        if e["type"] == "end":
+            self._ending = True
+        elif e["type"] == "done" and self._ending:
+            # end_call of the brain: the call ends when its last words play.
+            await self.push_frame(EndWorkerFrame())
+
+    async def _pump(self):
+        """Gives the held events and the notes of the app to the call in a natural pause."""
+        while True:
+            await asyncio.sleep(0.2)
+            if self._user or time.monotonic() - self._last < PAUSE:
+                continue
+            # Release from the front of the list: while it is not empty, _listen adds new events after the held ones.
+            held = bool(self._held)
+            while self._held and not self._user:
+                await self._event(self._held.pop(0))
+            if held or self._bot or self._busy or not self._notes:
+                continue
+            self._note = self._notes.pop(0)
+            self._busy = True
+            try:
+                await self._post({"text": self._note})
+            except (aiohttp.ClientError, ValueError) as e:
+                logger.warning(f"/brain: {e}")
+                self._busy = False
 
     async def process_frame(self, frame: Frame, direction: FrameDirection):
         await super().process_frame(frame, direction)
@@ -189,6 +254,20 @@ class YonderBrain(FrameProcessor):
             await self.push_frame(frame, direction)
             self._http = aiohttp.ClientSession()
             self._poll = self.create_task(self._listen())
+            self._pump_task = self.create_task(self._pump())
+        elif isinstance(frame, NoteFrame):
+            self._notes.append(frame.text)
+        elif isinstance(frame, (UserStartedSpeakingFrame, UserStoppedSpeakingFrame)):
+            self._user = isinstance(frame, UserStartedSpeakingFrame)
+            self._last = time.monotonic()
+            # The words of the user interrupt the voice of the bot, also a sound that did not start yet.
+            if self._user:
+                self._bot = False
+            await self.push_frame(frame, direction)
+        elif isinstance(frame, (BotStartedSpeakingFrame, BotStoppedSpeakingFrame)):
+            self._bot = isinstance(frame, BotStartedSpeakingFrame)
+            self._last = time.monotonic()
+            await self.push_frame(frame, direction)
         elif isinstance(frame, LLMContextFrame) and not frame.speculation:
             # The end of a turn of the user: the context holds the words of this turn last.
             last = frame.context.get_messages()[-1]
@@ -196,9 +275,16 @@ class YonderBrain(FrameProcessor):
             if isinstance(text, list):
                 text = " ".join(p.get("text", "") for p in text)
             if text.strip():
+                # The words of the user stop the turn of a note that the user did not hear yet, so it goes again later.
+                if self._note:
+                    self._notes.insert(0, self._note)
+                    self._note = None
+                self._busy = True
                 await self._tell({"type": "heard", "text": text})
                 reply = await self._post({"stop": True, "text": text})
                 self._stale = max(self._stale, reply.get("n", 0))
+                # The held events of the stopped turn are stale, so the answer to these words does not wait behind them.
+                self._held = [e for e in self._held if e["n"] > self._stale]
         elif isinstance(frame, (EndFrame, CancelFrame)):
             await self._close()
             await self.push_frame(frame, direction)
@@ -209,6 +295,9 @@ class YonderBrain(FrameProcessor):
         if self._poll:
             await self.cancel_task(self._poll)
             self._poll = None
+        if self._pump_task:
+            await self.cancel_task(self._pump_task)
+            self._pump_task = None
         if self._http and not self._http.closed:
             await self._http.close()
 

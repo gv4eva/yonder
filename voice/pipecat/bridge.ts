@@ -150,6 +150,14 @@ export async function pipecatRoute(req: Request, url: URL, config: string, env: 
     if (session?.call === call) close(session);
     return Response.json({ ok: true });
   }
+  // POST /pipecat?call=<id>&note gives the bot a note of the app, such as news of the agents. The bot holds it until
+  // a natural pause, so it never speaks over the user.
+  if (url.searchParams.has("note")) {
+    const text = await req.text();
+    if (session?.call !== call || session.ws?.readyState !== WebSocket.OPEN) return new Response("This Pipecat call has ended.", { status: 410 });
+    session.ws.send(JSON.stringify({ type: "note", text }));
+    return Response.json({ ok: true });
+  }
   const sound = await req.arrayBuffer();
   if (session?.call !== call) {
     // Only the first POST of a call has no sound. A late POST of sound after the end of the call started a second bot,

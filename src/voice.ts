@@ -1241,7 +1241,8 @@ export async function startCall(
           // 100 ms of the microphone at 16 kHz. An older bridge answers 404 on the Mac, and its relay 403 to the phone.
           send: (pcm) => bridgeFetch(`/pipecat?call=${id}`, { method: "POST", body: pcm }).then(ok),
           poll: (after) => bridgeFetch(`/pipecat?call=${id}&after=${after}`).then(ok).then((r) => r.json()),
-          tell: (text) => void bridgeFetch("/brain", json({ call: String(id), text })).catch(() => {}),
+          // The bot holds the note until a pause, so it never speaks over the user.
+          tell: (text) => void bridgeFetch(`/pipecat?call=${id}&note`, { method: "POST", body: text }).catch(() => {}),
           end: () => {
             void bridgeFetch(`/pipecat?call=${id}&end`, { method: "POST" }).catch(() => {});
             void bridgeFetch("/brain", json({ call: String(id), end: true })).catch(() => {});
