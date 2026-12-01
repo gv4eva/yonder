@@ -1,9 +1,9 @@
 # Installs Yonder on Windows (docs/wiki/windows.md):  irm https://download.yonder.so/install.ps1 | iex
 #
 # It puts the bridge, the window (dist\) and the yonder command in %LOCALAPPDATA%\Yonder, and the command on the PATH
-# of the user. It adds Yonder and Yonder Call to the Start menu, with the key Ctrl + Alt + Y on Yonder Call, and Yonder
-# to the Startup folder, so that the bridge starts at each log-in. Then it shows the QR code that pairs the phone. Run
-# it again to update: the settings and the pairings in ~\.config\yonder stay.
+# of the user. It adds Yonder to the Start menu and to the Startup folder, so that the bridge starts at each log-in.
+# Then it shows the QR code that pairs the phone. Run it again to update: the settings and the pairings in
+# ~\.config\yonder stay.
 # $env:YONDER_ZIP = <file> installs from a local file, for a test. The bridge runs it each time that a new version comes
 # out ($env:YONDER_VERSION, the update of the bridge in bridge/main.ts). That run gets the zip of that version and shows
 # no QR code.
@@ -58,21 +58,21 @@
     [Environment]::SetEnvironmentVariable('YONDER_INSTALL', $null, 'User')
   }
 
-  # The shortcuts run the command with no console window. A shortcut in the Start menu can have a key of its own.
+  # The shortcuts run the command with no console window.
   $shell = New-Object -ComObject WScript.Shell
   $shortcut = {
-    param($File, $Command, $Key)
+    param($File, $Command)
     $link = $shell.CreateShortcut($File)
     $link.TargetPath = $PowerShell
     $link.Arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$Data\yonder.ps1`" $Command"
     $link.IconLocation = "$Data\yonder.ico"
     $link.WindowStyle = 7
-    if ($Key) { $link.Hotkey = $Key }
     $link.Save()
   }
   $programs = [Environment]::GetFolderPath('Programs')
   & $shortcut "$programs\Yonder.lnk" open
-  & $shortcut "$programs\Yonder Call.lnk" call 'Ctrl+Alt+Y'
+  # The call key of the installers before: a call starts only on the phone, so the key started nothing (src/App.tsx).
+  Remove-Item -Force -ErrorAction SilentlyContinue "$programs\Yonder Call.lnk"
   & $shortcut "$([Environment]::GetFolderPath('Startup'))\Yonder.lnk" serve
   & $yonder restart
 
@@ -80,7 +80,7 @@
     Write-Host 'Yonder runs Claude Code. Install it with: irm https://claude.ai/install.ps1 | iex'
   }
   Write-Host ''
-  Write-Host 'Yonder is installed. Ctrl + Alt + Y starts and ends a call. Open the window with Yonder in the Start menu.'
+  Write-Host 'Yonder is installed. Open the window with Yonder in the Start menu.'
   if ($env:YONDER_VERSION) { return }
   Write-Host ''
   & $yonder pair

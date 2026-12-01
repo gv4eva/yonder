@@ -1456,8 +1456,7 @@ export function App() {
 
   async function toggleCall() {
     if (callRef.current) return callRef.current.hangUp();
-    // Calls are only on the phone. On a computer, the call key, the menu bar icon, `yonder call` and yonder.call.start
-    // start nothing.
+    // Calls are only on the phone. On a computer, the call key, the menu bar icon and yonder.call.start start nothing.
     if (phase !== "idle" || !phone) return;
     if (unpaired) return setLinking(true);
     // A call needs the key of its provider in the .env of the computer, with no account. The key can be new since the
@@ -1705,12 +1704,11 @@ export function App() {
   const toggleRef = useRef(toggleCall);
   toggleRef.current = toggleCall;
   useEffect(() => {
-    // The window on Omarchy is a page with no Tauri. The call key (`yonder call` in omarchy/yonder) reaches it
-    // through the event stream of the bridge.
+    // The window on Linux and Windows is a page with no Tauri. Its event stream tells the bridge that it is open, so
+    // `yonder open` brings it to the front and opens no second one.
     if (!inTauri) {
       if (phone) return;
       const events = new EventSource(`${BRIDGE}/events`);
-      events.addEventListener("toggle-call", () => toggleRef.current());
       return () => events.close();
     }
     const stop = listen("toggle-call", () => toggleRef.current());
