@@ -51,6 +51,7 @@ import { syncer } from "./sync";
 import * as People from "./people";
 import * as market from "./marketplace";
 import { BUILTIN as SOUND_PACKS, EVENTS, fileFor, packFor, packInUse, phoneSound, type SoundEvent, usePack } from "../src/sounds";
+import { BUILTIN as ORB_BUILTIN, orbFor } from "../src/orbs";
 import { check as checkLink, isIssueLink, isLink, issue as issueOf, parse as parseLink, prune as pruneNonces } from "./link";
 import { type AgentName, callName, type Naming, prOf, stripNoun, swap, voiceRef } from "../src/names";
 // The compiled bridge of a downloaded app carries a copy of the README, the FAQ and the user manual (manual.ts) for
@@ -517,6 +518,8 @@ const PHONE_FILE = join(CONFIG, "phone.json");
 // The packs of sounds from the Marketplace (bridge/marketplace.ts), and the pack of each event: `sound.<event>` in
 // phone.json, as the screen in use (src/sounds.ts).
 const SOUNDS = join(CONFIG, "sounds");
+// The orbs from the Marketplace, and the orb of the talk button: `orb` in phone.json (src/orbs.ts).
+const ORBS = join(CONFIG, "orbs");
 const soundValue = (key: string): string | null => {
   try {
     return JSON.parse(readFileSync(PHONE_FILE, "utf8"))[key] ?? null;
@@ -7033,17 +7036,17 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
     "marketplace",
     {
       description:
-        "Find and install a theme or a pack of sounds from the Yonder Marketplace, the public list of yonder.so. " +
+        "Find and install a theme, a pack of sounds or an orb (the look of the talk button) from the Yonder Marketplace, the public list of yonder.so. " +
         "search: the entries that match the words, or each entry with no words. show: one entry, with its description, its author, what it can do and its source. " +
-        "install: put a theme or a pack of the checked lane on this computer. An app that has it built in downloads nothing. It does not change the screen or the sounds. " +
-        "use: show an installed theme on the phones and the Mac window in about 10 seconds, as customize with use does. For a pack: each event of the pack that is not Off plays it. " +
+        "install: put a theme, a pack or an orb of the checked lane on this computer. An app that has it built in downloads nothing. It does not change the screen, the sounds or the orb. " +
+        "use: show an installed theme on the phones and the Mac window in about 10 seconds, as customize with use does. For a pack: each event of the pack that is not Off plays it. For an orb: the talk button draws it. " +
         "use with event: only that event plays the pack, or nothing with entry \"off\". The events: start (a new agent), send (a voice note), done (the user marks an agent as done), finish (an agent finishes), ask (an agent needs the user), call-start and call-end. " +
-        "Call it when the user asks to find, see or get a theme or sounds from the Marketplace, such as \"find me a darker theme\", or to change or turn off a sound of Yonder, such as \"turn off the sound when I mark an agent as done\". Install and use an entry only when the user asks for it. " +
+        "Call it when the user asks to find, see or get a theme, sounds or an orb from the Marketplace, such as \"find me a darker theme\" or \"use the calm orb\", or to change or turn off a sound of Yonder, such as \"turn off the sound when I mark an agent as done\". Install and use an entry only when the user asks for it. " +
         "To change the screen in use from the words of the user, call customize.",
       inputSchema: {
         action: z.enum(["search", "show", "install", "use"]),
         query: z.string().optional().describe("For search: the words to look for, such as \"dark\" or \"terminal\"."),
-        entry: z.string().optional().describe("For show, install and use: the id of the entry, such as \"heyyonder/terminal\". For use with event: \"off\" turns the sound of that event off."),
+        entry: z.string().optional().describe("For show, install and use: the id of the entry, such as \"heyyonder/terminal\" or \"heyyonder/calm\". For use with event: \"off\" turns the sound of that event off."),
         event: z.enum(EVENTS.map((e) => e.id) as [SoundEvent, ...SoundEvent[]]).optional().describe("For use of a pack of sounds: set only this event."),
       },
     },
@@ -7056,9 +7059,11 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
           return `The sound of ${row(event).row} is off on the phones and the Mac window in a few seconds.`;
         }
         const entries = await market.list();
-        const where = (e: market.Entry) => market.here(SCREENS, e, SOUNDS);
+        const where = (e: market.Entry) => market.here(SCREENS, e, SOUNDS, ORBS);
         const all = () => [...Object.values(SOUND_PACKS), ...market.packs(SOUNDS)];
-        const using = (e: market.Entry) => (e.kind === "theme" ? where(e) === screenInUse().split("@")[0] : !!where(e) && packInUse(all().find((p) => p.name === where(e))!, soundValue, all()));
+        const orbInUse = () => orbFor(soundValue("orb"), [...Object.values(ORB_BUILTIN), ...market.savedOrbs(ORBS)]).name;
+        const using = (e: market.Entry) =>
+          e.kind === "theme" ? where(e) === screenInUse().split("@")[0] : e.kind === "orb" ? where(e) === orbInUse() : !!where(e) && packInUse(all().find((p) => p.name === where(e))!, soundValue, all());
         if (action === "search") {
           const words = (query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
           return entries
@@ -7070,6 +7075,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         if (action === "show") return { ...e, installed: !!where(e), in_use: using(e) };
         if (action === "install") {
           if (e.kind === "sounds") return { pack: await market.installSounds(SOUNDS, e), note: `${e.name} is on this computer. Call marketplace with use to play it.` };
+          if (e.kind === "orb") return { orb: await market.installOrb(ORBS, e), note: `${e.name} is on this computer. Call marketplace with use to draw it.` };
           return { screen: await market.install(SCREENS, e), note: `${e.name} is on this computer. Call marketplace with use to show it.` };
         }
         const name = where(e);
@@ -7082,6 +7088,10 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
           return `The phones and the Mac window play ${e.name} for ${Object.keys(values).map((k) => row(k.slice("sound.".length)).row).join(", ")} in a few seconds.`;
         }
         if (event) throw new Error("event is only for a pack of sounds.");
+        if (e.kind === "orb") {
+          editJson(PHONE_FILE, (c) => void (c.orb = name));
+          return `The talk button of the phones and the Mac window draws ${e.name} in a few seconds.`;
+        }
         setScreen(name);
         return `The phones and the Mac window show ${e.name} in about 10 seconds. A shake of the phone, or customize with reset, goes back.`;
       }),
@@ -9321,8 +9331,9 @@ Bun.serve({
     } else if (url.pathname === "/marketplace") {
       // The Marketplace (bridge/marketplace.ts): GET gives the list, and the screen or the pack of each entry that this
       // computer has. GET with `play` and `file` gives one file of a pack that is not installed, after the checks of an
-      // install and with no save, for its play button. POST with `install` installs a theme or a pack and gives its
-      // screen or its pack. The page sends it only after a tap on Install: a yonder://marketplace link only opens the
+      // install and with no save, for its play button. GET with `orb` gives the values of an orb in the same way, for the
+      // page of an orb that is not installed. POST with `install` installs a theme, a pack or an orb and gives its
+      // screen, its pack or its orb. The page sends it only after a tap on Install: a yonder://marketplace link only opens the
       // page of an entry (docs/wiki/marketplace.md).
       try {
         const entries = await market.list();
@@ -9331,16 +9342,23 @@ Bun.serve({
           const { install } = await req.json();
           const e = entries.find((x) => x.id === install);
           if (!e) throw new Error("The Marketplace has no such entry.");
-          res = Response.json(e.kind === "sounds" ? { pack: await market.installSounds(SOUNDS, e) } : { screen: await market.install(SCREENS, e) });
+          res = Response.json(e.kind === "sounds" ? { pack: await market.installSounds(SOUNDS, e) } : e.kind === "orb" ? { orb: await market.installOrb(ORBS, e) } : { screen: await market.install(SCREENS, e) });
         } else if (play) {
           const e = entries.find((x) => x.id === play);
           if (e?.kind !== "sounds") throw new Error("The Marketplace has no such pack.");
           const file = String(url.searchParams.get("file"));
           res = new Response((await market.soundFiles(e, fetch, file)).get(file), { headers: { "content-type": "audio/wav" } });
-        } else res = Response.json({ entries, here: Object.fromEntries(entries.map((e) => [e.id, market.here(SCREENS, e, SOUNDS)])) });
+        } else if (url.searchParams.has("orb")) {
+          const e = entries.find((x) => x.id === url.searchParams.get("orb"));
+          if (e?.kind !== "orb") throw new Error("The Marketplace has no such orb.");
+          res = Response.json({ values: ORB_BUILTIN[e.orb.builtin]?.values ?? (await market.orbValues(e)) });
+        } else res = Response.json({ entries, here: Object.fromEntries(entries.map((e) => [e.id, market.here(SCREENS, e, SOUNDS, ORBS)])) });
       } catch (e) {
         res = Response.json({ error: (e as Error).message }, { status: 400 });
       }
+    } else if (url.pathname === "/orbs") {
+      // The orbs that an install saved (bridge/marketplace.ts), with their values, for the talk button of each device.
+      res = Response.json({ orbs: market.savedOrbs(ORBS) });
     } else if (url.pathname === "/sounds" || url.pathname.startsWith("/sounds/")) {
       // The packs of sounds (src/sounds.ts): GET /sounds lists the packs that an install saved, and
       // /sounds/<pack>/<file> gives one file. A built-in pack comes from the build of the screen, else from public/, for a

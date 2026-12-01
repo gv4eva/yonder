@@ -1,7 +1,7 @@
 # Marketplace
 
-The Marketplace is the public list of yonder.so, with the things that a person adds to Yonder. Its kinds are the theme
-and the pack of sounds. The code: `bridge/marketplace.ts`, `src/Marketplace.tsx`, `src/look.ts`, `bridge/marketplace-check.ts`,
+The Marketplace is the public list of yonder.so, with the things that a person adds to Yonder. Its kinds are the theme,
+the pack of sounds and the orb. The code: `bridge/marketplace.ts`, `src/Marketplace.tsx`, `src/look.ts`, `bridge/marketplace-check.ts`,
 `bridge/marketplace-e2e.ts`. The install saves a theme with the code of the screens (`bridge/ui.ts`,
 [screens](screens.md)).
 
@@ -17,7 +17,11 @@ and the pack of sounds. The code: `bridge/marketplace.ts`, `src/Marketplace.tsx`
 - **An entry has 6 pictures at most, 3 of each look, and a picture whose name ends in `-dark` shows the dark look.**
   So the page of an entry shows the pictures of the look of the app first, and Light and Dark show the other look with
   no new key in the list. An older app takes the first 5, and misses only the dark approval.
-- **The demo lists the built-in themes with no picture ([playground](playground.md)).** The demo asks no other
+- **The section has a search, as the page of yonder.so.** It looks in the name and the description of each kind, so a
+  search shows the entries of each tab.
+- **A slider of pictures has arrows for a mouse, and a touch screen swipes.** The arrows hide on a screen with no
+  hover, so the phone keeps the swipe and the dots only.
+- **The demo lists the built-in themes, the pack and the orbs with no picture ([playground](playground.md)).** The demo asks no other
   server, and the build of the screen holds no picture of a theme.
 - **The list stays in memory for 10 minutes, and the last good list stays when yonder.so gives no answer.** Limit: a
   bridge that starts with no network has no list.
@@ -45,8 +49,11 @@ and the pack of sounds. The code: `bridge/marketplace.ts`, `src/Marketplace.tsx`
   Appearance lists it, each older version stays, and a rollback is a pick of an older number. Limit: the folder has
   the name of the entry with no owner. So an entry with the name of a theme that is there already, or of a built-in
   theme, is refused.
-- **Install shows the theme live with "Keep X?", as Settings › Appearance does.** A built-in theme that is not in use
-  says Install too: the app keeps no list of the built-in themes that a person kept one time.
+- **Install shows the theme live with "Keep X?", as Settings › Appearance does.**
+- **An entry that the computer has says Use, also a built-in theme, pack or orb.** Install tells a person that a thing
+  downloads, and for a built-in entry nothing downloads. Use of a built-in entry still shows it with "Keep X?", because
+  the app keeps no list of the built-in entries that a person kept one time. Use of a downloaded entry needs no
+  question.
 
 ## The sounds
 
@@ -120,6 +127,48 @@ The code: `src/sounds.ts`, `play` and `soundBuffer` in `src/bridge.ts`, `Sounds`
   start, so a sound of a pack needs a channel for each sound.
 - Limit: a `call-start` sound longer than 700 ms can count as the voice in a dictation (`CHIME_MS` in
   `src/dictate.ts`). The built-in sound is 400 ms.
+
+## The orbs
+
+The code: `src/orbs.ts`, `src/Orb.tsx`, `orbs/`, `installOrb` in `bridge/marketplace.ts`, and `OrbRow` in
+`src/Settings.tsx`.
+
+- **An orb is data, not a page (#114).** An orb is an `orb.json` of values (`rings`, `glow`, `dots`, `waves`) that the
+  orb of the app draws. Guideline 2.5.2 of the App Store forbids code that an app downloads and that changes what it
+  does, and a file of values that a renderer of the app reads is data. A downloaded page falls under guideline 4.7,
+  which asks for a filter, a report and a universal link for each entry, and the Marketplace does not have them yet.
+  An interface comes only when two real things need it (#61), and a page in a frame adds a second document and a
+  message for each frame to an orb that takes about 27 ms for each frame on a Galaxy S9.
+- **The two first orbs are both real.** Rings is the orb of before and the default. Calm has one ring, no glow and no
+  dots, so it draws a frame fast on an older phone, and it moves little.
+- **The built-in orbs are the files of `orbs/`, compiled in.** So the list, the app and the Marketplace have one copy.
+- **A reader clamps each value to its range and ignores each key that it does not know (`readOrb`).** A key with no
+  value or a wrong type takes the value of Rings, so an old or a new file draws an orb. A wave count is whole, else the
+  ring does not close.
+- **With `glow: 0` no blurred layer is in the page.** The rim is a blurred layer too, so it goes with the glow. With no
+  rim, the white ring of the light look takes the color of the orb (`.orb.flat`), else it does not show on a light page.
+- **The orb gets only the voice level, the state, the colors of the theme and its size, and it calls nothing.** The
+  colors stay with the theme and the Accent setting (`--orb`), so a person can use the orb of one entry with the colors
+  of another. Reduced motion stops the orb, as before.
+- **The choice is the key `orb` of phone.json, as the screen in use.** So the phones of a computer share it, the Mac
+  window follows a change in the file, and the backup, the sync of the account and the tool reach it. A choice of an orb
+  that this computer does not have draws Rings. Limit: a pick in the Mac window stays in the Mac window, as for the
+  screen in use.
+- **An orb of the list passes only with one file, `orb.json`, with a sha256 (`clean`).**
+- **A file comes only from `raw.githubusercontent.com/heyyonder/yonder/<commit>/orbs/`**, with the same reasons and the
+  same test as a theme. The file must match its sha256, have 4 KB at most, be JSON, and have a value of the right type
+  for each key that the app knows. A value out of its range clamps. The bridge saves the clamped values, with the id of
+  the entry, as a new `orb.json` in `orbs/<name>/`, through a temporary folder, so a wrong file saves nothing.
+- **The bridge serves the saved orbs with their values at `/orbs`.** A phone that did not install the orb gets only its
+  name from phone.json, so the talk view asks `/orbs` each time it opens, and keeps the answer for a start with no
+  computer.
+- **The page of an orb shows the real orb with a soft voice.** For an orb that is not installed, the bridge gives its
+  values with the checks of an install and no save (`/marketplace?orb=`).
+- **Install of an orb uses it at once with "Keep X?",** as a pack does: the page shows the orb already, so the Settings
+  stay open.
+- **Each phone lists an orb, also the iPhone.** An orb is data.
+- Limit: the card of an orb that is not on the computer shows no orb until its page opens, because the list has no
+  values. The orb does not show on CarPlay or on the watch, which draw their own call.
 
 ## The shells
 

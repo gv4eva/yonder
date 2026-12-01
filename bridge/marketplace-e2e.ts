@@ -4,15 +4,16 @@
 // for Claude Code. It does not touch the bridge on port 7787 or ~/.config/yonder. The list comes from a server of the
 // check in place of yonder.so (YONDER_SITE): each built-in theme, a style that the app does not have (the Terminal
 // style at a fixed commit, as "Night"), an own screen that the app does not have, the built-in pack of sounds, and a
-// pack that the app does not have (the files of the built-in pack at a fixed commit, as "Bells"). Chrome gets each
-// picture from themes/ of this checkout. Headless Chrome plays no sound, so the page counts each sound that starts.
+// pack that the app does not have (the files of the built-in pack at a fixed commit, as "Bells"), the built-in orbs,
+// and an orb that the app does not have (the file of Calm at a fixed commit, as "Drift"). Chrome gets each picture from
+// themes/ of this checkout. Headless Chrome plays no sound, so the page counts each sound that starts.
 // The computer: the page under Vite, with each request for 127.0.0.1:7787 sent to the test bridge. The phone: the same
 // page with the user agent of an iPhone, paired through the relay. SHOTS gives the folder of the pictures.
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { marketList, RAW, soundEntry } from "./fixtures/marketplace";
+import { marketList, orbEntry, RAW, soundEntry } from "./fixtures/marketplace";
 import { writeMock } from "./fixtures/themes-mock";
 import { CHROME } from "./test-chrome";
 import { SAMPLES } from "./ui";
@@ -55,6 +56,8 @@ doc.entries.push(
 );
 // A commit of the repository of the app that has the four files of public/sounds/yonder/.
 doc.entries.push(soundEntry("heyyonder/bells", "Bells", "bb03e95e08467d5cf96735885d9fdda66f05b19d", null));
+// A commit of the repository of the app that has orbs/calm/orb.json.
+doc.entries.push(orbEntry("heyyonder/drift", "Drift", "793b22256e698066b7d5bacc37471f3f48e2ffdf", null, "calm"));
 const site = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (req) => (new URL(req.url).pathname === "/api/marketplace/" ? Response.json(doc) : new Response("", { status: 404 })) });
 
 const vitePort = free();
@@ -118,6 +121,16 @@ const ears = (context: BrowserContext) =>
   });
 const played = (page: Page) => page.evaluate(() => (window as unknown as { __played: number[] }).__played.slice());
 const sounds = (page: Page) => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith("sound.")).map((k) => [k, localStorage.getItem(k)])));
+const orbValue = (page: Page) => page.evaluate(() => localStorage.getItem("orb"));
+// The layers of the orb in the talk view or on the page of an orb, and if its ring moves.
+const layers = (page: Page, root: string) => page.evaluate((r) => [...document.querySelectorAll(`${r} .orb > svg`)].map((s) => s.getAttribute("class")).join(","), root);
+const moves = (page: Page, root: string) =>
+  page.evaluate(async (r) => {
+    const d = () => document.querySelector(`${r} .orb-ink`)?.getAttribute("d");
+    const first = d();
+    await new Promise((ok) => setTimeout(ok, 400));
+    return !!first && first !== d();
+  }, root);
 const card = (page: Page, name: string) => page.locator(".market-card, .market-row", { has: page.locator(".market-open", { hasText: name }) });
 
 try {
@@ -169,7 +182,7 @@ try {
   // The Marketplace has a tab for each kind. The page of a pack has a play button for each sound, also before the
   // install: the bridge gets the file from GitHub with the checks of an install, and saves nothing.
   await opened(page, "yonder://marketplace");
-  await until(async () => (await text(page, ".market-kinds button")) === "Themes|Sounds", "the Marketplace has a tab for each kind");
+  await until(async () => (await text(page, ".market-kinds button")) === "Themes|Sounds|Orbs", "the Marketplace has a tab for each kind");
   await page.locator(".market-kinds button", { hasText: "Sounds" }).click();
   await until(async () => (await text(page, ".market-card .market-open")).startsWith("Yonder") && (await page.locator(".market-card").count()) === 2, "the tab Sounds lists the packs");
   assert((await page.locator(".market-card").first().locator(".market-get").textContent()) === "In use" && (await card(page, "Bells").locator(".market-get").textContent()) === "Install", "the built-in pack is in use, and the other pack says Install");
@@ -234,16 +247,74 @@ try {
   await page.locator(".page-back").last().click();
   await page.locator(".page-back").last().click();
 
+  // The orbs: the tab Orbs lists the built-in orbs and an orb that the app does not have. A built-in orb says Use. The
+  // page of an orb shows the orb move, also before the install: the bridge gets its values from GitHub with the checks
+  // of an install, and saves nothing.
+  await opened(page, "yonder://marketplace");
+  await page.locator(".market-kinds button", { hasText: "Orbs" }).click();
+  await until(async () => (await text(page, ".market-card .market-get")) === "In use|Use|Install", "the tab Orbs lists the orbs: Rings in use, Calm to use, and Drift to install");
+  assert(await moves(page, ".market-card"), "the card of an orb shows the orb move");
+  await card(page, "Drift").locator(".market-open").click();
+  await until(async () => (await title(page)) === "Drift" && (await layers(page, ".market-entry")) === "orb-sharp", "the page of an orb that is not installed shows its orb, with the values of its file");
+  assert((await moves(page, ".market-entry")) && !existsSync(join(CONFIG, "orbs", "drift")), "the orb of the page moves, and the page saves nothing");
+  // Install downloads the file, checks it, saves the orb, and uses it at once with Keep or Back.
+  await page.locator(".market-acts .primary").click();
+  await until(async () => (await text(page, ".keep-bar")).includes("Keep Drift?") && (await orbValue(page)) === "drift", "Install of an orb uses it with Keep", 60_000);
+  assert(JSON.parse(readFileSync(join(CONFIG, "orbs", "drift", "orb.json"), "utf8")).from === "heyyonder/drift", "the bridge saved the orb");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(SHOTS, "mac-orb-keep.png") });
+  await page.locator(".keep-bar button", { hasText: "Back" }).click();
+  await until(async () => (await orbValue(page)) === null && (await page.locator(".keep-bar").count()) === 0, "Back goes back to the orb before");
+  // An orb that is on the computer says Use, and Use needs no question.
+  await until(async () => (await page.locator(".market-acts .market-get").first().textContent()) === "Use", "an installed orb says Use");
+  await page.locator(".market-acts .primary").click();
+  await until(async () => (await orbValue(page)) === "drift" && (await page.locator(".keep-bar").count()) === 0 && (await page.locator(".market-acts .market-get").first().textContent()) === "In use", "Use of an installed orb uses it at once");
+  await page.locator(".page-back").last().click();
+  // The search looks in the name and the description of each kind.
+  await page.locator(".market-search input").fill("no glow");
+  await until(async () => (await text(page, ".market-card .market-open > span:last-child")).replace(/Yonder/g, "") === "Calm|Drift" && (await page.locator(".market-kinds .on").count()) === 0, "the search finds the orbs by their description, in each kind");
+  await page.locator(".market-search input").fill("terminal");
+  await until(async () => (await text(page, ".market-card .market-open > span:last-child")).replace(/Yonder/g, "") === "Terminal|Night", "the search finds a theme by its name or its description");
+  await page.screenshot({ path: join(SHOTS, "mac-search.png") });
+  await page.locator(".market-search input").fill("");
+  await page.locator(".page-back").last().click();
+  // Settings › Appearance has the row Orb, with each orb on this computer.
+  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
+  await page.locator(".group .row.nav", { hasText: "Appearance" }).click();
+  const orbRow = page.locator(".settings-panel .group .row", { has: page.locator("span", { hasText: /^Orb$/ }) });
+  await until(async () => (await orbRow.locator(".select").textContent()) === "Drift", "Settings › Appearance shows the orb in use");
+  await orbRow.locator(".select").click();
+  await until(async () => (await text(page, ".select-menu .menu-item")) === "Rings|Calm|Drift", "the row Orb lists each orb on this computer");
+  await page.locator(".select-menu .menu-item", { hasText: "Calm" }).click();
+  await until(async () => (await orbValue(page)) === "calm", "a pick in the row Orb changes the orb");
+  await page.screenshot({ path: join(SHOTS, "mac-appearance-orb.png") });
+  await page.locator(".page-back").last().click();
+  await page.locator(".page-back").last().click();
+  // The talk view draws Calm with one plain layer, and Rings as before.
+  await page.getByRole("button", { name: "New agent", exact: true }).first().click();
+  await until(async () => (await layers(page, ".talk")) === "orb-sharp", "the talk view draws Calm with no blurred layer");
+  await page.screenshot({ path: join(SHOTS, "mac-talk-calm.png") });
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.evaluate(() => localStorage.removeItem("orb"));
+  await page.getByRole("button", { name: "New agent", exact: true }).first().click();
+  await until(async () => (await layers(page, ".talk")) === "orb-far,orb-mid,orb-near,orb-rim,orb-sharp", "the talk view draws Rings with each layer of before");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.evaluate(() => localStorage.setItem("orb", "drift"));
+
   // A link opens the page of its entry, and never installs.
   await opened(page, "yonder://marketplace?entry=heyyonder/terminal");
   await until(async () => (await title(page)) === "Terminal", "a Marketplace link opens the page of its entry");
   assert((await look(page)) === "yonder" && !existsSync(join(CONFIG, "themes", "terminal")), "the link installs nothing, and the screen in use stays");
-  assert((await text(page, ".market-acts button")) === "Install|Tell your agent|View on GitHub", "the page of an entry has Install, Tell your agent and View on GitHub");
+  assert((await text(page, ".market-acts button")) === "Use|Tell your agent|View on GitHub", "the page of a built-in theme has Use, Tell your agent and View on GitHub: nothing downloads");
   const srcs = () => page.evaluate(() => [...document.querySelectorAll(".market-slides img")].map((i) => i.getAttribute("src") ?? ""));
   assert((await page.locator(".market-slides .market-shot").count()) === 3 && (await page.locator(".market-dots button").count()) === 3 && (await srcs()).every((s) => s.includes("-light.")), "the page shows the 3 pictures of the light look of the app in a slider with dots");
   await shot(page, "mac-entry.png");
   await page.locator(".market-dots button").nth(2).click();
   await until(() => page.evaluate(() => document.querySelectorAll(".market-dots button")[2].hasAttribute("aria-current")), "a dot shows its picture");
+  // The arrows of a mouse: the last picture has no next arrow, and the arrow before shows the picture before.
+  assert(!(await page.locator(".market-arrow.next").isEnabled()), "the last picture has no next arrow");
+  await page.locator(".market-arrow.prev").click();
+  await until(() => page.evaluate(() => document.querySelectorAll(".market-dots button")[1].hasAttribute("aria-current")), "the arrow before shows the picture before");
   // Dark shows the same views in the dark look, and Light goes back.
   await page.locator(".market-look button", { hasText: "Dark" }).click();
   await until(async () => (await srcs()).length === 3 && (await srcs()).every((s) => s.includes("-dark.")), "Dark shows the 3 pictures of the dark look");
@@ -364,6 +435,23 @@ try {
   await phone.locator(".page-back").last().click();
   await phone.evaluate(async () => (localStorage.setItem("sound.ask", "bells"), (await import("/src/phone-config.ts" as string)).syncPhoneConfig()));
   await until(async () => phoneJson()["sound.ask"] === "bells", "a pick of a sound on the phone goes to phone.json, as the screen in use");
+  // The phone lists the orbs, gets the saved orb from the computer through the relay, and a pick goes to phone.json.
+  const saved = await phone.evaluate(async () => (await (await import("/src/bridge.ts" as string)).loadOrbs()).map((o: { name: string }) => o.name).join());
+  assert(saved === "rings,calm,drift", `the phone gets the saved orb from the computer, through the relay (${saved})`);
+  await opened(phone, "yonder://marketplace?entry=heyyonder/drift");
+  await until(async () => (await title(phone)) === "Drift" && (await text(phone, ".market-acts .market-get")).startsWith("Use|"), "the phone shows the page of the orb that the computer installed, with Use");
+  await phone.locator(".page-back").last().click();
+  await phone.locator(".market-kinds button", { hasText: "Orbs" }).click();
+  await until(async () => (await phone.locator(".market-row .market-orb .orb").count()) === 3, "the phone lists the orbs as rows, each with its orb");
+  await phone.waitForTimeout(500);
+  await phone.screenshot({ path: join(SHOTS, "phone-orbs.png") });
+  await phone.evaluate(async () => (localStorage.setItem("orb", "drift"), (await import("/src/phone-config.ts" as string)).syncPhoneConfig()));
+  await until(async () => phoneJson().orb === "drift", "a pick of an orb on the phone goes to phone.json, as the screen in use");
+  // A touch screen swipes the pictures, so it has no arrows.
+  await opened(phone, "yonder://marketplace?entry=heyyonder/terminal");
+  await until(async () => (await title(phone)) === "Terminal", "the phone opens the page of a theme");
+  assert(await phone.evaluate(() => getComputedStyle(document.querySelector(".market-arrow")!).display === "none"), "the phone hides the arrows of the pictures");
+  await phone.locator(".page-back").last().click();
 
   // The Settings of an own screen are the same Settings.
   await phone.evaluate(async () => (await import("/src/look.ts" as string)).pickScreen("duet"));

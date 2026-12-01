@@ -23,8 +23,9 @@ import { themed, useLook } from "./look";
 import { invoke } from "@tauri-apps/api/core";
 import qrcode from "qrcode-generator";
 import { authenticate, checkStatus } from "@tauri-apps/plugin-biometric";
-import { android, bridgeFetch, type Cli, type Clis, linkVia, loadSoundPacks, openLink, play, pollTime, phone, pushOn, setPush, shell, soundPacks, STT, useReport, warmSounds } from "./bridge";
+import { android, bridgeFetch, type Cli, type Clis, linkVia, loadOrbs, loadSoundPacks, openLink, orbs, play, pollTime, phone, pushOn, setPush, shell, soundPacks, STT, useReport, warmSounds } from "./bridge";
 import { EVENTS, fileFor, packFor } from "./sounds";
+import { orbFor } from "./orbs";
 import { type Account, refreshAccount, saved, sendFeedback, setAvatar, setEmail, setVoice } from "./account";
 import { Icon } from "./icons";
 import { menus } from "./chrome";
@@ -138,6 +139,21 @@ function Sounds() {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+// The row Orb of Settings › Appearance (src/orbs.ts): a dropdown of each orb on this computer. The choice lives where the
+// screen in use lives (src/phone-config.ts).
+function OrbRow() {
+  const [list, setList] = useState(orbs);
+  const [now, setNow] = useState(() => orbFor(localStorage.getItem("orb"), orbs()).name);
+  useEffect(() => void loadOrbs().then((l) => (setList(l), setNow(orbFor(localStorage.getItem("orb"), l).name))), []);
+  const pick = (v: string) => (localStorage.setItem("orb", v), syncPhoneConfig(), setNow(v));
+  return (
+    <div className="row">
+      <span>Orb</span>
+      <Dropdown value={now} onChange={pick} options={list.map((o) => ({ value: o.name, label: o.title }))} />
     </div>
   );
 }
@@ -454,6 +470,7 @@ const INDEX: Entry[] = [
   { section: "appearance", name: "Word for an agent", words: "word name task mouse rename plural" },
   { section: "appearance", name: "Themes", words: "screen style styles theme look gallery sample terminal omarchy playful big button dashboard default reset undo ui" },
   { section: "appearance", name: "Your themes", words: "custom own theme screen build make ui design fork mine versions roll back rollback delete" },
+  { section: "appearance", name: "Orb", words: "orb talk button rings calm glow circle microphone voice" },
   { section: "appearance", name: "Color", words: "colour accent tint primary default orange green teal blue violet pink custom" },
   { section: "appearance", name: "Try the demo", words: "demo playground sample agents preview example tour leave" },
   { section: "appearance", name: "Context text", row: "Context tab", words: "chat font size text larger smaller bigger typeface serif mono rounded markdown" },
@@ -1973,6 +1990,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
               </label>
             </div>
           </div>
+          <OrbRow />
         </div>
         {/* The whole app with sample agents, to see a look on each state (src/playground/). */}
         <div className="group">

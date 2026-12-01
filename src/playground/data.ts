@@ -6,6 +6,7 @@ import type { Schedule } from "../Schedules";
 import type { Market } from "../look";
 import { THEMES } from "../../themes";
 import { BUILTIN } from "../sounds";
+import { BUILTIN as ORBS } from "../orbs";
 
 // One turn of a chat, as /conversation gives it (Turn in src/App.tsx).
 export type PlayTurn = {
@@ -217,8 +218,8 @@ export const DICTATED = "Make the hero one line on the phone";
 // The canned answer of a new agent or a message in the demo.
 export const REPLY = "This is the demo, so no agent runs. Connect a computer to start real agents.";
 
-// The Marketplace of the demo: the built-in themes and the built-in pack of sounds. They have no picture, because the
-// demo asks no other server.
+// The Marketplace of the demo: the built-in themes, the built-in pack of sounds and the built-in orbs. They have no
+// picture, because the demo asks no other server.
 export const MARKET: Market = {
   entries: [
     ...Object.entries(THEMES).map(([id, theme]) => ({
@@ -249,6 +250,20 @@ export const MARKET: Market = {
       version: "1",
       sounds: { builtin: "yonder", files: BUILTIN.yonder.files.map((f) => ({ ...f, url: "", sha256: "" })) },
     },
+    ...Object.values(ORBS).map((o) => ({
+      id: `heyyonder/${o.name}`,
+      kind: "orb" as const,
+      name: o.title,
+      about: o.values.glow ? "Two rings, three glows and the dots." : "One ring, with no glow.",
+      long: "",
+      author: { name: "Yonder", picture: "", official: true },
+      source: `https://github.com/heyyonder/yonder/tree/main/orbs/${o.name}`,
+      pictures: [],
+      lane: "checked",
+      can: ["Draws the talk button", "Gets the voice level"],
+      version: "1",
+      orb: { builtin: o.name, files: [{ name: "orb.json", url: "", sha256: "" }] },
+    })),
   ],
   here: {},
 };

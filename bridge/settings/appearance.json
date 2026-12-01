@@ -10,6 +10,7 @@
     {"key": "chatSize", "label": "Chat size", "store": "phone", "control": "custom", "component": "fonts", "sync": true},
     {"key": "summaryFont", "label": "Summary font", "store": "phone", "control": "custom", "component": "fonts", "sync": true},
     {"key": "summarySize", "label": "Summary size", "store": "phone", "control": "custom", "component": "fonts", "sync": true},
+    {"key": "orb", "type": "string", "default": "rings", "label": "Orb", "store": "phone", "control": "custom", "component": "orb", "sync": true, "help": "The orb of the talk button, such as \"rings\" or \"calm\"."},
     {"key": "ui", "label": "Screen", "store": "phone", "control": "custom", "component": "screen", "sync": true},
     {"key": "onboarded", "type": "string", "label": "Onboarded", "store": "phone", "control": "custom", "component": "none", "sync": true, "help": "\"on\" after the questions of the first run, once for each computer."},
     {"key": "appsView", "type": "enum", "default": "list", "label": "Apps view", "store": "phone", "control": "custom", "component": "appsView", "options": [{"value": "list", "label": "List"}, {"value": "grid", "label": "Grid"}], "help": "The Canvas tab as a list or as a grid of icons. The button at the top of the Canvas tab changes it.", "sync": true},

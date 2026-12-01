@@ -658,7 +658,7 @@ try {
   // The Marketplace (bridge/marketplace.ts): the path of the screen and the tool of the agents read the same list. A
   // built-in theme installs with no download, and `use` shows it as customize does.
   const shop = await fetch(`http://127.0.0.1:${PORT}/marketplace`).then((r) => r.json());
-  assert(shop.entries.length === Object.keys(SAMPLES).length + 1 && shop.here["heyyonder/terminal"] === "terminal" && shop.here["heyyonder/yonder-sounds"] === "yonder", "/marketplace gives the themes and the pack of the list, with no entry of an unknown kind");
+  assert(shop.entries.length === Object.keys(SAMPLES).length + 3 && shop.here["heyyonder/terminal"] === "terminal" && shop.here["heyyonder/yonder-sounds"] === "yonder" && shop.here["heyyonder/calm"] === "calm", "/marketplace gives the themes, the pack and the orbs of the list, with no entry of an unknown kind");
   const post = (install: string) => fetch(`http://127.0.0.1:${PORT}/marketplace`, { method: "POST", body: JSON.stringify({ install }) });
   assert((await post("heyyonder/terminal").then((r) => r.json())).screen === "terminal" && (await post("heyyonder/chime")).status === 400, "/marketplace installs a theme, and refuses an entry that the list does not have");
   assert(phoneJson().ui === undefined, "an install does not change the screen");
@@ -685,6 +685,13 @@ try {
   assert((await call("marketplace", { action: "show", entry: "heyyonder/yonder-sounds" })).in_use === true, "marketplace shows the pack in use");
   await client.callTool({ name: "marketplace", arguments: { action: "use", entry: "heyyonder/yonder-sounds", event: "finish" } });
   assert(phoneJson()["sound.finish"] === "yonder", "marketplace uses a pack for one event");
+  // The orbs (src/orbs.ts): a built-in orb installs with no download, `use` sets `orb` in phone.json, and /orbs lists the
+  // saved orbs, none on a new computer.
+  assert((await sound("/orbs").then((r) => r.json())).orbs.length === 0, "/orbs lists no saved orb on a new computer");
+  assert((await sound("/marketplace?orb=heyyonder/calm").then((r) => r.json())).values.glow === 0, "/marketplace gives the values of an orb");
+  assert((await call("marketplace", { action: "install", entry: "heyyonder/calm" })).orb === "calm", "marketplace installs a built-in orb with no download");
+  await client.callTool({ name: "marketplace", arguments: { action: "use", entry: "heyyonder/calm" } });
+  assert(phoneJson().orb === "calm" && (await call("marketplace", { action: "show", entry: "heyyonder/calm" })).in_use === true, "marketplace uses an orb, and shows it in use");
 
   // 1Password for the agents (bridge/vault.ts). An agent gets the tools, the voice does not, and only a phone can give
   // the token or a yes. The fake items keep the check away from 1Password.

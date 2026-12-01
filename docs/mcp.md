@@ -88,12 +88,13 @@ it. Your MCP client shows the same list.
 
 The tools call an agent a *worker*.
 
-`marketplace` reads the public list of yonder.so/marketplace: the themes
-and the packs of sounds. It has four actions: `search` (with `query`),
+`marketplace` reads the public list of yonder.so/marketplace: the themes,
+the packs of sounds and the orbs. It has four actions: `search` (with `query`),
 `show`, `install` and `use` (each with `entry`, such as
 `heyyonder/terminal`). It installs only an entry of the checked lane.
 `use` shows an installed theme as `customize` does. For a pack, `use`
 plays the pack for each event that is not Off. `use` with `event` (such
-as `done`) sets only that event, and `entry` `"off"` turns it off.
+as `done`) sets only that event, and `entry` `"off"` turns it off. For
+an orb, such as `heyyonder/calm`, `use` sets the orb of the talk button.
 
 The decisions and the limits of the bridge are in [the wiki](wiki/bridge.md).

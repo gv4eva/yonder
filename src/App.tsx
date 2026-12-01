@@ -15,7 +15,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { ActionSheet, ask as nativeAsk, AskHost } from "./ask";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { android, BRIDGE, bridgeDown, bridgeFetch, callTool, checkLink, linkVia, pollTime, outbox, OFFLINE, useReport, type Recorded, haptic, haptics, forgetMedia, isPaired, linkCar, listTools, movePhone, phone, resetClient, shell, useBridgeSrc, type Cli, type Clis, type Project, type Site, type Worker, type Confirm, play, holdAudio, decodeAudio, say, hush, walkie, setWalkie, showSite, openLink, linkSite, localPort } from "./bridge";
+import { android, loadOrbs, orbs as savedOrbs, BRIDGE, bridgeDown, bridgeFetch, callTool, checkLink, linkVia, pollTime, outbox, OFFLINE, useReport, type Recorded, haptic, haptics, forgetMedia, isPaired, linkCar, listTools, movePhone, phone, resetClient, shell, useBridgeSrc, type Cli, type Clis, type Project, type Site, type Worker, type Confirm, play, holdAudio, decodeAudio, say, hush, walkie, setWalkie, showSite, openLink, linkSite, localPort } from "./bridge";
 import { accept, channel, count as buildCount, forHost, terminal, installed, platform, running, useFront } from "./front";
 import { Empty } from "./Empty";
 import { find, places } from "./find";
@@ -25,6 +25,7 @@ import { hold, loadPairing, loadPairings, macName, moveTo, pickMac, switchPairin
 import { carry, computers, elsewhere, elsewhereProjects, hidden, linkedAgents, reach, type Elsewhere, type FarProjects } from "./elsewhere";
 import { Levels, size } from "./Levels";
 import { Orb } from "./Orb";
+import { orbFor } from "./orbs";
 import { dictate, dropMic, warmMic, type Dictation } from "./dictate";
 import { Icon, iconFor } from "./icons";
 import { lockOn, unlock } from "./Lock";
@@ -6568,6 +6569,9 @@ function Talk({ compact, calling, sending, idle, onWords, onDone, onSent, onDrop
   const [words, setWords] = useState("");
   const talk = useDictation({ onText: (text) => (setWords(text), onWords?.(text)), onDone: (text) => (typeof text === "string" && setWords(text), onDone?.(text)), onSent, onDrop: () => (setWords(""), onDrop?.()), onFail }, calling);
   const listening = talk.phase === "on" || talk.phase === "ending";
+  // The orb of the choice (src/orbs.ts). The saved orbs come from the computer each time the view opens.
+  const [orbs, setOrbs] = useState(savedOrbs);
+  useEffect(() => void loadOrbs().then(setOrbs), []);
   // On the Mac, the focus on the button lets Enter or Space start the dictation again after Escape. The view listens
   // at once, and also when a call ends (the + button ends a live call).
   const button = useRef<HTMLButtonElement>(null);
@@ -6591,7 +6595,7 @@ function Talk({ compact, calling, sending, idle, onWords, onDone, onSent, onDrop
         title={listening ? "Send (Enter)" : "Talk"}
         aria-label={listening ? "Stop and send" : "Talk"}
       >
-        <Orb listening={listening} levels={talk.levels} boost={compact ? 2.5 : 1} />
+        <Orb listening={listening} levels={talk.levels} boost={compact ? 2.5 : 1} values={orbFor(localStorage.getItem("orb"), orbs).values} />
         {!listening && <Icon name="mic" size={36} />}
       </button>
       <div className="talk-text">

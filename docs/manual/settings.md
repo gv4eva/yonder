@@ -44,6 +44,9 @@ another computer, read [Back up and move](backup.md).
   `sound.done`, `sound.finish`, `sound.ask`, `sound.call-start` and
   `sound.call-end` in `phone.json`. The value is the name of a pack, such
   as `"yonder"`, or `"off"`. No key gives the default.
+- **Appearance › Orb**: the orb of the talk button, as `orb` in
+  `phone.json`. The value is the name of an orb, such as `"rings"` or
+  `"calm"`. No key gives Rings.
 - **Runtimes › Default profile**: the profile of each new agent on this
   computer.
 - **Runtimes › Claude Code**: **Default model**, and the model range in

@@ -1890,6 +1890,10 @@ html[data-phone] .attach-clip svg {
 .orb-ink {
   stroke: #ffffff;
 }
+/* An orb with no glow (src/orbs.ts) has no pink rim, so the white ring takes the color of the orb on the light page. */
+html:not([data-theme="dark"]) .orb.flat .orb-ink {
+  stroke: var(--orb, #ff2d55);
+}
 .orb-red,
 .orb-rim .orb-ink {
   stroke: var(--orb, #ff2d55);
@@ -4573,8 +4577,10 @@ html[data-phone] .titlebar {
    with iOS 26 draws them in native Liquid Glass (src/chrome.ts). The status and the title center on them.
    The Mac has the same glass circles, smaller for a mouse: 32 px in a conversation, a settings page and the card, and
    28 px in the title bar, which keeps the height of the traffic lights. A circle does not
-   break onto two lines in a narrow window, as a text button does. */
-:is(.titlebar, .convo-head, .page-head) .icon {
+   break onto two lines in a narrow window, as a text button does. The arrows of the pictures of the Marketplace are the
+   same circles. */
+:is(.titlebar, .convo-head, .page-head) .icon,
+.market-arrow {
   position: relative;
   isolation: isolate;
   width: 44px;
@@ -4588,7 +4594,8 @@ html[data-phone] :is(.titlebar, .convo-head, .page-head) .icon .svg-icon {
   width: 20px;
   height: 20px;
 }
-html:not([data-phone]) :is(.convo-head, .page-head) .icon {
+html:not([data-phone]) :is(.convo-head, .page-head) .icon,
+.market-arrow {
   width: 32px;
   height: 32px;
 }
@@ -4879,6 +4886,7 @@ html[data-phone] .tablist {
 html[data-phone] .tablist::after,
 html[data-phone] .glass-plus::after,
 :is(.titlebar, .convo-head, .page-head) .icon::after,
+.market-arrow::after,
 .prompt .attach::after {
   content: "";
   position: absolute;
@@ -6345,11 +6353,72 @@ html[data-phone] .market-acts .market-get {
   font-size: 13px;
   color: var(--muted);
 }
-/* The tabs of the kinds, when the list has more than one kind. */
-.market-kinds {
-  align-self: start;
-  width: max-content;
+/* The tabs of the kinds, when the list has more than one kind, and the search, in one row that wraps on the phone. */
+.market-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
   margin-bottom: 16px;
+}
+.market-kinds {
+  width: max-content;
+}
+.market-search {
+  flex: 1 1 200px;
+  margin: 0;
+}
+/* An orb in the place of a picture (src/Orb.tsx). One unit of its SVGs is one pixel, so zoom sizes it with its blurs,
+   as in the talk bar. */
+.market-pv:has(> .market-orb) {
+  place-items: center;
+}
+.market-orb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.market-orb .orb {
+  display: grid;
+  flex: none;
+  /* The box is larger than its square, and flex centers it on both sides. */
+  width: 500px;
+  height: 500px;
+  zoom: 0.7;
+  pointer-events: none;
+}
+.market-row .market-orb .orb {
+  zoom: 0.22;
+}
+.market-gallery .market-orb .orb {
+  zoom: 1;
+}
+/* The arrows of the pictures, for a mouse. A touch screen swipes, so it has no arrows. */
+.market-stage {
+  position: relative;
+}
+.market-arrow {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+}
+.market-arrow.prev {
+  left: 12px;
+}
+.market-arrow.next {
+  right: 12px;
+}
+.market-arrow:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (hover: none) {
+  .market-arrow {
+    display: none;
+  }
 }
 /* A pack with no picture: a speaker in the middle of its square. */
 .market-pv:has(> svg) {
