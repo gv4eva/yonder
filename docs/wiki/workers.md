@@ -159,6 +159,20 @@ terminal whose program reports its state with OSC 7501 shows as an agent of the 
 - **A dark wake does not count as a wake (`fullWake`).** With the lid closed, the Mac wakes for a minute, and a run
   ends on "API Error: Your computer went to sleep mid-response". `caffeinate -i` does not stop that sleep.
 - **A reminder is only a push,** because a schedule starts a whole agent. It needs no full wake.
+- **The schedules, the triggers and the reminders are one module (`bridge/schedule.ts`).** It gets one interface
+  object from the bridge (`Bridge`), and it imports nothing of `main.ts`. Step 8 of #80 makes it a bridge plugin, and
+  a plugin needs five interfaces of the core: start a worker with a profile, a schedule and an owner; the end of a
+  run; a web route (`/hook/`, also through the relay); a push; and its own state on disk.
+- **The interface has more than these five things today.** The module also reads the agents (the run of a schedule
+  and the hold on sleep), and it writes their queue and their retries (an event that waits, a retry). It also reads
+  the profile and the runner of a schedule, the workspaces, the relay address, the environment of a script, and three
+  text helpers. The bridge keeps the knowledge of profiles, CLIs and workspaces, so a plugin
+  needs these answers from the bridge too.
+- **The end of a run is a call in `settle`, not an event.** `settle` reads the retry and the "bad" verdict at once,
+  for the close and the text of the push. A plugin in its own program must answer before that push.
+- **The bridge gives the caller with each call of the `schedule` tool,** because "only the user turns a trigger on"
+  reads it. The schemas of the two tools stay in `main.ts`.
+- `bridge/schedule-check.ts` calls the module only through its interface, with a fake bridge.
 
 ## Notify
 
