@@ -2,8 +2,8 @@
 # Installs Yonder on Linux (docs/wiki/omarchy.md):  curl -fsSL https://download.yonder.so/install.sh | bash
 #
 # It puts the bridge and the window in ~/.local/share/yonder, the `yonder` command in ~/.local/bin, and the service in
-# ~/.config/systemd/user. On a Linux desktop it adds the launcher and the key Super + Y: on Omarchy also the module of
-# the bar, and on another desktop the start of the bridge with the desktop. On a server with no desktop (over SSH), the
+# ~/.config/systemd/user. On a Linux desktop it adds the launcher: on Omarchy also the panel and the module of the
+# bar, and on another desktop the start of the bridge with the desktop. On a server with no desktop (over SSH), the
 # service starts at boot and stays after the logout. Then it shows the QR code that pairs the phone. It installs no agent:
 # the user installs Claude Code, Hermes or another CLI from the Agents tab of the phone. Run it again to
 # update: the mode, the settings and the pairings in ~/.config/yonder stay.
@@ -44,7 +44,7 @@ systemctl --user show-environment >/dev/null 2>&1 ||
   fail "systemctl --user does not answer. Log in as this user over SSH or on the desktop (not with su or sudo), and run the installer again."
 
 # The mode: a server or a desktop. A server has no desktop, for example a computer that you reach over SSH, and its
-# bridge starts at boot. A desktop gets the window, the launcher and the call key: Omarchy, or another Linux desktop
+# bridge starts at boot. A desktop gets the window and the launcher: Omarchy, or another Linux desktop
 # (GNOME, KDE Plasma, Xfce and others). YONDER_SERVER=1 or YONDER_DESKTOP=1 picks the mode. Else a second run keeps the
 # mode of the service, which names it, so an update never changes it. Else a desktop shows by the tools of Hyprland or
 # Omarchy, by a display, or by a graphical session of the user. Over SSH only the session counts: the display of
@@ -130,25 +130,23 @@ systemctl --user daemon-reload
 systemctl --user enable yonder.service >/dev/null 2>&1
 systemctl --user restart yonder.service
 
-# The call key on GNOME: a custom shortcut, as Settings > Keyboard makes it. A key that the user changed later stays.
-gnome_key() {
-  local media=org.gnome.settings-daemon.plugins.media-keys
-  local custom=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/yonder/ keys all
-  keys=$(gsettings get $media custom-keybindings) || return 1
-  [[ $keys != *"'$custom'"* ]] || return 0
-  all=$(gsettings list-recursively 2>/dev/null) || true
-  if grep -qi "<super>y'" <<<"$all"; then
-    echo "Super + Y is taken, so Yonder binds no key. Bind \"$BIN/yonder call\" to a free key in Settings > Keyboard."
-    return 1
-  fi
-  if [[ $keys == "@as []" ]]; then keys="['$custom']"; else keys="${keys%]}, '$custom']"; fi
-  gsettings set $media custom-keybindings "$keys" &&
-    gsettings set "$media.custom-keybinding:$custom" name "Yonder call" &&
-    gsettings set "$media.custom-keybinding:$custom" command "$BIN/yonder call" &&
-    gsettings set "$media.custom-keybinding:$custom" binding "<Super>y"
-}
+# The call key of the installers before: a call starts only on the phone, so the key started nothing (src/App.tsx).
+# Only what an installer wrote goes, as in `yonder uninstall`.
+media=org.gnome.settings-daemon.plugins.media-keys
+custom=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/yonder/
+if keys=$(gsettings get $media custom-keybindings 2>/dev/null) && [[ $keys == *"'$custom'"* ]]; then
+  keys=${keys//"'$custom', "/}
+  keys=${keys//", '$custom'"/}
+  keys=${keys//"'$custom'"/}
+  [[ $keys != "[]" ]] || keys="@as []"
+  gsettings set $media custom-keybindings "$keys" || true
+  gsettings reset-recursively "$media.custom-keybinding:$custom" || true
+fi
+for file in "$HOME/.config/hypr/bindings.lua" "$HOME/.config/hypr/bindings.conf"; do
+  [[ ! -f $file ]] || sed -i '/^-- Yonder: start or end a call/d; /^# Yonder: start or end a call/d;
+    /^o\.bind("SUPER + Y", "Yonder call", /d; /^bindd = SUPER, Y, Yonder call, exec, /d' "$file"
+done
 
-key=""
 if [[ -z $server ]]; then
   # The launcher: Yonder in the app list of the desktop.
   icons=$HOME/.local/share/icons/hicolor/256x256/apps
@@ -165,31 +163,7 @@ Categories=Development;
 EOF
   update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
 
-  # Super + Y starts and ends a call, as right ⌘ on the Mac. Omarchy 4 binds keys in Lua, Omarchy 3 in hyprlang, and
-  # GNOME (Ubuntu, Fedora) in its custom shortcuts. On another desktop the user binds the key.
-  key="Super + Y"
   lua=$HOME/.config/hypr/bindings.lua
-  conf=$HOME/.config/hypr/bindings.conf
-  if grep -qs "yonder call" "$lua" "$conf"; then
-    :
-  elif [[ -f $lua ]] && ! grep -q '"SUPER + Y"' "$lua"; then
-    printf '\n-- Yonder: start or end a call, as right ⌘ on the Mac.\no.bind("SUPER + Y", "Yonder call", "%s/yonder call")\n' "$BIN" >>"$lua"
-  elif [[ ! -f $lua && -f $conf ]] && ! grep -Eq '^\s*bindd?\s*=\s*SUPER\s*,\s*Y\s*,' "$conf"; then
-    printf '\n# Yonder: start or end a call, as right ⌘ on the Mac.\nbindd = SUPER, Y, Yonder call, exec, %s/yonder call\n' "$BIN" >>"$conf"
-  elif [[ -f $lua || -f $conf ]]; then
-    key=""
-    echo "Super + Y is taken, so Yonder binds no key. Bind \"yonder call\" to a free key in ~/.config/hypr/bindings.lua."
-  elif command -v hyprctl >/dev/null; then
-    key=""
-    echo "Bind \"$BIN/yonder call\" to a key in the config of Hyprland, to start and end a call."
-  elif grep -qx org.gnome.settings-daemon.plugins.media-keys <<<"$(gsettings list-schemas 2>/dev/null)" &&
-    [[ ${XDG_CURRENT_DESKTOP:-GNOME} =~ GNOME|Unity|Budgie|Pantheon ]]; then
-    # An update from the bridge leaves the key as the user left it.
-    [[ -n ${YONDER_VERSION:-} ]] || gnome_key || key=""
-  else
-    key=""
-    echo "Bind \"$BIN/yonder call\" to a key in the keyboard settings of your desktop, to start and end a call."
-  fi
   # The window as a panel under the bar (Omarchy 4): it floats at the top right in the hidden workspace "yonder", and a
   # left click on the widget (`yonder toggle`) shows and hides it. A hidden panel keeps its page, so a call goes on.
   if [[ -f $lua ]] && ! grep -q "Yonder: the panel" "$lua"; then
@@ -198,8 +172,8 @@ EOF
   hyprctl reload >/dev/null 2>&1 || true
 
   # The widget of the bar (Omarchy 4): the plugin heyyonder/omarchy-yonder. It shows the agents that run and wait, lit
-  # during a call. A click starts or ends the call, a right click opens Yonder, and a middle click pairs a phone. A first
-  # install adds it. An update adds it only in place of the old module of the bar (a "command" module with the id
+  # during a call. A left click shows or hides the panel, and a middle click pairs a phone. A first install adds it. An
+  # update adds it only in place of the old module of the bar (a "command" module with the id
   # "yonder", from the installers before 1.1.0 of the plugin), so a widget that the user removed stays removed. Without
   # the plugin commands (Omarchy 3), no widget. omarchy-shell-config stops on an empty OMARCHY_PATH under set -u, and an
   # SSH session or the update of the bridge has none: the Omarchy package is in /usr/share/omarchy, a git install in
@@ -276,7 +250,7 @@ else
     echo "The clipboard of Yonder needs xclip: $get xclip"
   fi
   echo
-  echo "Yonder is installed.${key:+ $key starts and ends a call.} Open the window with: yonder open"
+  echo "Yonder is installed. Open the window with: yonder open"
 fi
 [[ -z ${YONDER_VERSION:-} ]] || exit 0
 

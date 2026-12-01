@@ -13,6 +13,8 @@ are in `docs/setup/linux.md`.
   agent, such as Hermes, first. A Ctrl+C in a login of Claude Code would end the installer before the QR code.
 - **There is no npm package.** The name `yonder` on npm belongs to another package. The installer does the job of an
   npm package with no Node.
+- **No call key, no `yonder call` and no right click on the widget.** A call starts only on the phone (`toggleCall` in
+  `src/App.tsx`), so they started nothing. The installer removes the key that the installers before bound.
 - **A call holds `systemd-inhibit --what=sleep`, not `idle`.** So the screen still locks during a call.
 - **The panel rule moves the window with `monitor_w-494`.** `window_w` is not yet the width of the rule when the
   window opens.
@@ -33,8 +35,6 @@ are in `docs/setup/linux.md`.
   user stops (`bridge/dictate.ts`).
 - **GNOME and KDE on Wayland let no app raise the window of another app.** There `yonder open` shows a notice that
   Yonder is open.
-- **No call key on KDE.** KDE has no simple way to add a global shortcut from a script. The installer prints how to
-  bind `yonder call`.
 - **No bar widget and no tray icon outside Omarchy.** Omarchy 3 has no plugin commands, so it gets no widget too.
 - **A browser from a snap reads no hidden folder of the home folder.** Its window profile is in
   `~/snap/<name>/common/yonder-window`.

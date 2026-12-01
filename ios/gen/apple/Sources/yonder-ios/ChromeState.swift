@@ -29,7 +29,7 @@ struct ChromeState: Decodable {
     }
 
     // A round glass button: its place (x, y), its diameter `d` and the size of its icon `glyph`, in points.
-    // Version 5 (the kit of docs/shell.md): visible `text`, an SF Symbol, a shape of `w` by `h`, the color of the glass and
+    // Version 5 (the kit of src/chrome.ts): visible `text`, an SF Symbol, a shape of `w` by `h`, the color of the glass and
     // of the content, a badge and the prominent glass, so the page can make each glass button with no new build.
     struct Button: Decodable, Identifiable, Equatable {
         let id: String

@@ -68,7 +68,7 @@ fn opened() -> Vec<String> {
     Vec::new()
 }
 
-// Runs one ability of the phone for the bridge (Abilities.swift, src/abilities.ts, docs/shell.md), and returns false
+// Runs one ability of the phone for the bridge (Abilities.swift, src/abilities.ts), and returns false
 // for an ability that this app does not have. The answer comes later as `window.yonderAbility(id, answer)`. A sync
 // command runs on the main thread, as UIKit needs.
 #[tauri::command]
@@ -283,7 +283,7 @@ fn echo_input(on: bool) -> i32 {
 }
 
 // Gives the pairing of the phone to the call of the CarPlay screen, and returns the public key of the car, which the
-// web app then gives to the Mac (`linkCar` in src/bridge.ts). The Swift side is CarPlay.swift. See docs/carplay.md.
+// web app then gives to the Mac (`linkCar` in src/bridge.ts). The Swift side is CarPlay.swift. See docs/wiki/carplay.md.
 #[tauri::command]
 #[cfg_attr(not(target_os = "ios"), allow(unused_variables))]
 fn car_link(relay: String, room: String, mac: String, device: String, account: Option<String>) -> String {
@@ -344,7 +344,7 @@ async fn guard_sign(challenge: String) -> String {
 }
 
 // Gives the pairing of the car call to the Apple Watch app, and returns the public key of the watch, or "" before the
-// watch app first ran. The web app gives the key to the Mac. The Swift side is WatchLink.swift. See docs/watch.md.
+// watch app first ran. The web app gives the key to the Mac. The Swift side is WatchLink.swift. See docs/wiki/watch.md.
 #[tauri::command]
 fn watch_link() -> String {
     #[cfg(target_os = "ios")]
