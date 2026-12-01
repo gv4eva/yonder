@@ -50,6 +50,23 @@ export const backFrom = (() => {
     return "";
   }
 })();
+// The look button (src/LookBubble.tsx) shows only in a demo that the app opened, not for ?playground in the address:
+// the theme pictures and the checks use the address, and their pictures must show no button. `setupLook`: the Look
+// step of the setup opened the demo, so the card opens at once and Continue goes back to the setup.
+export const tour = (() => {
+  try {
+    return playground && sessionStorage.getItem(KEY) === "1" && !new URLSearchParams(location.search).has(KEY);
+  } catch {
+    return false;
+  }
+})();
+export const setupLook = (() => {
+  try {
+    return tour && sessionStorage.getItem(BACK) === "look";
+  } catch {
+    return false;
+  }
+})();
 export function leavePlayground() {
   sessionStorage.removeItem(KEY);
   const url = new URL(location.href);

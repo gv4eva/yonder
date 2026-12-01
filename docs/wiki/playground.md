@@ -19,11 +19,16 @@ the demo of yonder.so. The code: `src/playground/index.ts`, `src/playground/data
 - **The demo opens from each place where a new user decides:** the pairing screen of the phone, the Welcome screen
   of the Mac, the Look step of the setup, the offer on an empty list, and Settings › Appearance.
 - **Leave goes back to the place that opened the demo.** The Look step passes `back`, and the setup opens at that step
-  again (`backFrom`), with the look that the user picked. The demo is a new load of the page, so without this the
-  setup of the Mac was gone after the demo.
-- **The Look step shows the demo in place, not in a frame.** A frame would run a second copy of the app, and on iOS
-  its buttons get native twins over the real screen (`src/chrome.ts`). So the step shows three agents of the demo
-  data, and its button opens the whole demo.
+  again (`backFrom`). The demo is a new load of the page, so without this the setup of the Mac was gone after the demo.
+- **The Look step of the setup is the demo, not a page of the wizard.** A look shows best on the whole app, so the step
+  opens the demo with the look card open (`src/LookBubble.tsx`), and Continue goes back to the setup. The setup keeps
+  the screen before the demo and the picks of the Agent step in `setupCarry`, because the demo is a new load of the page.
+  A frame would run a second copy of the app, and on iOS its buttons get native twins over the real screen.
+- **The look button shows only in a demo that the app opened** (`tour`), not for `?playground` in the address. The
+  theme pictures and the checks use the address, and their pictures must show no button.
+- **A pick in the demo is a real pick of the device.** `pickScreen` saves it, and the phone sends it to `phone.json` at
+  its next sync after Leave. A second store for the demo would need a step to copy the pick out of it.
+- **The look card has no scrim.** The demo under it still takes taps, so a person tries a look on each view.
 - **A tap changes the data in memory, and a reload starts again.** A new agent or a message runs for 3 seconds and
   answers with one line. A demo that keeps state between visits would need a store, and a demo needs none.
 - **The approval comes 20 seconds after the start** (`ASK_AFTER`). An approval at the start covers the list, and the
