@@ -160,7 +160,9 @@ function openPage(result: string) {
 // A short two-note sound: up when the call starts, down when it ends. The start plays on the AudioContext of the
 // call. With echo cancellation off, the microphone can send nothing for the first seconds of a call, while macOS
 // reconfigures the audio again and again. A second AudioContext for the chime is a likely trigger, but not a proven one.
-export function chime(up: boolean, ctx?: AudioContext) {
+// `why`: the cause of a down tone, for call.log, so that an end tone in the middle of a dictation names its source.
+export function chime(up: boolean, ctx?: AudioContext, why?: string) {
+  if (why) log(`chime down: ${why}`);
   const audio = ctx ?? new AudioContext();
   const tone = audio.createOscillator();
   const gain = audio.createGain();

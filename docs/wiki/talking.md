@@ -84,6 +84,12 @@ The code: `src-tauri/src/main.rs`, `src-tauri/wake/`, `src-tauri/dictate/`, `src
 - **The iPhone microphone can read 0 Hz while the route changes, as with AirPods.** So the start tries again for 1 s.
 - **The Android manifest queries `android.speech.RecognitionService`.** Else Android 11 and later hide the recognizer.
 - **The dictation has no echo cancellation.** So macOS starts no voice processing, and the first words are not lost.
+- **A new dictation microphone on the Mac is about 30 dB too quiet for about 5.5 s.** WebKit makes this gap with
+  echo cancellation off. Native capture (`AVAudioEngine`) has none, and no constraint of `getUserMedia` removes it.
+  Echo cancellation on gives 2.25 s of zeros, which is worse. The words in the gap still reach the speech model, but
+  the orb barely moves. A dictation that takes the kept microphone has no gap.
+- **Each end tone of the page writes its cause to `call.log` ("chime down: ...").** So an end tone in the middle of a
+  dictation names its source. The end tone of the notch helper (`src-tauri/wake/main.swift`) is not in `call.log`.
 - **`SpeechAnalyzer` never ends an input with no sound.** So `yonder-dictate` ends a dictation with no sound at once.
 - **The bridge path keeps the microphone open after a dictation: 60 s on the phone, 5 minutes on the Mac.** iOS needs
   up to 3.6 s to open one. The cost: the orange dot stays on, and the side buttons of iOS change the call volume.
