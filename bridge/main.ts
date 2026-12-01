@@ -1806,7 +1806,7 @@ async function runTurns(w: Worker, count: number, bytes = 512_000) {
   const attached = new Set(out.filter((t) => t.who === "user").flatMap((t) => t.media ?? []).map(printOf));
   const seen = new Set<string>();
   for (const t of out.reverse()) {
-    const media = (t.media ?? []).filter((m) => !seen.has(m.src) && (t.who === "user" || !attached.has(printOf(m)))).slice(0, 8);
+    const media = (t.media ?? []).filter((m) => !seen.has(m.src) && (t.who === "user" || !attached.has(printOf(m)))).slice(0, t.who === "user" ? undefined : 8);
     for (const m of media) seen.add(m.src);
     if (media.length) t.media = media;
     else delete t.media;
@@ -1827,9 +1827,10 @@ async function turns(w: Worker, count: number, bytes?: number, full = false) {
   // The result of a tool call comes after the call, so it comes first here, newest first.
   const diffs = new Map<string, Hunk[]>();
   const results = new Map<string, { media?: Media[]; text: string; error?: boolean }>();
-  // Each picture, video or sound shows one time, at its newest mention. That is often the
-  // last message, where the agent names what it made. At most 8 for each turn. A picture that the user attached shows
-  // only in the message of the user, and not again where the agent reads it or a copy of it (printOf).
+  // Each picture, video or sound shows one time, at its newest mention. That is often the last message, where the agent
+  // names what it made. At most 8 for each turn of the agent. A message of the user keeps all its pictures, because the
+  // chat stacks them (MediaRow). A picture that the user attached shows only in the message of the user, and not again
+  // where the agent reads it or a copy of it (printOf).
   const events = await transcript(w.path, w.sessionId, bytes);
   const flagged = classified(events);
   const attached = new Set(
@@ -1840,7 +1841,7 @@ async function turns(w: Worker, count: number, bytes?: number, full = false) {
   );
   const seen = new Set<string>();
   const fresh = (text: string, tool?: boolean, user?: boolean): { media?: Media[] } => {
-    const media = findMedia(text, tool).filter((m) => !seen.has(m.src) && (user || !attached.has(printOf(m)))).slice(0, 8);
+    const media = findMedia(text, tool).filter((m) => !seen.has(m.src) && (user || !attached.has(printOf(m)))).slice(0, user ? undefined : 8);
     for (const m of media) seen.add(m.src);
     return media.length ? { media } : {};
   };
