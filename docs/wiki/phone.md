@@ -113,6 +113,8 @@ through a relay, with QR pairing and end-to-end encryption. The code: `src/link.
 - **The swipe of a row is in the web view (`useSwipeOpen`).** `.swipeActions` of SwiftUI works only on a native `List`.
 - **The hidden inputs of the attach sheet are at the top of `<main>`.** An open agent hides the title bar.
 - **The dots of the chat are CSS circles, not the ⏺ symbol.** iOS shows the symbol as a color emoji.
+- **A message of the user shows all its pictures, and 5 or more stack as a grid with "+N" (`MediaRow`).** A turn of
+  the agent gives 8 at most, so a long list of files does not fill the chat. A share of 10 photos showed only 8.
 - **The `Phone chrome:` lines of `call.log` are temporary.** Remove them when the `UITabBar` shows on a real iPhone.
 
 ## The native shells
