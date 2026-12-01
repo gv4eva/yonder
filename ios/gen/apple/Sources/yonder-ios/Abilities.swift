@@ -1,4 +1,4 @@
-// The native abilities of the phone for the bridge and the agents (docs/shell.md, src/abilities.ts): the share sheet,
+// The native abilities of the phone for the bridge and the agents (src/abilities.ts): the share sheet,
 // the clipboard, the camera, a save to Photos, the contact picker, the event editor, the state of the phone, the badge of
 // the app, the screen that stays on, a link of any scheme, a native dialog and a native sheet. The page calls `ability` of
 // ios/src/lib.rs with an id, a name and the args as JSON, and gets the answer as `window.yonderAbility(id, answer)`. A
@@ -316,7 +316,7 @@ final class EventHelper: NSObject, EKEventEditViewDelegate {
     }
 }
 
-// Approve and Deny on a push (the Canvas, docs/canvas.md): the category "approval", and the choice of the user, which
+// Approve and Deny on a push (the Canvas, docs/wiki/apps.md): the category "approval", and the choice of the user, which
 // the notifications plugin gives only for its own local notices. A proxy in front of the delegate of the plugin sees the
 // choice first: it calls `window.yonderPushAction(choice)`, and keeps it for `push_action`, when the push opened the app
 // before the page was there. Both actions open the app, so the page sends the choice to the bridge.
@@ -440,7 +440,7 @@ public func yonderNativeCover(_ on: Bool) -> Bool {
 }
 
 // The quick action "Default screen" on the icon of the app (UIApplicationShortcutItems in ios/Info.ios.plist), a floor
-// that no screen can hide (docs/ui-themes.md): the next start runs the screen of the install and clears the
+// that no screen can hide (docs/wiki/screens.md): the next start runs the screen of the install and clears the
 // custom look (`launch_action` in src/front.ts). The scene delegate of tao gets the action, so this adds the method for
 // a running app, and reads the options of a new scene for a cold start.
 enum QuickAction {

@@ -1,5 +1,5 @@
 # The iPhone app of Yonder. It runs the same React app as the Mac app (src/), but the phone talks to the bridge
-# on the Mac through the relay. The Mac app is in src-tauri. See docs/mobile.md.
+# on the Mac through the relay. The Mac app is in src-tauri. See docs/wiki/phone.md.
 [package]
 name = "yonder-ios"
 version = "0.1.0"
@@ -25,7 +25,7 @@ tauri-plugin-barcode-scanner = "2"
 tauri-plugin-haptics = "2"
 # The photo library of the iPhone (PHPicker), without the sheet that a file input shows first. See docs/wiki/phone.md.
 tauri-plugin-dialog = "2"
-# The browser inside the app for Yonder Preview (SFSafariViewController). See docs/tunnel.md.
+# The browser inside the app for Yonder Preview (SFSafariViewController). See docs/wiki/preview.md.
 tauri-plugin-opener = "2"
 # The Face ID lock of the app (LocalAuthentication), and the fingerprint lock on Android. See docs/wiki/phone.md.
 tauri-plugin-biometric = "2"
@@ -37,6 +37,6 @@ tauri-plugin-notifications = { version = "=0.5.0-rc.14", default-features = fals
 [patch.crates-io]
 swift-rs = { path = "swift-rs" }
 # tao 0.37.1 with two changes. The CarPlay scene keeps its own delegate: see the "Yonder patch" comments in
-# tao/src/platform_impl/ios/view.rs and "Tauri and the scenes" in docs/carplay.md. The window stays upright, and only
+# tao/src/platform_impl/ios/view.rs and docs/wiki/carplay.md. The window stays upright, and only
 # the player of a video turns: see the "Yonder patch" in tao/src/platform/ios.rs.
 tao = { path = "tao" }

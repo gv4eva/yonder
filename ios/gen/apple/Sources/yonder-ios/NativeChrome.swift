@@ -13,7 +13,7 @@ import WebKit
 // Shows the controls of `state` (JSON), and returns the version of the native chrome: 0 before iOS 26, where the page
 // keeps its own controls, 2 since the controls can be cut at the edge of a page that slides (`clip`), 3 since the
 // attach sheet is native (`yonder_attach_sheet`), 4 since the dropdowns are native, 5 since the kit of
-// docs/shell.md: buttons with text, SF Symbols, shapes, colors and badges, tabs with badges, the color of the open tab,
+// src/chrome.ts: buttons with text, SF Symbols, shapes, colors and badges, tabs with badges, the color of the open tab,
 // and the cover of a new load (`native_cover`), and 6 since the attach sheet has Version. An older app returns true.
 // Tauri runs a sync command on the main thread.
 // -1: the state could not show, as a state that does not decode or no web view. The page then keeps its own controls.
