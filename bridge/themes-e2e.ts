@@ -157,6 +157,16 @@ class App {
   // A picture of the gallery: a PNG, as WebP when cwebp is on the computer.
   async picture(theme: string, name: string) {
     await this.page.waitForTimeout(600);
+    // A picture shows the look of its name, in the app and in the page of an own screen. Else a dark picture can show a
+    // light page under the dark bar of the notch, as the first pictures of Dashboard, Duet and Grok Bot did.
+    const want = name.endsWith("-dark") ? "dark" : "light";
+    const looks = (): [string | undefined, number] => {
+      const e = document.body && getComputedStyle(document.body).backgroundColor !== "rgba(0, 0, 0, 0)" ? document.body : document.documentElement;
+      const [r, g, b] = (getComputedStyle(e).backgroundColor.match(/[\d.]+/g) ?? ["255", "255", "255"]).map(Number);
+      return [document.documentElement.dataset.theme, (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255];
+    };
+    const docs = [await this.page.evaluate(looks), ...(this.own(theme) ? [await this.frame().evaluate(looks)] : [])];
+    assert(docs.every(([t, light]) => t === want && (want === "dark" ? light < 0.4 : light > 0.6)), `${theme}/${name}: the app and the page show the ${want} look (${JSON.stringify(docs)})`);
     mkdirSync(shotsOf(theme), { recursive: true });
     const png = join(SHOTS, `gallery-${theme}-${name}.png`);
     await this.page.screenshot({ path: png });

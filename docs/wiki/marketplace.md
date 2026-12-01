@@ -14,6 +14,9 @@ theme. The code: `bridge/marketplace.ts`, `src/Marketplace.tsx`, `src/look.ts`, 
   new version of the document, and an older app shows only what it can install.
 - **Only an `https` picture and a `source` at github.com pass.** The page loads each picture, and it gives `source` to
   the system to open.
+- **An entry has 6 pictures at most, 3 of each look, and a picture whose name ends in `-dark` shows the dark look.**
+  So the page of an entry shows the pictures of the look of the app first, and Light and Dark show the other look with
+  no new key in the list. An older app takes the first 5, and misses only the dark approval.
 - **The demo lists the built-in themes with no picture ([playground](playground.md)).** The demo asks no other
   server, and the build of the screen holds no picture of a theme.
 - **The list stays in memory for 10 minutes, and the last good list stays when yonder.so gives no answer.** Limit: a

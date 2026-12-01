@@ -15,7 +15,8 @@ A theme is one of two kinds:
 Open **Settings › Marketplace**, or the Marketplace row at the end of
 the gallery. It lists the themes of [yonder.so/marketplace](https://yonder.so/marketplace/).
 
-1. Tap a theme to see its pictures and what it can do.
+1. Tap a theme to see its pictures and what it can do. Tap Light or Dark under
+   the pictures to see the theme in that look.
 2. Tap **Install**. Yonder shows the theme live, with a bar such as
    "Keep Terminal?".
 3. Tap **Keep**. Back, or 30 seconds with no answer, goes back.

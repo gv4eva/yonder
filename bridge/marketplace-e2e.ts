@@ -14,6 +14,11 @@ import { join, resolve } from "node:path";
 import { marketList, RAW } from "./fixtures/marketplace";
 import { writeMock } from "./fixtures/themes-mock";
 import { CHROME } from "./test-chrome";
+import { SAMPLES } from "./ui";
+
+// The cards of the list: each built-in theme, and the style and the own screen that the app does not have. The phone
+// lists the own screen that it does not have only off the iPhone.
+const CARDS = Object.keys(SAMPLES).length + 2;
 
 const WT = resolve(import.meta.dir, "..");
 const TMP = mkdtempSync(join(tmpdir(), "yonder-marketplace-e2e-"));
@@ -130,21 +135,28 @@ try {
   await until(async () => (await title(page)) === "Terminal", "a Marketplace link opens the page of its entry");
   assert((await look(page)) === "yonder" && !existsSync(join(CONFIG, "themes", "terminal")), "the link installs nothing, and the screen in use stays");
   assert((await text(page, ".market-acts button")) === "Install|Tell your agent|View on GitHub", "the page of an entry has Install, Tell your agent and View on GitHub");
-  assert((await page.locator(".market-slides .market-shot").count()) === 5 && (await page.locator(".market-dots button").count()) === 5, "the page shows the 5 pictures in a slider with dots");
+  const srcs = () => page.evaluate(() => [...document.querySelectorAll(".market-slides img")].map((i) => i.getAttribute("src") ?? ""));
+  assert((await page.locator(".market-slides .market-shot").count()) === 3 && (await page.locator(".market-dots button").count()) === 3 && (await srcs()).every((s) => s.includes("-light.")), "the page shows the 3 pictures of the light look of the app in a slider with dots");
   await shot(page, "mac-entry.png");
   await page.locator(".market-dots button").nth(2).click();
   await until(() => page.evaluate(() => document.querySelectorAll(".market-dots button")[2].hasAttribute("aria-current")), "a dot shows its picture");
+  // Dark shows the same views in the dark look, and Light goes back.
+  await page.locator(".market-look button", { hasText: "Dark" }).click();
+  await until(async () => (await srcs()).length === 3 && (await srcs()).every((s) => s.includes("-dark.")), "Dark shows the 3 pictures of the dark look");
+  await shot(page, "mac-entry-dark.png");
+  await page.locator(".market-look button", { hasText: "Light" }).click();
+  await until(async () => (await srcs()).every((s) => s.includes("-light.")), "Light shows the pictures of the light look again");
   // Tell your agent starts an agent with a task that names the entry.
   await page.getByRole("button", { name: "Tell your agent" }).click();
   await until(async () => (await text(page, ".market-acts button")).includes("Agent started") && told.includes("Install the theme heyyonder/terminal from the Yonder Marketplace"), "Tell your agent starts an agent with the entry in its task");
   await page.locator(".page-back").last().click();
-  await until(async () => (await page.locator(".market-card").count()) === 10, "the computer lists the themes as a grid of cards, also an own screen that it does not have");
+  await until(async () => (await page.locator(".market-card").count()) === CARDS, "the computer lists the themes as a grid of cards, also an own screen that it does not have");
   assert((await page.evaluate(() => getComputedStyle(document.querySelector(".market-grid")!).gridTemplateColumns.split(" ").length)) >= 3, "the grid has 3 columns or more");
   await shot(page, "mac-list.png");
 
   // An entry that the list does not have shows the list.
   await opened(page, "yonder://marketplace?entry=nobody/nothing");
-  await until(async () => (await page.locator(".market-card").count()) === 10 && (await page.locator(".market-entry").count()) === 0, "a link to an entry that the list does not have shows the list");
+  await until(async () => (await page.locator(".market-card").count()) === CARDS && (await page.locator(".market-entry").count()) === 0, "a link to an entry that the list does not have shows the list");
   // A browser can put a slash before the "?". Both forms open the entry, and the page gives neither to the bridge.
   await opened(page, "yonder://marketplace/?entry=heyyonder/duet");
   await until(async () => (await title(page)) === "Duet", "a link with a slash before its query opens the page of its entry too");
@@ -219,7 +231,7 @@ try {
   await phone.evaluate(async () => (await import("/src/look.ts" as string)).pickScreen("yonder"));
 
   await opened(phone, "yonder://marketplace");
-  await until(async () => (await phone.locator(".group .market-row").count()) === 9, "the phone lists the themes as rows, through the relay");
+  await until(async () => (await phone.locator(".group .market-row").count()) === CARDS - 1, "the phone lists the themes as rows, through the relay");
   assert(!(await text(phone, ".market-open")).includes("Arcade") && (await text(phone, ".market-open")).includes("Night"), "the iPhone lists a theme that is not built in only when it is a style");
   await shot(phone, "phone-list.png");
   await card(phone, "Terminal").locator(".market-open").click();

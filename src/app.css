@@ -6304,6 +6304,14 @@ html[data-talk="big"] .callrow:has(> .call.live) > .mute {
 .market-dots [aria-current] {
   background: var(--text);
 }
+/* Light and Dark under the pictures of an entry: the same pictures in the other look. */
+.market-look {
+  width: max-content;
+  margin: 12px auto 0;
+}
+.market-look button {
+  min-height: 36px;
+}
 .market-info {
   display: grid;
   gap: 14px;
