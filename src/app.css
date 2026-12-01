@@ -1832,6 +1832,11 @@ html[data-phone] .attach-clip svg {
   color: var(--text);
   transition: transform 0.4s var(--spring);
 }
+/* The talk view focuses the orb so that Enter starts the dictation again. A key such as right ⌥ then shows the ring of
+   :focus-visible around the orb, so the orb has no ring: it is the only button of the view, and its glow shows it. */
+.talk:focus-visible {
+  outline: none;
+}
 /* The orb and the microphone icon are in the same cell. Both are positioned, so the icon paints over the layers of the
    orb. */
 .talk > * {

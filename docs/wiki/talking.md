@@ -94,6 +94,9 @@ The code: `src-tauri/src/main.rs`, `src-tauri/wake/`, `src-tauri/dictate/`, `src
 - **Parakeet is a choice next to Apple.** Of 11 local models, v2 had the fewest wrong words: 1.2 %, Apple 2.6 %.
 - **`build.rs` does not build `yonder-parakeet`: it needs a Swift package.** So only a Mac with this repository has it.
 - **`webkitSpeechRecognition` shows in the WebView but does not work outside Safari (WebKit bug 239816).**
+- **A dictation with no voice gives no text (`stop` in `src/dictate.ts`).** whisper makes up words in a silence, such
+  as "We'll be right back". The voice is a bar of `VOICE` over the floor of the room after the chime, as for the orb.
+  A very quiet voice under it gives no text.
 - **Walkie-talkie: a call keeps its own speech model.** whisper gives no words while the user talks, and a call needs
   them to stop the voice. `holdAudio` holds the audio until the answer plays: iOS starts a sound only near a tap.
 - **`talk.md` holds only how the voice talks.** The rules that keep the agents safe stay in the code, such as the
