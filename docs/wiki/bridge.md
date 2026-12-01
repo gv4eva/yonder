@@ -48,6 +48,10 @@ screen and each agent are its MCP clients. The code: `bridge/main.ts` (each `reg
 - **`install-app` has three traps.** It runs `bun install` first, because another agent can install a package only in
   its worktree. It uses `pkill -ax`: without `-a`, `pkill` on macOS skips its own ancestors, and the app is one. It
   stops the bridge before it opens the new app, else the old bridge stays.
+- **`rebuild_app` gets the source and tells each device to load the new screen, and its answer names the build of
+  each part** ("The screen over the air" in `install.md`). A second call while it builds gives the state, not an
+  error. A test bridge never rebuilds the Mac app (`shellChanged`), because `install-app` quits the Yonder of the
+  user.
 - **A voice update ends the call when the voice agent stops talking.** So xAI does not bill the build time. When
   nothing is new, `rebuild_app` returns `upToDate` and the call stays on.
 - **The watchdog opens Yonder when the app does not run, and never rebuilds the app.** So stop the watchdog before a

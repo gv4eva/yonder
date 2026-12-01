@@ -10,6 +10,28 @@ The code: `src/front.ts`, `src/screen.ts`, `src/link.ts`, `version.ts`, `updates
   (`src/`) reaches the Mac and the phones in seconds, with no build of an app and no store.
 - **The phone takes a new screen from only one computer** (`fromScreenSource` in `src/front.ts`). A bundle is not
   signed yet. Else a second computer, such as a server where an agent changes `dist/`, can run code on the phone.
+- **A new screen loads only at a quiet moment, so a phone in use can run an old screen for a long time.** The
+  phone loads it in the background, and in front only under the native cover, which is on iOS 26 only. A page of
+  the Settings, a dialog or a list that is not at its top also holds it, in the background too. So an iPhone on
+  iOS 18 that stays in front, or goes to the background with Settings open, keeps the old screen. This hid a new
+  screen for more than 40 minutes after a merge.
+- **So the phone says that a new screen waits, and tells the bridge why** (`report` in `src/front.ts`). Settings
+  shows "N is ready" with Update in place of "Up to date". Each ask of `/front` sends the build that runs, the
+  build that waits, and one word for the hold: `call`, `talk`, `in use`, `needs app N`, `failed`, `no room` or
+  `other computer`. The hello of a phone gives only the screen build at its connection.
+- **`rebuild_app` is the one update command** (by voice, by an agent, by Update, and from another computer). It
+  gets the newest commit of the branch with `git merge --ff-only`, builds what changed, restarts the bridge when
+  `bridge/` changed, and touches `update-take`. For 10 minutes, `/front` then gives `take`, and each device loads
+  the newest screen also in front. A call, a talk and typed text still hold it, because the user can dictate the next
+  message right after "update Yonder". The order is a file, because the update can restart the bridge. The fetch
+  has a limit of 30 seconds, because it runs in the process of the bridge.
+- **A phone with a connection and no report runs a screen from before the report** (`old screen`). It ignores
+  `take`, so it takes the new screen only at its next quiet moment, such as when the user leaves the app.
+- **The rebuild of the Mac app waits until no call is live** (`installAfterCall`). It quits Yonder. A voice update
+  ends its own call, so the rebuild starts some seconds later.
+- **Nothing can install a native phone app from far away.** A screen that needs a newer app waits until the user
+  installs it from TestFlight or the store, and `rebuild_app` names it with `needs app N`. A phone that is closed
+  gets the order only when the user opens the app.
 - **A bundle that does not show the app in 8 seconds gets a bad mark**, so a broken build cannot lock the phone
   out. The 8 seconds count only while the page is in front (`startCheck`, `held`): a page in the background shows
   the app only in front, and iOS can freeze it. Else the next start marks a good screen bad.

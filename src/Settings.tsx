@@ -421,8 +421,9 @@ const INDEX: Entry[] = [
   { section: "feedback", name: "Feedback", row: "", words: "bug problem idea report screenshot send help contact" },
 ];
 
-// A native update only: `shell`, a rebuild of the Mac app, and `release`, a new version of a download of the Mac or a
-// newer phone app. A new screen loads by itself and shows nothing here (src/front.ts). Check asks the bridge and the stores at once. `held`: the screen of the
+// `shell`: a rebuild of the Mac app. `release`: a new version of a download of the Mac, a newer phone app, or a new screen
+// that the phone keeps until a quiet moment (src/front.ts), so the phone never says "Up to date" while it runs an older
+// screen, and Update loads it now. Check asks the bridge and the stores at once. `held`: the screen of the
 // computer when it needs a newer phone app that is not out yet, with no Update button.
 type Update = { shell: boolean; release: string; held?: string; updating: boolean; onCheck: () => Promise<unknown>; onUpdate: () => void };
 

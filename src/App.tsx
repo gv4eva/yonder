@@ -488,7 +488,7 @@ export function App() {
   const [tapped, setUpdating] = useState(false);
   const behind = buildCount(source) - buildCount(__BUILD_ID__);
   // The front end loads a new build by itself, with no button (src/front.ts). `shell`: the Mac app needs a full rebuild.
-  const { shell: rebuildMac, building, ready, store, tooNew, notice, lookStore } = useFront(online, phase !== "idle");
+  const { shell: rebuildMac, building, ready, waiting, store, tooNew, notice, lookStore } = useFront(online, phase !== "idle");
   // The phone keeps an older screen than the computer: a toast says why, one time (src/front.ts).
   useEffect(() => void (notice && setError(notice)), [notice]);
   // "Updating…" after a tap, and also when an agent, the voice or another device started the rebuild.
@@ -3925,7 +3925,7 @@ export function App() {
           onCheckClis={() => loadClis(undefined, true)}
           claude={claude}
           online={online}
-          update={{ shell: !phone && rebuildMac, release: release || ready || (store?.version ?? ""), held: tooNew, updating, onCheck: checkNow, onUpdate: () => (setSettings(false), store && !release && !ready ? openLink(store.url) : update()) }}
+          update={{ shell: !phone && rebuildMac, release: release || ready || waiting || (store?.version ?? ""), held: tooNew, updating, onCheck: checkNow, onUpdate: () => (setSettings(false), store && !release && !ready && !waiting ? openLink(store.url) : update()) }}
           onRefresh={() => check("?fresh")}
           grok={{
             spend: xai.month_usd !== undefined ? `${usd(xai.month_usd)} this month · ${usd(xai.credit_usd ?? 0)} left` : `${usd(spent + callCost)} (estimate)`,

@@ -137,6 +137,13 @@ export function accept() {
   kick?.();
 }
 const accepted = () => Date.now() - acceptedAt < 300_000;
+// The bridge told this device to load the newest screen now (`take` of /front, after `rebuild_app`). Unlike a tap on
+// Update, the user may type or dictate here: so it skips only the wait for the background or the cover.
+let toldAt = 0;
+const told = () => Date.now() - toldAt < 300_000;
+// What the phone or the Mac tells the bridge at its next ask of /front: the build that waits, and why it waits (one
+// short word), so `rebuild_app` and about_yonder can say what each device runs.
+const report = { wait: "", hold: "" };
 
 // The page of the bridge has its own localStorage, so the Mac app takes the theme, the zoom and the cost with it.
 const toBridge = () =>
@@ -385,8 +392,9 @@ async function storeUpdate(): Promise<{ url: string; version: string } | undefin
   return latest?.trackViewUrl && latest.version && native(latest.version) > native(own) ? { url: latest.trackViewUrl, version: latest.version } : undefined;
 }
 
-// Asks the bridge for the build of the front end every 5 seconds. A new build loads by itself, with no button and no
-// notice, so the screen changes live by voice, with no "Update available" (docs/wiki/install.md). A build with the same JS (`code`) has only new CSS, and the page puts the CSS in at once, also
+// Asks the bridge for the build of the front end every 5 seconds. A new build loads by itself, so the screen changes live
+// by voice. A phone that keeps a new build for a quiet moment shows it in Settings with Update (`waiting`), and tells the
+// bridge why it waits (`report`) (docs/wiki/install.md). A build with the same JS (`code`) has only new CSS, and the page puts the CSS in at once, also
 // during a call (`restyle`). Another build loads with a new load of the page when that shows the same screen
 // (`settled`) and no call or talk view is on: on the phone when the app goes to the background, and in front only under
 // the native cover of the iPhone after 3 seconds with no touch; on the Mac when its window is not in front. A tap on
@@ -407,6 +415,8 @@ export function useFront(online: boolean, live: boolean) {
   const [testflight, setTestflight] = useState("");
   // Why the phone does not run the screen of the computer, for a toast (App.tsx), else "".
   const [notice, setNotice] = useState("");
+  // The new screen that the phone keeps and loads at the next quiet moment, for the Update button in Settings, else "".
+  const [waiting, setWaiting] = useState("");
   const lookStore = () => (phone ? storeUpdate().then(setStore) : Promise.resolve());
   useEffect(() => {
     if (!phone) return;
@@ -436,18 +446,19 @@ export function useFront(online: boolean, live: boolean) {
     // and with no keyboard.
     // shortcut: 3 seconds is the guess for the longest request of a click; count the requests in flight if a click loses one.
     const loadNext = async () => {
-      if (!next || stopped || live || hold.talk) return;
+      if (!next || stopped) return;
+      if (live || hold.talk) return void (report.hold = live ? "call" : "talk");
       const now = accepted();
       const away = document.hidden || (mac && !document.hasFocus());
       // No focus: a native sheet is up, as the attach sheet, and the user can use it with no touch on the page.
       const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "") || document.documentElement.hasAttribute("data-frame-typing");
       const quiet = Date.now() - input > 3000;
       const covered = parts.cover && document.hasFocus() && !typing && quiet;
-      if (!now && !(mac ? quiet && !typed() : settled() && (away || covered))) return;
+      if (!now && !(told() ? quiet && !typing && !typed() : mac ? quiet && !typed() : settled() && (away || covered))) return void (report.hold = "in use");
       stopped = true;
       // After the new load, the app opens the tab and the agent or call that were open (App.tsx).
       localStorage.setItem("resume", localStorage.getItem("view") ?? "");
-      note(`update ${next}${now ? " accepted" : away ? " away" : mac ? " in use" : " covered"}`);
+      note(`update ${next}${now ? " accepted" : away ? " away" : told() ? " told" : mac ? " in use" : " covered"}`);
       if (mac) return toBridge();
       // In the background, the web process can stop in a few seconds, so the page loads again at once.
       if (away && !now) return location.reload();
@@ -457,8 +468,9 @@ export function useFront(online: boolean, live: boolean) {
       location.reload();
     };
     const check = async () => {
-      const front: { build: string; needs?: Needs; code?: string; css?: string; testflight?: string; config?: number; shell: boolean; platform?: string; channel?: string; terminal?: string; ghostty?: boolean; building?: boolean; ready?: string } | undefined =
-        await bridgeFetch("/front").then((r) => r.json(), () => undefined);
+      const ask = new URLSearchParams({ run: running.build, app: boot?.own ?? "", ...report, ...(live && { live: "1" }) });
+      const front: { build: string; needs?: Needs; code?: string; css?: string; testflight?: string; config?: number; shell: boolean; platform?: string; channel?: string; terminal?: string; ghostty?: boolean; building?: boolean; ready?: string; take?: string } | undefined =
+        await bridgeFetch(`/front?${ask}`).then((r) => r.json(), () => undefined);
       if (front?.platform) {
         platform = front.platform;
         channel = front.channel ?? "";
@@ -478,11 +490,15 @@ export function useFront(online: boolean, live: boolean) {
       // The code of the page, when the bridge serves the build of the page.
       if (!running.code && front.build === running.build) running.code = front.code ?? "";
       next = "";
+      report.wait = report.hold = "";
+      // The user asked for the newest version (`rebuild_app`, by voice, by an agent or from another device): the build of
+      // `take` loads at the next quiet moment also in front, but never during a call or a talk, or over typed text.
+      if (front.take && front.take === front.build && front.take !== running.build && !told()) toldAt = Date.now();
       if (mac && front.build !== running.build) {
         const css = running.code && front.code === running.code && front.css && (await bridgeFetch(front.css).then((r) => (r.ok ? r.text() : ""), () => ""));
         if (stopped) return;
         if (css) return void (restyle(css), (running.build = front.build));
-        next = front.build;
+        next = report.wait = front.build;
       }
       if (!phone) return void loadNext();
       // The screen of the computer in use (`pick` in src/screen.ts), or "" for the screen of the install (`app`). A
@@ -498,6 +514,7 @@ export function useFront(online: boolean, live: boolean) {
       // build. Else the user sees only that the newest features are gone.
       const failed = front.build === localStorage.getItem("frontBad") && count(front.build) > count(running.build);
       const why = old ? `needs ${front.needs?.[android ? "android" : "ios"]}` : failed ? `bad ${front.build}` : "";
+      if (old || failed) Object.assign(report, { wait: front.build, hold: old ? `needs app ${front.needs?.[android ? "android" : "ios"]}` : "failed" });
       if (why && localStorage.getItem("frontNoticed") !== why) {
         localStorage.setItem("frontNoticed", why);
         note(why);
@@ -507,7 +524,7 @@ export function useFront(online: boolean, live: boolean) {
       if (injected && front.build === localStorage.getItem("frontBad")) return;
       // A bundle is not signed yet (SECURITY.md), so only one computer sends the screen. Another computer, such as a
       // server where an agent changes dist/, keeps the screen that runs.
-      if (!(await fromScreenSource())) return;
+      if (!(await fromScreenSource())) return void Object.assign(report, { wait: front.build, hold: "other computer" });
       const want = pick(front, app, !!own, running.build, localStorage.getItem("frontBad"), android);
       if (!want) localStorage.removeItem("front");
       else if (want !== running.build || injected) {
@@ -515,7 +532,8 @@ export function useFront(online: boolean, live: boolean) {
           const zip = await bridgeFetch("/front?bundle").then((r) => (r.ok ? r.blob() : undefined), () => undefined);
           const got: Bundle | undefined = zip && JSON.parse(await new Response(zip.stream().pipeThrough(new DecompressionStream("gzip"))).text());
           // The computer can change its build between the two requests. The next check gets the new one.
-          if (got?.build !== want || stopped || !keepBundle(JSON.stringify(got), got.build)) return;
+          if (got?.build !== want || stopped) return;
+          if (!keepBundle(JSON.stringify(got), got.build)) return void Object.assign(report, { wait: want, hold: "no room" });
           localStorage.removeItem("frontTry");
           // Only the CSS changed: it goes in now, and the next start runs the new bundle.
           if (running.code && got.code === running.code) {
@@ -525,8 +543,9 @@ export function useFront(online: boolean, live: boolean) {
           }
         }
       }
-      if (want ? want === running.build : !injected) return;
-      next = want || (app as string);
+      if (want ? want === running.build : !injected) return void setWaiting("");
+      next = report.wait = want || (app as string);
+      setWaiting(next);
       void loadNext();
     };
     check();
@@ -547,5 +566,5 @@ export function useFront(online: boolean, live: boolean) {
   // A newer TestFlight build shows in Settings also with no store version: its button opens the TestFlight app. A screen
   // that needs a newer app (`tooNew`) shows in Settings with no button when no newer app is out. Else a tap on the
   // button opens TestFlight with no newer build.
-  return { shell, building, ready, store: store ?? (testflight ? { url: storeUrl(), version: testflight } : undefined), tooNew, notice, lookStore };
+  return { shell, building, ready, waiting, store: store ?? (testflight ? { url: storeUrl(), version: testflight } : undefined), tooNew, notice, lookStore };
 }
