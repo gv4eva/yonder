@@ -24,8 +24,6 @@ the window is a panel under the bar, in the colors of your Omarchy theme.
 The installer also adds the Yonder widget to the bar:
 
 - Left click shows or hides the Yonder panel.
-- Right click opens the Yonder window when no window is open. It starts
-  no call: a call starts only on the phone.
 - Middle click shows the QR code that pairs a phone.
 
 The widget is an Omarchy plugin. It is only the bar part of the app, and
