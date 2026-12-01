@@ -144,7 +144,7 @@ try {
   await shot("2-section-focus.png");
   await key("Escape");
   await until(`${title} === 'Settings'`, "Escape goes back to the list of the sections");
-  await until("document.activeElement?.textContent.includes('Profiles')", "the focus goes back to the row that opened the section");
+  await until("document.activeElement?.textContent.includes('Runtimes')", "the focus goes back to the row that opened the section");
   await key("Enter");
   await until(`${title} !== 'Settings'`, "Enter opens a section again");
   await key("ArrowLeft");
@@ -157,20 +157,23 @@ try {
   await until(`${title} === 'Settings'`, "⌘[ goes back to the list of the sections");
 
   // A switch passes ↓ on: it took each key before.
-  await page(`[...document.querySelectorAll('.page .row.nav')].find((b) => b.textContent.includes('Profiles')).click()`);
-  await until(`${title} === 'Profiles' && !!document.querySelector('.page [role=switch]')`, "Profiles shows its switch");
+  await page(`[...document.querySelectorAll('.page .row.nav')].find((b) => b.textContent.includes('Appearance')).click()`);
+  await until(`${title} === 'Appearance' && !!document.querySelector('.page [role=switch]')`, "Appearance shows its switch");
   await page("document.querySelector('.page [role=switch]').focus()");
   await key("ArrowDown");
   assert(await page("document.activeElement.getAttribute('role') !== 'switch' && !!document.activeElement.closest('.page')"), `↓ on a switch moves the focus on (${await page(focused)})`);
-  assert((await page(focused)) === "Choose", "the menu button is next");
+  // Agent names, the row over the switch, is a menu button.
   await key("ArrowUp");
-  assert((await page(focused)) === "Advisor" && !(await page("!!document.querySelector('[role=listbox]:not([data-closed])')")), "↑ on a menu button moves on and does not open the menu");
-  await key("ArrowDown");
+  await key("ArrowUp");
+  assert((await page(focused)) === "Numbers", `the menu button is over the switch (${await page(focused)})`);
+  await key("ArrowUp");
+  assert((await page(focused)) !== "Numbers" && !(await page("!!document.querySelector('[role=listbox]:not([data-closed])')")), `↑ on a menu button moves on and does not open the menu (${await page(focused)})`);
+  await page("[...document.querySelectorAll('.page [aria-haspopup=listbox]')].find((b) => b.textContent.includes('Numbers')).focus()");
   await key("Enter");
   await until("!!document.querySelector('[role=listbox]:not([data-closed])')", "Enter opens the menu");
   await key("Escape");
   await until("!document.querySelector('[role=listbox]:not([data-closed])')", "Escape closes the menu, and the page stays");
-  assert(await page(`${title} === 'Profiles'`), "the section is still open");
+  assert(await page(`${title} === 'Appearance'`), "the section is still open");
   await key("Escape");
   await key("Escape");
   await until("!document.querySelector('.page')", "Escape on the list closes the Settings");

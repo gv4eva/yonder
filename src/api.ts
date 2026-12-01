@@ -22,7 +22,7 @@ export type Setting = {
   key: string; label: string; section: string; control: string; type?: string; default?: unknown; store?: "config" | "phone" | "claude" | "keys"; help?: string; words?: string;
   group?: string; options?: { value: string; label: string }[]; min?: number; max?: number; step?: number; component?: string; only?: "phone" | "mac"; placeholder?: string; value?: unknown;
 };
-export type Section = { id: string; name: string; icon: string; only?: "phone" | "mac"; superuser?: boolean; home?: boolean };
+export type Section = { id: string; name: string; icon: string; group?: number; only?: "phone" | "mac"; superuser?: boolean; home?: boolean };
 export type Turn = { who: string; text: string; [more: string]: unknown };
 
 // The parts that live in the state of the app (App.tsx gives them with `attach` when it starts): the list of the

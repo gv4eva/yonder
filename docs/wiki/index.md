@@ -27,6 +27,7 @@ Each file has the same form: where the code is, then one bullet for each decisio
   the phone.
 - [screens](screens.md): Screens and styles. The default screen, the gallery of screens and the screen that an agent
   builds.
+- [settings](settings.md): Settings. The sections, the words, the place of each row, the account and the two backups.
 - [marketplace](marketplace.md): Marketplace. The list of yonder.so, the install of a theme with its hash, and why a
   link never installs.
 - [carplay](carplay.md): CarPlay. The car mode of the phone app.

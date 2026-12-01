@@ -15,8 +15,8 @@ rest with you.
 
 1. Install the phone app: [iPhone](../setup/iphone.md) or
    [Android](../setup/android.md).
-2. On the computer, open **Settings › Pair a phone**. On a Linux server,
-   run `yonder pair`.
+2. On the computer, open **Settings › Environments › Pair a phone**. On a
+   Linux server, run `yonder pair`.
 3. Scan the QR code with the phone app.
 
 The code works one time, for 5 minutes. The phone and the computer now

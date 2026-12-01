@@ -46,7 +46,7 @@ Each device keeps its own choice.
 With **Settings › Voice › Walkie-talkie** on (`walkieTalkie` in
 `config.json`), you talk to an agent and hear its answer, with no call.
 Your words go to a whisper.cpp model on the computer, when `whisper-cli`
-is installed. **Speech model** (`speechModel`) is the path of the model
+is installed. **Whisper file** (`speechModel`) is the path of the model
 file, and an empty field finds one. Without `whisper-cli`, the speech
 model of the computer makes the text.
 
@@ -54,8 +54,8 @@ model of the computer makes the text.
 
 The [Pipecat](pipecat.md) voice plugin keeps the sound on your computer:
 Parakeet hears, the Claude brain of Yonder thinks, and Kokoro speaks.
-Install it in Settings › Tools, then pick Pipecat in Settings › Voice ›
-Model.
+Install it in Settings › Plugins, then pick Pipecat in Settings › Voice ›
+Voice model.
 
 Also, [your own system](custom.md) can do it: any local voice agent
 that speaks MCP can drive Yonder.

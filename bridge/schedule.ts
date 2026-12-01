@@ -166,7 +166,7 @@ export const designPrompt = (t: { id: string; name: string; task: string; event?
     "Read a token from the config of its CLI, such as ~/.sentryclirc or `gh auth token`, and never put a secret in the script. End with an error code when the check cannot run.",
     `Run the script once to test it. Then save it with the schedule tool of Yonder: action "save", id "${t.id}", script set to the script.`,
     "Only when no command or API can see the event, or when the user asks for one, save webhook true in place of a script, and tell the user to paste the hookUrl into the service.",
-    "The trigger stays off until the user turns it on. At the end, say in short what the script checks, and tell the user to turn the trigger on in Settings, Triggers.",
+    "The trigger stays off until the user turns it on. At the end, say in short what the script checks, and tell the user to turn the trigger on in Settings, Automations.",
   ].join("\n");
 
 // The time of a reminder (the remind tool in main.ts), in ms: `minutes` from `now`, or `at` in the local time of the

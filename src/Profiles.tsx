@@ -1,5 +1,5 @@
-// The page of a profile in the Agents section of the Settings, as the instances of T3 Code: a CLI with a name, extra
-// flags and environment variables. A profile of Claude Code with Separate account has its own config folder, so its
+// The page of a profile in the Runtimes section of the Settings, as the instances of T3 Code: a CLI with a name, extra
+// flags and environment variables. A profile of Claude Code with Separate sign-in has its own config folder, so its
 // agents have their own login and history (Profile in bridge/main.ts). Its agents get the MCP servers of the user, unless
 // its Default MCP servers switch is off. A short line under each row tells what it does, as T3 Code does.
 import { type ReactNode, useRef, useState } from "react";
@@ -104,15 +104,15 @@ export function ProfilePage({ entry, cli = "claude", clis, current, save, setCli
               {text("name", "e.g. Work")}
             </Row>
             {live?.on && <DefaultRow id={live.id} current={current} setClis={setClis} />}
-            <Row name="CLI" help={swap("The tool that runs the agents of this profile.")}>
+            <Row name="Runtime" help={swap("The program that runs the agents of this profile.")}>
               <Dropdown value={draft.cli} onChange={(cli) => commit({ cli })} options={clis.filter((c) => !c.base && (c.on || c.id === draft.cli)).map((c) => ({ value: c.id, label: c.name }))} />
             </Row>
-            <Row name="Auto update" help={draft.cli === "claude" ? "On installs a new harness. Claude also updates on its own." : "On installs a new harness for this CLI."}>
+            <Row name="Auto update" help={draft.cli === "claude" ? "On installs a new harness. Claude also updates on its own." : "On installs a new harness for this runtime."}>
               <OnOff value={clis.find((c) => c.id === draft.cli)?.autoUpdate !== false} onChange={(on) => void setClis({ id: draft.cli, autoUpdate: on })} label="Auto update" />
             </Row>
             {draft.cli === "claude" && (
-              <Row name="Separate account" help="Its own login and history. Off: it uses your Claude Code.">
-                <OnOff value={draft.own} onChange={(on) => commit({ own: on })} label="Separate account" />
+              <Row name="Separate sign-in" help="Its own login and history. Off: it uses your Claude Code.">
+                <OnOff value={draft.own} onChange={(on) => commit({ own: on })} label="Separate sign-in" />
               </Row>
             )}
             {own && (
@@ -121,7 +121,7 @@ export function ProfilePage({ entry, cli = "claude", clis, current, save, setCli
               </Row>
             )}
             {own && live?.account && (
-              <Row name="Account" help={`The login of its ${word.many}, in ${live.profile?.folder?.replace(/^\/(Users|home)\/[^/]+/, "~")}.`}>
+              <Row name="Sign-in" help={`The login of its ${word.many}, in ${live.profile?.folder?.replace(/^\/(Users|home)\/[^/]+/, "~")}.`}>
                 <span className="value">{live.account}</span>
               </Row>
             )}
@@ -135,7 +135,7 @@ export function ProfilePage({ entry, cli = "claude", clis, current, save, setCli
           {error && <p className="page-note error">{error}</p>}
           <h2 className="page-section">Advanced</h2>
           <div className="group">
-            <Row name="Program" help="The name or path of the CLI. Change it only to run a different copy.">
+            <Row name="Program" help="The name or path of the runtime. Change it only to run a different copy.">
               {text("program", program, true)}
             </Row>
             <Row name="Extra flags" help={swap(`Added each time an agent of this profile starts, as after ${program} in a terminal.`)}>
@@ -157,7 +157,7 @@ export function ProfilePage({ entry, cli = "claude", clis, current, save, setCli
               <span>Add variable</span>
             </button>
           </div>
-          <p className="page-note">API keys, server addresses and other values that the CLI reads when it starts. Most profiles need none. Clear a name to remove its variable.</p>
+          <p className="page-note">API keys, server addresses and other values that the runtime reads when it starts. Most profiles need none. Clear a name to remove its variable.</p>
           <div className="group">
             {live && (
               <button className="row act" onClick={duplicate}>

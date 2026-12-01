@@ -127,7 +127,7 @@ terminal whose program reports its state with OSC 7501 shows as an agent of the 
 - **Yonder does not use `claude setup-token`,** because Yonder would have to keep that token.
 - **Not done or not checked:** a full sign-in with a real account, Copilot, each provider of OpenCode, Windows, and
   `hold` for another CLI. Another CLI gets no separate folder, and the extra flags do not reach an ACP CLI.
-- **A profile with Separate account is the unmodified `claude` in its own config folder (`CLAUDE_CONFIG_DIR`).**
+- **A profile with Separate sign-in is the unmodified `claude` in its own config folder (`CLAUDE_CONFIG_DIR`).**
   Yonder does not use CLIProxyAPI, which keeps the OAuth tokens. The terms of Claude Code say that developers "may not
   collect, store, or intermediate Claude.ai credentials or session tokens". Yonder never signs in for the user.
 - **Each config folder has its own background service of Claude Code.** So `claude agents`, `stop`, `rm` and `attach`

@@ -10,7 +10,7 @@ status line or a toast), Yonder shows it in the chat of the agent.
 | Folder | What it holds |
 | --- | --- |
 | `plugins/yonder/` | Yonder's own mod. It sends what the other mods of an agent draw to the bridge (`POST /mods`), and the screen shows it (`src/Mods.tsx`). |
-| `plugins/kokoro/` | The skill of the tool Kokoro. The Tools section of the Settings installs it as a plugin. |
+| `plugins/kokoro/` | The skill of the tool Kokoro. The Plugins section of the Settings installs it as a plugin. |
 | `~/.config/yonder/plugins/<name>/` | Your plugins, one folder for each. A tool with a skill, such as Kokoro, Browser Harness or The Mind, is a plugin here too. |
 
 The bridge writes Yonder's own mod to `~/.config/yonder/mod/` at each
@@ -60,7 +60,7 @@ A voice plugin is a plugin folder with a `voice.json` at its top:
 
 | Field | What it is |
 | --- | --- |
-| `name` | The name in Settings › Voice › Model. |
+| `name` | The name in Settings › Voice › Voice model. |
 | `start` | The command of one call. The bridge runs it in the folder of the plugin, and puts the port and the call ID in place of `{port}` and `{call}`. |
 | `needs` | The programs that must be on the computer. Without one of them, the plugin is not on offer. |
 

@@ -57,9 +57,10 @@ export const loadSchedules = () => yonder.schedules.list();
 
 // The list of the section: a row for each schedule, with its timing, its project and its next start. With `triggers`,
 // it is the list of the Triggers section.
-export function ScheduleList({ list, triggers, onOpen }: { list: Schedule[]; triggers?: boolean; onOpen: (id: string) => void }) {
+export function ScheduleList({ list, triggers, title, onOpen }: { list: Schedule[]; triggers?: boolean; title?: string; onOpen: (id: string) => void }) {
   return (
     <div className="settings-panel">
+      {title && <h2 className="page-section">{title}</h2>}
       <div className="group">
         {list.map((s) => (
           <button key={s.id} className="row nav" onClick={() => onOpen(s.id)}>

@@ -2,5 +2,6 @@
   "id": "tools",
   "name": "Plugins",
   "icon": "wrench",
+  "group": 1,
   "settings": []
 }

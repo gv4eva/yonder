@@ -1,7 +1,8 @@
 {
   "id": "agents",
-  "name": "Profiles",
+  "name": "Runtimes",
   "icon": "cpu",
+  "group": 1,
   "settings": [
     {"key": "mode", "type": "enum", "default": "bypassPermissions", "label": "Permissions", "store": "config", "control": "custom", "component": "mode", "options": [{"value": "bypassPermissions", "label": "Bypass permissions"}, {"value": "auto", "label": "Auto mode"}, {"value": "acceptEdits", "label": "Accept edits"}]},
     {"key": "defaultModel", "type": "string", "default": "auto", "label": "Default model", "store": "config", "control": "custom", "component": "model", "sync": true},

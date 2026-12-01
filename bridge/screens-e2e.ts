@@ -212,7 +212,7 @@ try {
   // The list of the sections comes from the files of bridge/settings/, in their order. Usage has "home": false, so it is
   // not in the list.
   const list = "[...document.querySelectorAll('.row.nav span')].map((e) => e.firstChild?.textContent?.trim())";
-  await until(`JSON.stringify(${list}.filter((t) => ['Profiles', 'Environments', 'General', 'Appearance', 'Schedules', 'Usage'].includes(t))) === JSON.stringify(['Profiles', 'Environments', 'General', 'Appearance', 'Schedules'])`, "the Settings list the sections of bridge/settings/ in order");
+  await until(`JSON.stringify(${list}.filter((t) => ['Runtimes', 'Environments', 'General', 'Appearance', 'Automations', 'Usage'].includes(t))) === JSON.stringify(['Runtimes', 'Automations', 'Appearance', 'Environments', 'General'])`, "the Settings list the sections of bridge/settings/ in order");
   await shot("settings-list.png");
   await go(".row.nav", "Environments", `${rows}.includes('Tunnel')`, "Environments opens");
   await expect(`${rows}.includes('Tunnel')`, "Environments shows the Tunnel row");
@@ -227,8 +227,8 @@ try {
   await tap(".page [aria-label=Summaries]");
   await expect(() => json(join(CONFIG, "config.json")).sumUp === false && json(join(CONFIG, "config.json")).contextGroup === true, 'a tap on Summaries writes "sumUp": false to config.json (POST /settings)');
   await until(`${on("Summaries")} === 'false'`, "the switch of Summaries is off");
-  // Detail is a dropdown: a native <select> on the iPhone, which CDP cannot tap, so the page picks it.
-  await page(`(() => { const s = [...document.querySelectorAll('.page .group .row')].find((r) => r.textContent.startsWith('Detail')).querySelector('select'); s.scrollIntoView({ block: 'center' }); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'verbose'); s.dispatchEvent(new Event('change', { bubbles: true })); return true })()`);
+  // Detail is a segmented control: the page clicks its Verbose button.
+  await page(`(() => { const b = [...[...document.querySelectorAll('.page .group .row')].find((r) => r.textContent.startsWith('Detail')).querySelectorAll('.seg button')].find((x) => x.textContent === 'Verbose'); b.scrollIntoView({ block: 'center' }); b.click(); return true })()`);
   await expect(() => json(join(CONFIG, "config.json")).contextDetail === "verbose", 'a pick of Verbose writes "contextDetail": "verbose" to config.json (POST /settings)');
   await shot("settings-appearance.png");
   await page(`document.querySelector(".page-back[aria-label='Back to Settings']").scrollIntoView({ block: 'start' })`);
@@ -296,7 +296,7 @@ try {
   assert(json(join(CONFIG, "phone.json")).ui === undefined, "customize reset removes the screen from phone.json");
   await expect("!document.querySelector('iframe.own-screen') && !!document.querySelector('[role=tab]')", "the phone goes back to the default screen");
 
-  // 6. Settings › Appearance: the styles with their swatches, and the custom themes with their versions. The i of a theme
+  // 6. Settings › Appearance: the themes with their swatches, and the themes of the user with their versions. The i of a theme
   // opens its versions, and customize with delete takes a theme away.
   await go("[aria-label=Settings]", "", "!!document.querySelector('.row.nav')", "the Settings open again");
   await go(".row.nav", "Appearance", "!!document.querySelector('.theme-swatch')", "Appearance opens with the swatches");
@@ -304,7 +304,10 @@ try {
   await Bun.sleep(400);
   await shot("settings-styles.png");
   await expect("!document.querySelector('.screen-build') && !document.querySelector('[aria-label=\"Describe your screen\"]')", "Appearance has no Build field");
-  await until("document.querySelectorAll('.row.theme').length === 2", "Custom themes lists the two screens of the user");
+  await until("document.querySelectorAll('.row.theme').length === 2", "Your themes lists the two screens of the user");
+  // The Marketplace row makes the list of themes longer, so the i is under the bottom of the screen.
+  await page("document.querySelector('.row.theme .info').scrollIntoView({ block: 'center' })");
+  await Bun.sleep(300);
   await tap(".row.theme .info");
   await until("document.querySelectorAll('.screen-version').length >= 3", "the i opens the versions with Delete");
   await page("document.querySelector('.row.theme').scrollIntoView({ block: 'start' })");
@@ -420,8 +423,8 @@ try {
       open: () =>
         when(async () => {
           await page("import('/src/api.ts').then((A) => (A.yonder.settings.open(), true))");
-          // The Default profile of General is a dropdown.
-          await go(".row.nav:not(.me)", "General", "!!document.querySelector('.page .group .select')", "General opens");
+          // The Default profile of Runtimes is a dropdown.
+          await go(".row.nav:not(.me)", "Runtimes", "!!document.querySelector('.page .group .select')", "Runtimes opens");
           await page("document.querySelector('.page .group .select').scrollIntoView({ block: 'center' })");
           await tap(".page .group .select");
           await until("!!document.querySelector('.select-menu[data-open] .menu-item')", "the list of the picker opens");
@@ -436,20 +439,20 @@ try {
           await go(".page-back[aria-label=Back]", "", "!document.querySelector('.row.nav')", "the Settings close");
         }),
     },
-    // The page of a CLI over the Profiles section: Claude Code, then the first other CLI. Each CLI has
+    // The page of a CLI over the Runtimes section: Claude Code, then the first other CLI. Each CLI has
     // its own page.
     ...[0, 1].map((n): Case => ({
       name: `Agent page ${n + 1}`,
       open: async () => {
         await page("import('/src/api.ts').then((A) => (A.yonder.settings.open(), true))");
-        await go(".row.nav:not(.me)", "Profiles", "!!document.querySelector('.page .group .row.nav')", "the Profiles section opens");
+        await go(".row.nav:not(.me)", "Runtimes", "!!document.querySelector('.page .group .row.nav')", "the Runtimes section opens");
         await page(`document.querySelectorAll('.page .page .group .row.nav')[${n}].scrollIntoView({ block: 'center' })`);
         await go(`.page .page .group .row.nav:nth-child(${n + 1})`, "", "document.querySelectorAll('.page .page .page .page-title').length === 1", "the page of a CLI opens");
         await Bun.sleep(300);
       },
       rows: ".page .page .page .group .row",
       close: async () => {
-        await go(".page-back[aria-label='Back to Profiles']", "", "!document.querySelector('.page .page .page')", "the page of the CLI closes");
+        await go(".page-back[aria-label='Back to Runtimes']", "", "!document.querySelector('.page .page .page')", "the page of the CLI closes");
         await page(`document.querySelector(".page-back[aria-label='Back to Settings']").scrollIntoView({ block: 'start' })`);
         await go(".page-back[aria-label='Back to Settings']", "", `${rows}.length === 0`, "the list of the sections shows again");
         await go(".page-back[aria-label=Back]", "", "!document.querySelector('.row.nav')", "the Settings close");

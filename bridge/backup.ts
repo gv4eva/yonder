@@ -6,7 +6,7 @@
 // - exportSetup makes one JSON file of the setup: config.json, phone.json, the projects, the schedules, the reminders,
 //   talk.md, the own settings, the own screens, the skills and the plugins. Without keys (the default) it leaves out each
 //   key, token and pairing.
-//   With keys it also holds the files of the keys (KEY_FILES).
+//   With keys (Include keys in the Settings) it also holds the files of the keys (KEY_FILES).
 // - planImport merges such a file into the current setup. The import writes nothing that the file does not hold, and
 //   it changes a key only when the import is with keys.
 // With this file, a user without a Yonder account cannot lose the setup.

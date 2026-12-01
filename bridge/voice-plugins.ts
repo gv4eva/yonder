@@ -167,7 +167,7 @@ export async function voiceRoute(req: Request, url: URL, config: string, plugins
     if (sound.byteLength) return new Response(ended, { status: 410 });
     const id = url.searchParams.get("plugin") ?? "";
     const p = voicePlugins(plugins).find((x) => x.id === id);
-    if (!p) return new Response(`The voice plugin ${id} is not on this computer. Install it in Settings › Tools.`, { status: 404 });
+    if (!p) return new Response(`The voice plugin ${id} is not on this computer. Install it in Settings › Plugins.`, { status: 404 });
     if (session) close(session);
     // The settings of a plugin are its lines of .env: PIPECAT_VOICE=bf_emma for the plugin pipecat.
     const prefix = `${id.toUpperCase().replaceAll("-", "_")}_`;

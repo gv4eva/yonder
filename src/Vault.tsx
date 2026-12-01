@@ -13,7 +13,7 @@ export async function approveSecret(ask: NonNullable<Worker["ask"]>) {
   const p = await loadPairing();
   // The id of this phone, as deviceId in bridge/relay.ts makes it from its public key.
   const epub = p && ask.seals?.[p.pub.replace(/=+$/, "").slice(-16)];
-  if (!p || !epub) throw new Error("This phone has no key for 1Password. Paste the token again in Settings, General.");
+  if (!p || !epub) throw new Error("This phone has no key for 1Password. Paste the token again in Settings, Plugins.");
   const seal = unb64(epub);
   const key = await vaultKey(p.key.privateKey, seal, seal, unb64(p.pub));
   const res = await yonder.vault.approve(ask.id, b64(key));
@@ -36,7 +36,7 @@ async function approveOnMac(ask: NonNullable<Worker["ask"]>) {
   if (!res.ok) throw new Error(res.error ?? "");
 }
 
-// The 1Password row of General, on the phone only: the token goes from the phone to the bridge through the encrypted link,
+// The 1Password row of Plugins, on the phone only: the token goes from the phone to the bridge through the encrypted link,
 // and the bridge seals it to the phones. It never goes in a file of the Mac.
 export function VaultRow() {
   const [state, setState] = useState<{ connected: boolean; vaults: string[]; items: number }>();

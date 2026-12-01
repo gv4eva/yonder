@@ -1,9 +1,9 @@
-// The Screen settings (Settings › Appearance) and the bar of a preview (docs/wiki/screens.md). Styles lists the samples,
-// and Custom themes the screens of the user on the computer in use, each with a swatch of its colors. A tap on a screen
+// The Screen settings (Settings › Appearance) and the bar of a preview (docs/wiki/screens.md). Themes lists the samples,
+// and Your themes the screens of the user on the computer in use, each with a swatch of its colors. A tap on a screen
 // shows it live on the real agents with "Keep X?": Keep uses it, Back or 30 seconds with no answer go back. The i of a
-// custom theme opens its versions, with Use on each for a rollback, and Delete. The last row of Styles opens the
+// custom theme opens its versions, with Use on each for a rollback, and Delete. The last row of Themes opens the
 // Marketplace (src/Marketplace.tsx), which has more themes. A new theme comes by voice ("build me a
-// screen with only one chat"), so the Settings have no field for it, and Yonder in Styles is the default screen.
+// screen with only one chat"), so the Settings have no field for it, and Yonder in Themes is the default screen.
 import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { ask as nativeAsk } from "./ask";
 import { Icon } from "./icons";
@@ -57,7 +57,7 @@ export function ScreenSettings({ onPreview, onMarket }: { onPreview: () => void;
 
   return (
     <>
-      <h2 className="page-section">Styles</h2>
+      <h2 className="page-section">Themes</h2>
       <div className="group">
         {Object.entries(SAMPLES).map(([id, look]) => (
           <button key={id} className="row nav theme-row" onClick={() => tryIt(id)} aria-current={id === inUse || undefined}>
@@ -74,7 +74,7 @@ export function ScreenSettings({ onPreview, onMarket }: { onPreview: () => void;
           <Icon name="forward" size={16} />
         </button>
       </div>
-      <h2 className="page-section">Custom themes</h2>
+      <h2 className="page-section">Your themes</h2>
       {mine.length > 0 && (
         <div className="group">
           {mine.map((m) => {

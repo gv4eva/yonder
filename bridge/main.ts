@@ -3270,7 +3270,7 @@ function lostProfile(dir: string) {
   if (!p || lostDirs.has(dir)) return;
   lostDirs.add(dir);
   accounts[p.id] = "";
-  push(`${p.name} is signed out`, `Sign in to it again in the Settings, Profiles, ${p.name}.`);
+  push(`${p.name} is signed out`, `Sign in to it again in the Settings, Runtimes, ${p.name}.`);
 }
 async function accountOf(p: Profile) {
   if (lostDirs.has(claudeDir(p))) {
@@ -3288,7 +3288,7 @@ async function accountOf(p: Profile) {
 async function ready(p?: Profile) {
   if (p?.own && p.cli === "claude") {
     if (await accountOf(p)) return;
-    throw Object.assign(new Error(`The profile ${p.name} is not signed in on ${hostname()}. Sign in to it in the Settings, Profiles, ${p.name}.`), { signIn: claudeKey(p) });
+    throw Object.assign(new Error(`The profile ${p.name} is not signed in on ${hostname()}. Sign in to it in the Settings, Runtimes, ${p.name}.`), { signIn: claudeKey(p) });
   }
   if (existsSync(CLAUDE) && (await loggedIn())) return;
   // A missing Claude Code installs only when the user asks for it (cli with install, or Install in the Agents tab). The
@@ -4076,7 +4076,7 @@ async function runSchedule(s: Schedule, prompt?: string) {
   // A removed profile does not fall back to another account. A CLI that is not installed, or a profile that is not
   // signed in, fails in startWorker. The check stores that text and sends one push (checkSchedules).
   const named = s.profile ? profileOf(s.profile) ?? findProfile(s.profile) : findProfile(s.cli);
-  if (s.profile && !named) throw new Error(`The profile of this schedule was removed. Pick another profile in Settings, ${isTrigger(s) ? "Triggers" : "Schedules"}, ${s.name}.`);
+  if (s.profile && !named) throw new Error(`The profile of this schedule was removed. Pick another profile in Settings, Automations, ${s.name}.`);
   const w = await startWorker({
     project: s.project, task: s.task, name: s.name, cli: named ? undefined : s.cli, profile: named?.id,
     // A run closes itself when it ends well, and stays open when it fails or leaves something for the user (closeItself).
@@ -4328,7 +4328,7 @@ async function askPeer(p: Peer, tool: string, args: Record<string, unknown>) {
     const text = /not paired with the Mac/.test(why)
       ? `${p.name} does not know this computer yet. It needs the newest Yonder, and then the Yonder app must open on the phone once while ${p.name} is on.`
       : /does not let/.test(why)
-        ? `${p.name} does not let this computer reach it. The user can change it on the phone in Settings, Environment, in the details of ${p.name}.`
+        ? `${p.name} does not let this computer reach it. The user can change it on the phone in Settings, Environments, in the details of ${p.name}.`
         : `${p.name} gave no answer: ${why}`;
     return { text, error: true, offline: !!(e as { offline?: boolean }).offline };
   }
@@ -5220,7 +5220,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
             const started = await pollTrigger(found);
             return started ? brief(started) : { ...scheduleInfo(found), note: "No new line in the output of the script." };
           }
-          if (isTrigger(found) && !found.hook) throw new Error(`The trigger "${found.name}" is not set up yet. Call design, or tap Set up with Claude Code in Settings, Triggers.`);
+          if (isTrigger(found) && !found.hook) throw new Error(`The trigger "${found.name}" is not set up yet. Call design, or tap Set up with Claude Code in Settings, Automations.`);
           const w = await runSchedule(found);
           // A run now of "every N hours" starts the period again.
           if (found.every) found.next = nextRun(found, Date.now())!;
@@ -5242,7 +5242,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         if (trigger && mode === "bypassPermissions") throw new Error("A trigger runs on text that anyone can write, such as the message of an error, so it cannot run in Bypass. Use auto, acceptEdits or plan.");
         // An agent can read text that anyone wrote, so a trigger that an agent saves, with its script, its webhook or its
         // task, stays off until the user turns it on in the app or by voice.
-        if (caller && trigger && paused === false) throw new Error("Only the user can turn a trigger on, in Settings, Triggers, or by voice. A trigger that an agent saves stays off.");
+        if (caller && trigger && paused === false) throw new Error("Only the user can turn a trigger on, in Settings, Automations, or by voice. A trigger that an agent saves stays off.");
         // Each check throws for a value that cannot start, so the schedule never fails at each start.
         const p = project?.trim() ? findProject(project) : undefined;
         const runner = setScheduleRunner(s, cli, profile);
@@ -6536,7 +6536,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         const args = { action, url: url && (/^https?:\/\//i.test(url) ? url : `https://${url}`), front };
         // Yonder does not install browser-harness by itself: the user installs it in the Tools section of the Settings.
         const harness = locate("browser-harness") ?? locate("browser-harness.exe");
-        if (!harness) throw new Error("browser-harness is not installed. Tell the user to install it in Settings, Tools.");
+        if (!harness) throw new Error("browser-harness is not installed. Tell the user to install it in Settings, Plugins.");
         const run = Bun.spawn([harness], {
           stdin: new TextEncoder().encode(BROWSER),
           stderr: "pipe",
@@ -8200,7 +8200,7 @@ async function useSecret(caller: string, a: SecretUse, signal: AbortSignal) {
   const use = a.run ? JSON.stringify([w.cwd ?? w.path, a.run, a.env ?? {}, a.stdin ?? ""]) : "fill";
   const minutes = a.minutes ?? 10;
   const harness = a.fill ? (locate("browser-harness") ?? locate("browser-harness.exe")) : undefined;
-  if (a.fill && !harness) throw new Error("browser-harness is not installed. Tell the user to install it in Settings, Tools.");
+  if (a.fill && !harness) throw new Error("browser-harness is not installed. Tell the user to install it in Settings, Plugins.");
   const site = harness ? (await inTab(harness, {})).site : undefined;
   if (harness && !site?.startsWith("http")) throw new Error("The tab of browser-harness is on no web site. Open the sign-in page first.");
   const line = { agent: w.num, name: w.name, refs, use: a.run ?? site, why: a.why };
@@ -8208,7 +8208,7 @@ async function useSecret(caller: string, a: SecretUse, signal: AbortSignal) {
   if (values) vault.log({ ...line, answer: "kept" });
   else {
     if (!vault.status().connected)
-      throw new Error("1Password is not connected. Ask the user to paste the token of the 1Password service account on the phone: Settings, General, 1Password.");
+      throw new Error("1Password is not connected. Ask the user to paste the token of the 1Password service account on the phone: Settings, Plugins, 1Password.");
     // The websites of the items from the last yes, so a fill that cannot go to this site asks nothing. The read checks again.
     const known = vault.items();
     const early = site && refs.find((r) => {
