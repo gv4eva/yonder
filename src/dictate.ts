@@ -353,8 +353,10 @@ export async function dictate(onText: (text: string) => void, onError: (message:
     if (!stopped) close();
     if (!cancelled) onError(`Dictation failed: ${(e as Error).message}`);
   });
+  // A dictation with no voice gives no text: whisper (walkie-talkie) makes up words in a silence, such as "We'll be
+  // right back". The voice is the same bar as "first voice" of the log. The last part still goes, so the helper ends.
   return {
-    stop: () => (close(), sending),
+    stop: () => (close(), sending.then((text) => (heard < 3 ? (mark("no voice; no text"), "") : text))),
     cancel: () => ((cancelled = true), close()),
     level: orb.level,
   };
