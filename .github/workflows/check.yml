@@ -70,6 +70,8 @@ jobs:
         run: bun bridge/herdr-check.ts
       - name: People (docs/wiki/workers.md)
         run: bun run check-people
+      - name: Playground answers each request of the screen (docs/wiki/playground.md)
+        run: bunx playwright-core install --with-deps chromium && bun run check-playground
       # The port and the token of the bridge, and the check of the OS user (bridge/peer.ts): /proc/net/tcp on Linux.
       - name: Bridge port and token
         run: bun run check-port

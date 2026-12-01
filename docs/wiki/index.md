@@ -34,3 +34,5 @@ Each file has the same form: where the code is, then one bullet for each decisio
   Claude app.
 - [omarchy](omarchy.md): Omarchy. Yonder on Omarchy, other Linux desktops and a Linux server.
 - [windows](windows.md): Windows. Yonder on Windows 10 and 11.
+- [playground](playground.md): Playground. The whole app with made-up data and no bridge: the demo of onboarding and
+  the preview of a theme.

@@ -142,12 +142,16 @@ stays there.
 
 ## Preview
 
-1. Get the newest version with a stand-in API and three made-up agents:
+1. Open the screen in the playground, the whole app with made-up data
+   and no agent: one agent of each state, sub-agents, the usage of the
+   week, an approval after 20 seconds, schedules and the Canvas tab.
+   `${YONDER_BRIDGE:-http://127.0.0.1:7787}/?playground&screen=<name>`
+2. Take pictures in headless Chrome at 402 by 874 px with an iPhone user
+   agent, and at 1000 by 664 px, in the light and the dark look. Add
+   `--force-dark-mode` for the dark look. Look at the pictures.
+3. The page alone, with a stand-in API and the same data:
    `curl -s "${YONDER_BRIDGE:-http://127.0.0.1:7787}/ui?name=<name>&try" -o try.html`
-2. Take pictures in headless Chrome at 402 by 874 px, in the light and
-   the dark look. Add `--force-dark-mode` for the dark look. Look at the
-   pictures.
-3. Show it on the phones: the `customize` tool of Yonder with `use` and
+4. Show it on the phones: the `customize` tool of Yonder with `use` and
    the name.
 
 ## Rollback

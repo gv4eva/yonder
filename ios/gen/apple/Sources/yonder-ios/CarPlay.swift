@@ -1,4 +1,4 @@
-// The CarPlay screen of Yonder: the car mode of docs/wiki/carplay.md. The phone keeps the full React app, and the car gets
+// The CarPlay screen of Yonder: the car mode of docs/carplay.md. The phone keeps the full React app, and the car gets
 // only this screen and the Swift call (CarCall.swift). The tab bar has two tabs: Voice, with a Talk button, and Agents,
 // with the list of the agents. During a call, the voice control template shows over them. No settings, pairing, sign-in
 // or purchases. This is plain Swift: CarPlay can start Yonder with no phone

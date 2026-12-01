@@ -33,7 +33,7 @@ import { chromeVersion, menus, useNativeChrome, type ChromeMenuItem } from "./ch
 import { AttachSheet, type Recent } from "./Attach";
 import { Pair } from "./Pair";
 import { ready as cliReady, Setup, Wait, type Picked } from "./Setup";
-import { DEMO, demoFetch, isDemo, NO_AGENT } from "./demo";
+import { enterPlayground, leavePlayground, playground } from "./playground";
 import { approveSecret } from "./Vault";
 import { Approval, AppIcon, ArtifactCard, IconPicker, Picker, ArtifactViewer, AskRow, changeCanvas, forgetGone, goneApp, isGone, screenOf, showArtifact, useCanvas, type Artifact } from "./Canvas";
 import { PairPhone, Welcome } from "./PairPhone";
@@ -233,10 +233,6 @@ function act(tool: string, ws: Worker[], args: Record<string, unknown> = {}, pat
 type Link = { fetch: typeof bridgeFetch; call: (tool: string, args: Record<string, unknown>) => Promise<unknown>; act: typeof act; far?: boolean };
 const HERE_LINK: Link = { fetch: bridgeFetch, call: callTool, act };
 const LinkOf = createContext<Link>(HERE_LINK);
-// The link of a sample task (src/demo.ts): its chat comes from the screen, and each action fails with one line. As a
-// far link, it also answers for the pictures and the pages of the chat, so no request of a sample goes to the bridge.
-const refuse = () => Promise.reject(new Error(NO_AGENT));
-const DEMO_LINK: Link = { fetch: demoFetch, call: refuse, act: refuse, far: true };
 
 export function App() {
   // `theme` is the choice: light, dark or system. `shownTheme` is the theme on the screen, and system follows the device.
@@ -1456,8 +1452,10 @@ export function App() {
 
   async function toggleCall() {
     if (callRef.current) return callRef.current.hangUp();
-    // Calls are only on the phone. On a computer, the call key, the menu bar icon and yonder.call.start start nothing.
+    // Calls are only on the phone. On a computer, the call key, the menu bar icon, `yonder call` and yonder.call.start
+    // start nothing.
     if (phase !== "idle" || !phone) return;
+    if (playground) return setError("The demo has no calls.");
     if (unpaired) return setLinking(true);
     // A call needs the key of its provider in the .env of the computer, with no account. The key can be new since the
     // last check, and a tap can come before the first check answers, so then the app asks the bridge again first.
@@ -1704,11 +1702,12 @@ export function App() {
   const toggleRef = useRef(toggleCall);
   toggleRef.current = toggleCall;
   useEffect(() => {
-    // The window on Linux and Windows is a page with no Tauri. Its event stream tells the bridge that it is open, so
-    // `yonder open` brings it to the front and opens no second one.
+    // The window on Omarchy is a page with no Tauri. The call key (`yonder call` in omarchy/yonder) reaches it
+    // through the event stream of the bridge.
     if (!inTauri) {
-      if (phone) return;
+      if (phone || playground) return;
       const events = new EventSource(`${BRIDGE}/events`);
+      events.addEventListener("toggle-call", () => toggleRef.current());
       return () => events.close();
     }
     const stop = listen("toggle-call", () => toggleRef.current());
@@ -1800,7 +1799,7 @@ export function App() {
   // never shows it.
   const [welcome, setWelcome] = useState(false);
   useEffect(() => {
-    if (phone || !online || localStorage.getItem("welcomed")) return;
+    if (phone || playground || !online || localStorage.getItem("welcomed")) return;
     yonder.relay()
       .then((r: { phones?: unknown[] }) => (r.phones?.length ? localStorage.setItem("welcomed", "1") : setWelcome(true)), () => {});
   }, [online]);
@@ -2432,17 +2431,17 @@ export function App() {
     if (listed && projects.length && !current) setSelected(ALL.path);
   }, [projects, current]);
   // The agents by number. A new step or a new status does not move a row, else the rows change places all the time.
-  // The demo (src/demo.ts): the lists show sample tasks on a phone with no computer, and on a computer with no task, no
-  // other computer and no agent that is ready, after its first poll and its list of the CLIs. The samples are never in
-  // `workers`: the poll, the actions and the voice read only the real agents. After the first real task, `demoDone`
-  // keeps the samples away for good.
+  // The offer of the demo (src/playground/): on a phone with no computer, and on a computer with no task, no other
+  // computer and no agent that is ready, after its first poll and its list of the CLIs. After the first real task,
+  // `demoDone` keeps the offer away for good.
   useEffect(() => {
-    if (workers.length) localStorage.setItem("demoDone", "1");
+    if (workers.length && !playground) localStorage.setItem("demoDone", "1");
   }, [workers.length > 0]);
-  const demo =
+  const offerDemo =
+    !playground &&
     !localStorage.getItem("demoDone") &&
     (unpaired || (listed && !workers.length && !others.length && clis.clis.length > 0 && !cliReady(clis.clis.find((c) => c.id === clis.cli))));
-  const agents = demo ? DEMO : [...(groups.get(selected) ?? [])].sort((a, b) => (a.num || 1e9) - (b.num || 1e9) || b.updatedAt - a.updatedAt);
+  const agents = [...(groups.get(selected) ?? [])].sort((a, b) => (a.num || 1e9) - (b.num || 1e9) || b.updatedAt - a.updatedAt);
   // The agents of each tab (tabOf).
   // The agent that slides out of a tab after a message stays in that tab until the slide ends.
   const byTab = (t: string) => agents.filter((w) => (w.id === leaving?.id ? leaving.tab : tabOf(w)) === t);
@@ -2489,7 +2488,7 @@ export function App() {
         Empty
       </button>
     );
-  const openedAgent = workers.find((w) => w.id === opened) ?? (demo ? DEMO.find((w) => w.id === opened) : undefined) ?? far.current?.w;
+  const openedAgent = workers.find((w) => w.id === opened) ?? far.current?.w;
   agentOpen.current = !!openedAgent;
   // The + button opens a new agent on the Agents tab: the user types the task, and Enter starts the agent.
   const drafting = opened === "new" && tab === "agents" && !!current;
@@ -2977,7 +2976,7 @@ export function App() {
   useNativeChrome(chromeTabs, TABS.includes(tab) ? tab : "", (id) => (id === tab ? setOpened("") : setTab(id)));
 
   // The open conversation. It shows over the list of its tab, and over the results of the Search tab.
-  const sheetLink = openedAgent && isDemo(openedAgent.id) ? DEMO_LINK : farLink;
+  const sheetLink = farLink;
   const convoSheet = openedAgent && (
     <div className={`sheet${cover ? " cover" : ""}${returned.current === opened ? " back" : ""}`}>
       {sheetLink ? (
@@ -3028,7 +3027,7 @@ export function App() {
   if (welcome) return <Welcome onDone={endWelcome} />;
   if (setup) return <Setup ask={setup.ask} connect={<Logins others={others} />} theme={theme} setTheme={setTheme} onDone={endSetup} />;
   if (setupWait) return <Wait />;
-  if (linking) return <Pair onCancel={() => setLinking(false)} />;
+  if (linking) return <Pair onCancel={() => (isPaired() ? setLinking(false) : enterPlayground())} />;
 
   return (
     <main className={dragging ? "dragging" : undefined}>
@@ -3469,8 +3468,11 @@ export function App() {
           <Tabs.Panel key={t} className="panel" value={t}>
             {t === "agents" && <Logins others={others} />}
             {t === "agents" && !unpaired && offerCard()}
-            {/* The label of the demo. A computer with no agent gets the way to the list of the agents. */}
-            {t === "agents" && demo && <Offer title="Demo" text="Sample tasks. Your tasks show here." act={unpaired ? undefined : "Connect an agent"} onAct={() => setSettings("agents")} />}
+            {/* The way into the demo, and in the demo the way out. */}
+            {t === "agents" && offerDemo && (
+              <Offer title="Demo" text={`See Yonder with sample ${word.many}.`} act="Try the demo" onAct={enterPlayground} second={unpaired ? undefined : { act: `Connect an ${word.one}`, onAct: () => setSettings("agents") }} />
+            )}
+            {t === "agents" && playground && <Offer title="Demo" text={`Sample ${word.many}. Nothing runs.`} act="Leave" onAct={leavePlayground} />}
             {!current ? (
               <Empty title="No workspace">Tap the name at the top to select a workspace.</Empty>
             ) : (
@@ -3524,8 +3526,6 @@ export function App() {
                           too, each title names its computer first, as "Studio · sundial". */}
                       {(!showHere
                         ? []
-                        : demo
-                        ? [{ p: current, ws: lists[t] }] // The samples have no workspace of the computer, so they show as one group.
                         : current === ALL
                         ? t === "closed"
                           ? byClose(lists.closed)
@@ -3533,14 +3533,14 @@ export function App() {
                         : [{ p: current, ws: lists[t] }]
                       ).map(({ p, ws }) => (
                         <Fragment key={ws[0] ? keyOf(ws[0]) : p.path}>
-                          {current === ALL && !demo && (
+                          {current === ALL && (
                             <div className={p.path === dropOn ? "list-title drop" : "list-title"} data-project={p.path}>
                               <Favicon path={p.path} loading="lazy" />
                               {farIn(t) && `${hereName || HERE} · `}
                               {p.name}
                             </div>
                           )}
-                          <LinkOf.Provider value={demo ? DEMO_LINK : HERE_LINK}>
+                          <LinkOf.Provider value={HERE_LINK}>
                             {ws.map((w) => (
                               <WorkerRow key={keyOf(w)} w={w} now={now} leaving={w.id === leaving?.id} onOpen={() => setOpened(w.id)} moves={movesOf(w)} />
                             ))}
@@ -6176,12 +6176,14 @@ export function Logins({ others = [], only }: { others?: Elsewhere[]; only?: str
 // the card takes it. A pasted code with its "#" goes at once. The tap on a card that waits for a link starts the sign-in,
 // and the page opens when the link comes.
 // One card for a new user at the top of the list (`offer` in App): a title, one line, one action, and an X.
-function Offer({ title, text, act, onAct, onClose }: { title: string; text: string; act?: string; onAct?: () => void; onClose?: () => void }) {
+// `second`: a second action, such as "Connect an agent" next to "Try the demo".
+function Offer({ title, text, act, onAct, second, onClose }: { title: string; text: string; act?: string; onAct?: () => void; second?: { act: string; onAct: () => void }; onClose?: () => void }) {
   return (
     <div className="setup offer">
       <b>{title}</b>
       <span>{text}</span>
       {act && <button onClick={onAct}>{act}</button>}
+      {second && <button onClick={second.onAct}>{second.act}</button>}
       {onClose && (
         <button className="offer-x" aria-label="Not now" title="Not now" onClick={onClose}>
           <Icon name="x" size={18} />

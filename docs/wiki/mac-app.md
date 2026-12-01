@@ -1,7 +1,7 @@
 # Mac app
 
 Tauri wraps a React web app with Base UI. The phone app shows the same front end. The code: `src/App.tsx`,
-`src/Settings.tsx`, `src/app.css`, `src/Setup.tsx`, `src/demo.ts`, `src-tauri/src/main.rs`, `src-tauri/owner.m`.
+`src/Settings.tsx`, `src/app.css`, `src/Setup.tsx`, `src-tauri/src/main.rs`, `src-tauri/owner.m`.
 
 ## The window
 
@@ -62,10 +62,9 @@ Tauri wraps a React web app with Base UI. The phone app shows the same front end
 
 ## The demo
 
-- **The samples are data of the screen, never in `workers`.** So the poll, the actions and the voice read only the
-  real agents. The first real task ends the demo (`demoDone`).
-- **No request of a sample goes to the bridge** (`DEMO_LINK`, `demoFetch`). A message or an action fails with "Connect
-  an agent first."
+- **The demo is the playground ([playground](playground.md)), a mode of the whole page.** The list of a real computer
+  shows only the offer "Try the demo", never sample rows. So the poll, the actions and the voice read only the real
+  agents. The first real task ends the offer (`demoDone`).
 
 ## The lists
 

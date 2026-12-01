@@ -7,6 +7,7 @@ import { appendFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFile
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { THEMES } from "../themes";
 import { lintScreen } from "./screen-lint";
+import { AGENTS, PROJECTS, USAGE } from "../src/playground/data";
 
 export type Look = Record<string, unknown> & { name?: string; about?: string; kind?: string; page?: string; from?: string };
 type Meta = { note?: string; by?: string; bad?: boolean; error?: string };
@@ -379,23 +380,30 @@ export function starter(root: string, words: string, from: string) {
   return { name, dir: dirOf(root, name) };
 }
 
-// A page to test an own screen in a browser on the Mac: the page with a stand-in SDK and three made-up agents.
-export function tryPage(look: Look) {
+// A page to test an own screen in a browser on the Mac: the page with a stand-in SDK and the agents of the playground
+// (src/playground/data.ts), one of each state, so the check and the preview draw the same data as the demo.
+const TRY = [14, 13, 12, 23, 11, 31];
+// `given`: other agents, for a check that needs agents of its own states (bridge/themes-e2e.ts).
+export function tryPage(look: Look, given?: object[]) {
   const now = Date.now();
-  const mice = [
-    { id: "a1", num: 14, name: "Landing hero", project: "yonder-landing", status: "running", activity: "Editing src/Hero.jsx", model: "claude-opus-5-5", effort: "high", context: 34, startedAt: now - 120_000, updatedAt: now, avatar: { shape: "cloud", color: "#ff6700" } },
-    { id: "a2", num: 11, name: "Live UI", project: "yonder", status: "waiting", next: "Build the iPhone app now?", attention: true, model: "claude-opus-5-5", context: 58, startedAt: now - 2_460_000, updatedAt: now - 60_000 },
-    { id: "a3", num: 9, name: "October invoice", project: "time", status: "done", summary: "- Sent invoice 2026-031.", model: "claude-haiku-5-5", context: 12, startedAt: now - 3_600_000, updatedAt: now - 3_000_000 },
-  ];
-  const turns = [{ who: "user", text: "Make the hero one line, and push it to main." }, { who: "tool", text: "Edit src/Hero.jsx" }, { who: "assistant", text: "Done. The hero is one line now." }];
+  const mice = given ?? AGENTS.filter((a) => TRY.includes(a.num)).map((a) => {
+    const at = now - a.minutes * 60_000;
+    const context = a.context?.window ? Math.round((100 * a.context.used) / a.context.window) : undefined;
+    return { id: `play-${a.num}`, num: a.num, label: String(a.num), name: a.name, project: a.project, task: a.task, status: a.status, activity: a.activity ?? "", summary: a.summary, next: a.next, model: a.model, effort: a.effort, context, startedAt: at, createdAt: at, updatedAt: a.status === "running" ? now : at, unread: a.unread, attention: a.attention, avatar: a.avatar };
+  });
+  const turns = AGENTS.find((a) => a.num === TRY[0])!.turns.map(({ who, text }) => ({ who, text }));
+  const limits = USAGE.plan.limits ?? [];
+  const pct = (re: RegExp) => limits.find((l) => re.test(l.name))?.percent ?? 0;
+  const usage = { week: pct(/^Week/), session: pct(/session/i) };
+  const projects = PROJECTS.map(({ name, path, starred }) => ({ name, path, starred }));
   // The API of a page (src/OwnScreen.tsx), version 2 and version 1, with the made-up data.
   const sdk = `<script>(()=>{const subs={};const mice=${JSON.stringify(mice)};const turns=${JSON.stringify(turns)};const call={phase:"idle",muted:false};
 const ok=async()=>({ok:true}),on=(e)=>(f)=>((subs[e]=subs[e]||[]).push(f),()=>{});
 window.yonder={word:{one:"agent",many:"agents",One:"Agent",Many:"Agents"},ready:async()=>{window.__ready=true;document.title=document.title||"ready"},
 mice:Object.assign(async()=>mice,{list:async()=>mice,closed:async()=>[],on:on("mice"),start:async()=>({num:15}),send:ok,stop:ok,done:ok,close:ok,rename:ok,avatar:ok}),chat:{get:async()=>turns},
-call:{state:async()=>call,on:on("call"),start:async()=>call,end:async()=>call,mute:async()=>call},dictation:{start:ok,stop:async()=>"Make the hero one line",cancel:ok,on:on("dictation")},projects:{list:async()=>[{name:"yonder",path:"/home/you/yonder",starred:true}],current:async()=>({name:"All projects",path:"*"}),select:ok,on:on("project")},
-usage:{get:async()=>({week:23,session:41})},approvals:{list:async()=>[],answer:ok},settings:{get:async()=>({}),schema:async()=>[],set:ok,open:ok},screen:{list:async()=>[],use:ok},
-phone:{ability:ok},tool:async()=>({claude_code_usage:["Week, all models: 23% used","Current session: 41% used"]}),icon:()=>"",icons:[],
+call:{state:async()=>call,on:on("call"),start:async()=>call,end:async()=>call,mute:async()=>call},dictation:{start:ok,stop:async()=>"Make the hero one line",cancel:ok,on:on("dictation")},projects:{list:async()=>${JSON.stringify(projects)},current:async()=>({name:"All projects",path:"*"}),select:ok,on:on("project")},
+usage:{get:async()=>(${JSON.stringify(usage)})},approvals:{list:async()=>[],answer:ok},settings:{get:async()=>({}),schema:async()=>[],set:ok,open:ok},screen:{list:async()=>[],use:ok},
+phone:{ability:ok},tool:async()=>(${JSON.stringify({ claude_code_usage: limits.map((l) => `${l.name}: ${l.percent}% used`) })}),icon:()=>"",icons:[],
 mouse:async()=>turns,send:ok,start:async()=>({num:15}),done:ok,close:ok,open:async()=>null,on:(e,f)=>on(e)(f)};})();</script>`;
   return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${sdk}${look.page ?? ""}`;
 }

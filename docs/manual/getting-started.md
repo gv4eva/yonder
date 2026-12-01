@@ -22,6 +22,10 @@ rest with you.
 The code works one time, for 5 minutes. The phone and the computer now
 trust only each other.
 
+No computer yet? Tap **Try the demo** on the pairing screen. The demo is
+the whole app with sample agents, and nothing runs. Tap **Leave** to go
+back.
+
 ## 3. Start your first agent
 
 1. Tap the **+** button, or say the task in the notch of the Mac (tap the

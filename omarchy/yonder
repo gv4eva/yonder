@@ -3,6 +3,7 @@
 #
 #   yonder open     Bring the Yonder window to the front, or open it.
 #   yonder toggle   Show or hide the Yonder panel under the Omarchy bar (the left click of the bar widget).
+#   yonder call     Start or end a call (Super + Y). With no window open, it opens one first.
 #   yonder pair     Show the QR code that pairs a phone, and wait until a phone scans it.
 #   yonder status   The text of the Yonder module of the Omarchy bar, as JSON.
 #   yonder update   Install the newest Yonder.
@@ -18,8 +19,8 @@ BRIDGE=http://127.0.0.1:$(jq -r '.port // 7787' "$HOME/.config/yonder/config.jso
 PROFILE=$HOME/.config/yonder/window
 
 # The window: the page of the bridge in a browser of the Chromium family, with a profile of its own. So the browser of
-# the user does not take the window, and the flags apply: --autoplay-policy lets the window play a sound with no click.
-# With no such browser, the page opens in the default browser. There is one window at most: an open
+# the user does not take the window, and the flags apply: --autoplay-policy lets the call key start the sound of a call
+# with no click. With no such browser, the page opens in the default browser. There is one window at most: an open
 # window comes to the front on Hyprland, or with wmctrl on X11. GNOME and KDE on Wayland let no app raise the window of
 # another app, so there a notice tells that Yonder is open.
 # On Omarchy 4 the window is a panel: a rule of install.sh puts it in the hidden workspace "yonder" (special:yonder), and
@@ -75,6 +76,23 @@ toggle)
   ;;
 open)
   open_window
+  ;;
+call)
+  reply=$(curl -s -X POST "$BRIDGE/call") || {
+    notify-send "Yonder" "The bridge does not run. Run: yonder restart"
+    exit 1
+  }
+  # No window heard the key: open one, wait until it listens, and send the key again.
+  if [[ $(jq -r .windows <<<"$reply") == 0 ]]; then
+    open_window
+    for _ in $(seq 50); do
+      sleep 0.2
+      [[ $(windows) != 0 ]] && break
+    done
+    # The window loads the account and the projects before a call can start.
+    sleep 1
+    curl -s -X POST "$BRIDGE/call" >/dev/null
+  fi
   ;;
 pair)
   # --hold keeps the terminal of the middle click of the bar open at the end.
@@ -136,10 +154,23 @@ uninstall)
   rm -f "$HOME/.config/systemd/user/yonder.service" "$HOME/.local/share/applications/yonder.desktop" \
     "$HOME/.local/share/icons/hicolor/256x256/apps/yonder.png" "$HOME/.config/autostart/yonder.desktop"
   systemctl --user daemon-reload
+  # The call key on GNOME. Only the shortcut of install.sh goes: a shortcut that the user made for `yonder call` stays.
+  media=org.gnome.settings-daemon.plugins.media-keys
+  custom=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/yonder/
+  if keys=$(gsettings get $media custom-keybindings 2>/dev/null) && [[ $keys == *"'$custom'"* ]]; then
+    keys=${keys//"'$custom', "/}
+    keys=${keys//", '$custom'"/}
+    keys=${keys//"'$custom'"/}
+    [[ $keys != "[]" ]] || keys="@as []"
+    gsettings set $media custom-keybindings "$keys" || true
+    gsettings reset-recursively "$media.custom-keybinding:$custom" || true
+  fi
   for file in "$HOME/.config/hypr/bindings.lua" "$HOME/.config/hypr/bindings.conf"; do
-    # Only the lines of install.sh, which also removes the call key of the installers before.
+    # Only the lines of install.sh: a binding that the user made for `yonder call` stays.
     if [[ -f $file ]]; then
-      sed -i '/^-- Yonder: the panel of the bar widget/d; /^o\.window(.*special:yonder/d' "$file"
+      sed -i '/^-- Yonder: start or end a call/d; /^# Yonder: start or end a call/d;
+        /^-- Yonder: the panel of the bar widget/d; /^o\.window(.*special:yonder/d;
+        /^o\.bind("SUPER + Y", "Yonder call", /d; /^bindd = SUPER, Y, Yonder call, exec, /d' "$file"
     fi
   done
   hyprctl reload >/dev/null 2>&1 || true
@@ -162,6 +193,6 @@ uninstall)
   fi
   ;;
 *)
-  sed -n '4,11s/^# //p' "$0"
+  sed -n '4,10s/^# //p' "$0"
   ;;
 esac

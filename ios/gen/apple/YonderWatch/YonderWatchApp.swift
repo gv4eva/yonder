@@ -1,4 +1,4 @@
-// The screens of the Apple Watch app (docs/wiki/watch.md), as the car screen (CarPlay.swift): the Talk button with the
+// The screens of the Apple Watch app (docs/watch.md), as the car screen (CarPlay.swift): the Talk button with the
 // Yonder face, the list of the agents under it, and during a call the face, the state, Mute and End.
 import SwiftUI
 

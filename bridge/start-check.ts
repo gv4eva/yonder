@@ -254,12 +254,12 @@ try {
   assert(issueSheet.name === "Issue 34" && issueSheet.signed === false, "/link gives the sheet of an issue link");
   assert((await link("/link", "yonder://later?x=1")).status === 404 && (await link("/link", "yonder://issue?url=https%3A%2F%2Fexample.com")).status === 403, "/link answers 404 for a link that is no task link, and 403 for a task link that it refuses");
 
-  // The bar module of Omarchy and the count of windows of `yonder open` (omarchy/yonder).
+  // The call key and the bar module of Omarchy (omarchy/yonder).
   const status = await fetch(`http://127.0.0.1:${PORT}/status`).then((r) => r.json());
   assert(typeof status.text === "string" && status.class === "", "/status gives the text of the bar, with no call");
-  const windows = await fetch(`http://127.0.0.1:${PORT}/call`).then((r) => r.json());
+  const windows = await fetch(`http://127.0.0.1:${PORT}/call`, { method: "POST" }).then((r) => r.json());
   assert(windows.windows === 0, "/call counts the open windows of the app");
-  // Each window keeps /events open while it is open.
+  // Two windows listen on /events. The call key reaches only the newer one, so two windows never start two calls.
   const count = async (n: number) => {
     for (let i = 0; i < 50 && (await fetch(`http://127.0.0.1:${PORT}/call`).then((r) => r.json())).windows !== n; i++) await Bun.sleep(20);
   };
@@ -268,7 +268,11 @@ try {
   await count(1);
   const newer = listen();
   await count(2);
-  assert((await fetch(`http://127.0.0.1:${PORT}/call`).then((r) => r.json())).windows === 2, "/call counts each open window");
+  await fetch(`http://127.0.0.1:${PORT}/call`, { method: "POST" });
+  const heard = (reader: Promise<ReadableStreamDefaultReader<Uint8Array>>) =>
+    Promise.race([reader.then((r) => r.read()).then(({ value }) => new TextDecoder().decode(value)), Bun.sleep(500).then(() => "")]);
+  const [a, b] = await Promise.all([heard(older), heard(newer)]);
+  assert(a === "" && b.includes("toggle-call"), "/call starts or ends the call in the newest window only");
   for (const reader of [older, newer]) (await reader).cancel();
 
   // The version "3.0.N" (version.ts), and the commit count N alone for an older screen.

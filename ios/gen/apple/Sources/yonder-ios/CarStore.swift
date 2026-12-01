@@ -1,5 +1,5 @@
 // The pairing and the key of the Swift call, in the Keychain. The iPhone app (the car) and the Apple Watch app
-// (docs/wiki/watch.md) use this file. Each device has its own Keychain, so the watch keeps its own key here.
+// (docs/watch.md) use this file. Each device has its own Keychain, so the watch keeps its own key here.
 import CryptoKit
 import Foundation
 import Security

@@ -22,7 +22,7 @@ import { chromium, webkit, type BrowserType, type Frame, type Page } from "playw
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { APPROVAL, APPROVAL_AGENT, CHAT_AGENT, writeMock } from "./fixtures/themes-mock";
+import { APPROVAL, APPROVAL_AGENT, CHAT_AGENT, tryAgents, writeMock } from "./fixtures/themes-mock";
 import { lintScreen } from "./screen-lint";
 import { SAMPLES, tryPage } from "./ui";
 
@@ -439,7 +439,7 @@ async function flows(page: Page, theme: string, engine: string) {
       },
     });
   });
-  const html = tryPage(SAMPLES[theme]());
+  const html = tryPage(SAMPLES[theme](), tryAgents());
   await page.route("http://screen.test/", (r) => r.fulfill({ contentType: "text/html", body: html }));
   await page.goto("http://screen.test/");
   const calls = () => page.evaluate(() => (window as unknown as { calls: unknown[][] }).calls);

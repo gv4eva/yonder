@@ -17,13 +17,6 @@ through a relay, with QR pairing and end-to-end encryption. The code: `src/link.
   could send this code, so the bridge first copies the file to `relay.json.bak`.
 - **The relay takes 1 MiB at most for each request.** It sends a request in one WebSocket frame, and Cloudflare takes
   no more. So a file goes in parts of 768 KB, and a photo goes as a JPEG of 1600 px at most.
-- **A large frame tells its size first, so a slow link keeps the bridge on the relay.** A frame arrives only when it is
-  complete, and the pings wait behind it. At 15 KB a second, a frame of 750 KB took 45 seconds, so the bridge closed
-  its socket after 3 missed pongs, and the relay showed the Mac as offline after 15 seconds with no ping.
-  `bufferedAmount` does not show it: in Bun it stayed 0 also with 2 MB that the other side did not read. So the sender of a frame of
-  16 KB or more sends `{"next":bytes}` first, and the other side waits for it at 8 KB a second, 2 minutes at most.
-  A link slower than that still drops on a large frame. The relay also counts each frame of the bridge, not only a
-  ping. An older relay sends no size, so the bridge drops on a large request from the phone until the relay updates.
 - **The local network port (`LAN_PORT`) uses the protocol of the relay, and serves no endpoint of the bridge.** It
   takes only a private address, because a cafe or a hotel can give the Mac a public address.
 - **Android always uses the relay.** Its release build blocks clear text. The iPhone needs `NSAllowsLocalNetworking`,
