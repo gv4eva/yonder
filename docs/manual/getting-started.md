@@ -7,8 +7,8 @@ your platform: [macOS](../setup/macos.md), [Windows](../setup/windows.md)
 or [Linux](../setup/linux.md).
 
 The first screen shows a pairing code for your phone. The first run then
-finds your CLI, such as Claude Code, and lets you pick a look. **Browse**
-opens the Marketplace, with more looks and sounds. Your list
+finds your CLI, such as Claude Code, and lets you pick a look on a demo
+with sample agents. Your list
 then proposes a first task, **Customize Yonder**: that agent sets up the
 rest with you.
 
@@ -25,9 +25,9 @@ trust only each other.
 
 Want to look around first? Tap **Try the demo** on the pairing screen of
 the phone or on the first screen of the computer. The demo is the whole
-app with sample agents, and nothing runs. On the **Pick a look** step,
-**Try the demo** shows the demo in the look that you picked. Tap
-**Leave** to go back to where you were. Later, open the demo from
+app with sample agents, and nothing runs. Tap the round button at the
+bottom right to change the look. Tap **Leave** to go back to where you
+were. Later, open the demo from
 **Settings › Appearance › Try the demo**.
 
 ## 3. Start your first agent

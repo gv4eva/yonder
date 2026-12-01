@@ -8181,3 +8181,106 @@ html[data-phone] main > .images .doc :is(b, p),
 html:not([data-phone]) main:has(.sheet.cover) > .images .doc :is(b, p) {
   font-size: 7px;
 }
+
+/* The look button of the demo and its card (src/LookBubble.tsx), at the bottom right over each screen, also an own
+   screen. The card is dark as the "Keep X?" bar, so it reads the same on each look under it. It has no scrim: the
+   demo under it still takes taps. */
+.look-bubble {
+  position: fixed;
+  z-index: 60;
+  right: 16px;
+  bottom: calc(var(--inset-bottom, env(safe-area-inset-bottom)) + 96px);
+  width: 48px;
+  height: 48px;
+  border: none;
+  border-radius: 50%;
+  background: #1c1c1e;
+  color: #ffffff;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+.look-card {
+  position: fixed;
+  z-index: 60;
+  right: 12px;
+  bottom: calc(var(--inset-bottom, env(safe-area-inset-bottom)) + 156px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(400px, calc(100vw - 24px));
+  padding: 12px;
+  border-radius: 24px;
+  background: #1c1c1e;
+  color: #ffffff;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  font: 500 12px var(--sans);
+  animation: look-card-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-origin: bottom right;
+}
+@keyframes look-card-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(8px);
+  }
+}
+.look-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+.look-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 2px;
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  background: none;
+  color: #a1a1a6;
+  font: inherit;
+}
+.look-name {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.look-grid button.on {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+.look-themes {
+  display: flex;
+  padding: 2px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.1);
+}
+.look-themes button {
+  flex: 1;
+  height: 30px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: #a1a1a6;
+  font: 600 13px var(--sans);
+}
+.look-themes button.on {
+  background: rgb(255 255 255 / 0.18);
+  color: #ffffff;
+}
+/* The phone has the round buttons of a call and a message at the bottom right, so the look button sits over them. */
+html[data-phone] .look-bubble {
+  bottom: calc(var(--inset-bottom, env(safe-area-inset-bottom)) + 168px);
+}
+html[data-phone] .look-card {
+  bottom: calc(var(--inset-bottom, env(safe-area-inset-bottom)) + 228px);
+}
+.look-go {
+  height: 44px;
+  border: none;
+  border-radius: 22px;
+  background: #ffffff;
+  color: #1c1c1e;
+  font: 600 16px var(--sans);
+}

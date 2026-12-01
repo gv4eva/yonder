@@ -34,7 +34,7 @@ import { chromeVersion, menus, useNativeChrome, type ChromeMenuItem } from "./ch
 import { AttachSheet, type Recent } from "./Attach";
 import { Pair } from "./Pair";
 import { ready as cliReady, Setup, Wait, type Picked } from "./Setup";
-import { backFrom, enterPlayground, leavePlayground, playground } from "./playground";
+import { backFrom, enterPlayground, leavePlayground, playground, tour } from "./playground";
 import { approveSecret } from "./Vault";
 import { Approval, AppIcon, ArtifactCard, IconPicker, Picker, ArtifactViewer, AskRow, changeCanvas, forgetGone, goneApp, isGone, screenOf, showArtifact, useCanvas, type Artifact } from "./Canvas";
 import { PairPhone, Welcome } from "./PairPhone";
@@ -46,6 +46,7 @@ import { ACCENTS, accentPicks, applyAccent, applyFonts, Dropdown, type Keys, DEF
 import { syncPhoneConfig } from "./phone-config";
 import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, marketLink, nameOf as screenName, onLook, onNotice, pickScreen, shown as shownLook, tabsOf, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
 import { PreviewBar } from "./Looks";
+import { LookBubble } from "./LookBubble";
 import { attach as attachApi, changed as apiChanged, ownerName, yonder } from "./api";
 import { ModBand, ModLines, ModPanes, type Mods } from "./Mods";
 import { OwnScreen } from "./OwnScreen";
@@ -3076,7 +3077,7 @@ export function App() {
     return null;
   };
   if (welcome) return <Welcome onDone={endWelcome} />;
-  if (setup) return <Setup ask={setup.ask} from={setup.from} connect={<Logins others={others} />} theme={theme} setTheme={setTheme} onDone={endSetup} />;
+  if (setup) return <Setup ask={setup.ask} from={setup.from} connect={<Logins others={others} />} onDone={endSetup} />;
   if (setupWait) return <Wait />;
   if (linking) return <Pair onCancel={() => (isPaired() ? setLinking(false) : enterPlayground())} />;
 
@@ -3308,6 +3309,7 @@ export function App() {
       </Dialog.Root>
       {peek && createPortal(<div className="peek" aria-hidden><img src={peek} alt="" /></div>, document.body)}
       <PreviewBar />
+      {tour && <LookBubble theme={theme} setTheme={setTheme} />}
       <AskHost />
       <NewTaskHost notice={setError} label={(mode, model) => `${modeName(mode)} · ${model === "auto" ? "Auto model" : modelName(model)}`} />
 

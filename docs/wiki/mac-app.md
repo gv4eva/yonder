@@ -57,12 +57,8 @@ Tauri wraps a React web app with Base UI. The phone app shows the same front end
 - **The bridge sets `onboarded` at each start when `phone.json` or agents exist.** So existing users see no setup.
 - **On Android, the scanner stops itself on the back button** (`src/Pair.tsx`). The back handler of `src/App.tsx` does
   nothing then, else it also sent the app to the back.
-- **The Look step takes its four looks from the Marketplace list** (`loadMarket`), so yonder.so sets the order with no
-  new app. It takes only styles that the app has built in, so a tap shows the look at once with no download. With no
-  list after 8 s, it keeps its four built-in looks and shows no Browse, so the step works with no network.
-- **An install in Browse keeps the look at once** (`endPreview(true)`). The setup has no "Keep X?" bar (`PreviewBar`
-  draws only after the setup), so a preview would go back after 30 s and Continue would save the look before it. The
-  step is the place to change the look again.
+- **The Look step is the demo with the look card** ([playground](playground.md)). The card shows the built-in looks of
+  the app, not the Marketplace list, because the demo has no bridge and a built-in look shows at once with no network.
 - **The guide of "Customize Yonder" is a file** (`bridge/setup-guide.md`, `GET /setup-guide`), not a skill of Claude
   Code. It must work in each CLI. `typed` in `bridge/main.ts` takes the `<guide>` block out of the bubble of the user.
 
