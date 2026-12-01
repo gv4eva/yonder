@@ -15,9 +15,9 @@ import { VaultRow } from "./Vault";
 import { BackupRow, ConfigFileRow } from "./Backup";
 import { loadPairing, loadPairings, macName, type Pairing, renamePairing, switchPairing, unpair } from "./link";
 import { Pair } from "./Pair";
-import { DefaultRow, ProfilePage } from "./Profiles";
+import { ProfilePage } from "./Profiles";
 import { isTrigger, loadSchedules, type Schedule, ScheduleList, SchedulePage } from "./Schedules";
-import { ago, CallRow, type CallLog, type ClaudeUsage, EFFORTS, Logins, MODELS, MODES, pickable, profileLabel, resets, shrink, usageLabel, useSwipeBack, weekLimit } from "./App";
+import { ago, CallRow, type CallLog, type ClaudeUsage, EFFORTS, Logins, MODELS, MODES, pickable, profileLabel, profileName, resets, shrink, usageLabel, useSwipeBack, weekLimit } from "./App";
 import { ask as nativeAsk, message as nativeMessage } from "./ask";
 import { themed, useLook } from "./look";
 import { invoke } from "@tauri-apps/api/core";
@@ -618,19 +618,14 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   const cli = clis.clis.find((c) => c.id === agent && !c.base);
   const profiles = clis.clis.filter((c) => c.base && c.base === agent);
   // The Profiles list: each CLI, then the profiles of that CLI. A CLI with no binary stays out, except Claude Code.
-  const profileRows = clis.clis.filter((c) => !c.base && (c.id === "claude" || c.path || c.on)).flatMap((b) => [b, ...clis.clis.filter((c) => c.base === b.id)]);
+  const runtimeRows = clis.clis.filter((c) => !c.base && (c.id === "claude" || c.path || c.on));
   const openProfile = clis.clis.find((c) => c.id === editing);
   const usedProfile = clis.clis.find((c) => c.id === clis.cli);
   const profileCli = openProfile?.base || usedProfile?.base || usedProfile?.id || "claude";
-  const profileSmall = (c: Cli) => {
-    if (c.profile?.own && !c.account) return "Not signed in";
-    const claudeRow = c.id === "claude" || c.base === "claude";
-    const model = claudeRow ? (ranges.defaultModel === "auto" ? "Auto" : ranges.defaultModel) : c.model || "Default";
-    const perm = claudeRow ? mode : c.mode;
-    const permName = c.modes?.find((m) => m.mode === perm)?.name ?? MODES.find((m) => m.mode === perm)?.name ?? "";
-    // A profile names its runtime first, so the list shows which runtime each profile runs.
-    return [c.base && clis.clis.find((b) => b.id === c.base)?.name, model, permName, usageLabel(c)].filter(Boolean).join(", ");
-  };
+  // The line under a runtime in the list: its sign-in, its usage, and the count of its profiles when it has more than
+  // its own. The model and the permission mode are on its page: "Default" for a model beside the Default tag of the
+  // default profile gave one word two meanings.
+  const runtimeSmall = (c: Cli, more: number) => [c.account ?? (c.path ? "Not signed in" : "Not installed"), usageLabel(c), more > 0 && `${more + 1} profiles`].filter(Boolean).join(", ");
   // The schedules of the Schedules and the Triggers sections, and the one whose page is open: its ID, "new" or
   // "new-trigger" for a new one, or "". A trigger (Sentry or Webhook) shows only in Triggers, where the
   // user looks for it.
@@ -1118,7 +1113,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                 <div className="group">
                   <div className="row">
                     <span>Default profile</span>
-                    <Dropdown value={clis.cli} onChange={(cli) => setClis({ cli })} options={pickable(clis.clis.filter((c) => c.on), clis.cli).map((c) => ({ value: c.id, label: profileLabel(c.name, c) }))} />
+                    <Dropdown value={clis.cli} onChange={(cli) => setClis({ cli })} options={pickable(clis.clis.filter((c) => c.on), clis.cli).map((c) => ({ value: c.id, label: profileLabel(profileName(c, clis.clis), c) }))} />
                   </div>
                 </div>
                 <p className="page-note">{swap(`A new task on ${pairing ? macName(pairing) : "this computer"} uses this default profile. Each computer has its own.`)}</p>
@@ -1496,24 +1491,25 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
         </div>
         </div>}
 
-        {/* Runtimes: the default profile, then each runtime with its profiles under it. A row opens the runtime or the
-            profile. The rows of one runtime, such as the Advisor of Claude Code, are on the page of that runtime. */}
+        {/* Runtimes: the default profile, then the runtimes. The list has only runtimes: a row opens the page of its
+            runtime, which has its settings, such as the Advisor of Claude Code, and each of its profiles. A list with
+            runtimes and profiles in the same rows gave no way to tell the two apart (docs/wiki/settings.md). */}
         {section === "agents" && <div className="settings-panel">
         <SchemaRows schema={schema} section="agents" pick={(s) => s.store !== "claude"} parts={parts} onSet={setOne} />
         <div className="group">
-          {profileRows.map((c) => (
-            <ProfileRow key={c.id} onClick={() => (c.base ? (setAgent(""), setEditing(c.id)) : setAgent(c.id))} onDefault={c.on && c.id !== clis.cli ? () => setClis({ cli: c.id }) : undefined}>
-              <span>
-                {c.name}
-                <small>{profileSmall(c)}</small>
-              </span>
-              {c.id === clis.cli && <span className="value">Default</span>}
-              <Icon name="forward" size={16} />
-            </ProfileRow>
-          ))}
-          <button className="row act" onClick={() => (setAgent(""), setEditing("new"))}>
-            <span>Add profile</span>
-          </button>
+          {runtimeRows.map((c) => {
+            const more = clis.clis.filter((p) => p.base === c.id);
+            return (
+              <ProfileRow key={c.id} onClick={() => setAgent(c.id)} onDefault={c.on && c.id !== clis.cli ? () => setClis({ cli: c.id }) : undefined}>
+                <span>
+                  {c.name}
+                  <small>{runtimeSmall(c, more.length)}</small>
+                </span>
+                {(c.id === clis.cli || more.some((p) => p.id === clis.cli)) && <span className="value">Default</span>}
+                <Icon name="forward" size={16} />
+              </ProfileRow>
+            );
+          })}
         </div>
         {!agent && <Logins key={signing} />}
         <div className="group">
@@ -1535,7 +1531,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
             </button>
           </div>
         </div>
-        <p className="page-note">A runtime is a program that runs {word.many}, such as Claude Code. A profile runs one runtime with its own name, sign-in, flags and variables.</p>
+        <p className="page-note">A runtime is a program that runs {word.many}, such as Claude Code. Each {word.one} runs on a profile: a runtime with one sign-in. Open a runtime to see its profiles.</p>
         {/* The usage of the plan of each runtime. It is here and not in Account: it is no number of the Yonder account. */}
         <div className="group">
           <button className="row nav" onClick={() => setSection("usage")}>
@@ -1578,7 +1574,6 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                       <OnOff value={cli.on} onChange={(on) => setClis({ id: cli.id, on })} label={cli.name} />
                     </div>
                   )}
-                  {cli.on && <DefaultRow id={cli.id} current={clis.cli} setClis={setClis} />}
                   <div className="row">
                     <span>
                       Version
@@ -1685,11 +1680,22 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                     </p>
                   </>
                 )}
-                {/* The profiles of this CLI (src/Profiles.tsx). Each row opens the page of its profile. */}
+                {/* The profiles of this runtime (src/Profiles.tsx). The first one is the runtime itself, with the sign-in
+                    of this page: it is a choice of each menu of profiles, so it is a row of this list too. Each other
+                    row opens the page of its profile. */}
                 {(cli.on || profiles.length > 0) && (
                   <>
                     <h2 className="page-section">Profiles</h2>
                     <div className="group">
+                      {cli.on && (
+                        <div className="row">
+                          <span>
+                            {profileLabel(cli.name, cli)}
+                            <small>{cli.account ?? "Not signed in"}</small>
+                          </span>
+                          {cli.id === clis.cli ? <span className="value">Default</span> : <button onClick={() => void setClis({ cli: cli.id })}>Set default</button>}
+                        </div>
+                      )}
                       {profiles.map((p) => (
                         <ProfileRow key={p.id} onClick={() => setEditing(p.id)} onDefault={p.on && p.id !== clis.cli ? () => setClis({ cli: p.id }) : undefined}>
                           <span>
@@ -1704,7 +1710,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                         <span>Add profile</span>
                       </button>
                     </div>
-                    <p className="page-note">A profile runs {cli.name} with its own name, flags and variables{cli.id === "claude" && ", and can have its own sign-in"}.</p>
+                    <p className="page-note">{swap(`Each agent runs on one profile. Add a profile to run ${cli.name} with other flags and variables`)}{cli.id === "claude" && ", or with a second sign-in"}.</p>
                   </>
                 )}
               </div>
