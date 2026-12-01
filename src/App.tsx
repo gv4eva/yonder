@@ -6844,6 +6844,19 @@ function MediaRow({ media, owner }: { media: Media[]; owner?: string }) {
   );
 }
 // `v` changes when the file changes, so a new message with a new file at the same path does not show the old file.
+// A file of this computer shows in its file manager (open_folder). The phone and a file of another computer have no
+// path here.
+const FINDER = platform === "win32" ? "Show in Explorer" : platform === "linux" ? "Show in Folder" : "Show in Finder";
+const reveal = (path: string) => void yonder.tool("open_folder", { path }).catch(() => {});
+const canReveal = (path: string | undefined, far: unknown): path is string => !!path?.startsWith("/") && !far && !phone;
+function RevealButton({ path }: { path: string }) {
+  return (
+    <button className="reveal" aria-label={FINDER} title={FINDER} onClick={() => reveal(path)}>
+      <Icon name="folder" size={16} />
+    </button>
+  );
+}
+
 function MediaItem({ src, kind, v, owner }: Media & { owner?: string }) {
   const link = useContext(LinkOf);
   // A PDF loads only at a tap, because the card shows no part of it.
@@ -6851,12 +6864,14 @@ function MediaItem({ src, kind, v, owner }: Media & { owner?: string }) {
   const url = src.startsWith("/") ? local : src;
   const name = src.split("/").pop();
   // The picture or the video in the viewer, or null when the viewer is closed.
-  const [big, setBig] = useState<{ src?: string; alt?: string } | null>(null);
+  const [big, setBig] = useState<{ src?: string; alt?: string; path?: string } | null>(null);
   const thumb = useRef<HTMLButtonElement>(null);
   // After a close with a key, the selection is on the picture that the viewer showed last.
   const shownThumb = useRef<HTMLElement | null>(null);
-  if (kind === "audio") return <audio src={url} title={name} controls preload="metadata" />;
-  if (kind === "pdf") return <PdfCard src={src} name={name || "file.pdf"} />;
+  // A sound and a PDF have no viewer, so the button of the file manager sits after them in the chat.
+  const after = canReveal(src, link.far) && <RevealButton path={src} />;
+  if (kind === "audio") return <span className="with-reveal"><audio src={url} title={name} controls preload="metadata" />{after}</span>;
+  if (kind === "pdf") return <span className="with-reveal"><PdfCard src={src} name={name || "file.pdf"} />{after}</span>;
   // On the iPhone, a video opens in the player of iOS (`play_video`, QuickLook.swift): large buttons skip 10 seconds back
   // and forward, and the player turns with the phone, so a wide video fills the screen on its side. A video of the Mac
   // goes as the bytes of its blob, and a video of the web as its URL, which the player streams. An older app has no
@@ -6869,7 +6884,7 @@ function MediaItem({ src, kind, v, owner }: Media & { owner?: string }) {
       if (await yonder.native.playVideo(await blob?.arrayBuffer(), { headers: blob ? { name: file } : { url } }).catch(() => false)) return;
     }
     shownThumb.current = null;
-    setBig({ src: thumb.current?.querySelector("img")?.src ?? url, alt: name });
+    setBig({ src: thumb.current?.querySelector("img")?.src ?? url, alt: name, path: src });
   };
   // A swipe to the side in the viewer shows the picture before or after it in the same tab (Chat or Context), in the
   // order of the chat. A video and the picture of a message that waits are not in the row. The left and right arrows do
@@ -6878,7 +6893,7 @@ function MediaItem({ src, kind, v, owner }: Media & { owner?: string }) {
     const pics = [...(thumb.current?.closest(".convo-panel")?.querySelectorAll<HTMLImageElement>("button.thumb > img") ?? [])];
     const i = pics.findIndex((p) => p.src === big?.src);
     const next = i < 0 ? undefined : pics[i + dir];
-    if (next) (setBig({ src: next.src, alt: next.alt }), (shownThumb.current = next.parentElement));
+    if (next) (setBig({ src: next.src, alt: next.alt, path: next.parentElement?.dataset.path }), (shownThumb.current = next.parentElement));
     return !!next;
   };
   // The ↓ of the viewer saves the picture or the video that it shows. A computer saves it in its Downloads folder through
@@ -6911,7 +6926,7 @@ function MediaItem({ src, kind, v, owner }: Media & { owner?: string }) {
   // WebKit draws no frame of a video with preload="metadata", so "#t=0.1" asks for the frame at 0.1 s as the preview.
   return (
     <>
-      <button ref={thumb} className="thumb" title={name} aria-label={`Open ${name}`} onClick={() => void open()}>
+      <button ref={thumb} className="thumb" data-path={src} title={name} aria-label={`Open ${name}`} onClick={() => void open()}>
         {kind === "image" ? <img src={url} alt={name} /> : (
           <>
             <video src={url && `${url}#t=0.1`} muted playsInline preload="metadata" />
@@ -6938,6 +6953,11 @@ function MediaItem({ src, kind, v, owner }: Media & { owner?: string }) {
             <button className="icon viewer-save" aria-label={kind === "image" ? "Save the picture" : "Save the video"} title="Save" onClick={() => void download()}>
               <Icon name={saved && saved === shownSrc ? "tick" : "download"} />
             </button>
+            {canReveal(big?.path, link.far) && (
+              <button className="icon viewer-reveal" aria-label={FINDER} title={FINDER} onClick={() => reveal(big.path!)}>
+                <Icon name="folder" />
+              </button>
+            )}
             <Dialog.Close className="icon viewer-close" aria-label={kind === "image" ? "Close the picture" : "Close the video"} title="Close"><Icon name="x" /></Dialog.Close>
           </Dialog.Popup>
         </Dialog.Portal>
@@ -7010,8 +7030,6 @@ function Player({ src, url, onClose, onSave }: { src: string; url?: string; onCl
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
   }, []);
-  // A file of this computer has a path, and the folder of the computer can show it. A video of another computer has none here.
-  const local = src.startsWith("/") && !link.far && !phone;
   const copy = () => void (phone ? navigator.clipboard.writeText(src) : yonder.tool("copy_to_clipboard", { text: src })).catch(() => {});
   return (
     <>
@@ -7031,11 +7049,7 @@ function Player({ src, url, onClose, onSave }: { src: string; url?: string; onCl
               <ContextMenu.Item className="menu-item" onClick={mute}>{state.muted ? "Unmute" : "Mute"}</ContextMenu.Item>
               <ContextMenu.Item className="menu-item" onClick={copy}>{src.startsWith("/") ? "Copy Path" : "Copy Link"}</ContextMenu.Item>
               <ContextMenu.Item className="menu-item" onClick={onSave}>Save</ContextMenu.Item>
-              {local && (
-                <ContextMenu.Item className="menu-item" onClick={() => void yonder.tool("open_folder", { path: src }).catch(() => {})}>
-                  {platform === "win32" ? "Show in Explorer" : platform === "linux" ? "Show in Folder" : "Show in Finder"}
-                </ContextMenu.Item>
-              )}
+              {canReveal(src, link.far) && <ContextMenu.Item className="menu-item" onClick={() => reveal(src)}>{FINDER}</ContextMenu.Item>}
             </ContextMenu.Popup>
           </ContextMenu.Positioner>
         </ContextMenu.Portal>

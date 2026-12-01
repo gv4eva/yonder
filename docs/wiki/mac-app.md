@@ -118,6 +118,9 @@ Tauri wraps a React web app with Base UI. The phone app shows the same front end
 - **`/save` opens only a PDF.** `open` also starts an app or a script.
 - **A URL saves through the bridge.** A server can give no CORS headers.
 - **A picture opens in the viewer of the page, not in Quick Look.** Quick Look has no swipe to close.
+- **"Show in Finder" shows only for a file of this computer, on a computer.** The phone has no Finder, and a file of
+  another computer has no path here. A picture and a video have it in the viewer; a sound and a PDF have no viewer, so
+  their button sits after them in the chat.
 
 ## Icons and fonts
 
