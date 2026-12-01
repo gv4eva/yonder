@@ -11,6 +11,7 @@ import { ago } from "./App";
 import { BRIDGE, useReport } from "./bridge";
 import { Icon } from "./icons";
 import { word } from "./names";
+import { enterPlayground } from "./playground";
 // ?inline puts the picture in the JS, as in src/Pair.tsx.
 import bird from "./empty/wave.svg?inline";
 
@@ -271,6 +272,12 @@ export function Welcome({ onDone }: { onDone: (paired: boolean) => void }) {
       {!paired && (
         <button className="pair-cancel" onClick={() => onDone(false)}>
           Continue without a phone
+        </button>
+      )}
+      {/* The whole app with sample agents. Leave comes back to this screen. */}
+      {!paired && !code && (
+        <button className="pair-cancel" onClick={() => enterPlayground()}>
+          Try the demo
         </button>
       )}
       {error && <p className="pair-error">{error}</p>}

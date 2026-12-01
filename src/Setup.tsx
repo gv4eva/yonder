@@ -13,12 +13,19 @@ import { Icon, type IconName } from "./icons";
 import { DEFAULT, lookId, pickScreen, SAMPLES, useLook } from "./look";
 import { colorsOf, Swatch } from "./Looks";
 import { syncPhoneConfig } from "./phone-config";
+import { enterPlayground } from "./playground";
+import { AGENTS } from "./playground/data";
 
 export type Picked = { screen?: string; cli?: string; mode?: string };
 
 // The CLIs that the Agent step offers when none is ready. More opens the list of all of them.
 const FIRST = ["claude", "codex", "hermes"];
 const NAMES: Record<string, string> = { claude: "Claude Code", codex: "Codex", hermes: "Hermes" };
+// The rows of the Look step: a running agent, one that waits for the user, and one that is done, from the demo.
+const SAMPLE = ([["running", "live"], ["waiting", "amber"], ["done", "muted"]] as const).map(([status, dot]) => {
+  const a = AGENTS.find((x) => x.status === status)!;
+  return [dot, a.name, status === "running" ? (a.activity ?? "") : (a.next ?? "")];
+});
 // The built-in styles of the Look step. The other screens are in Settings › Appearance.
 const LOOKS = ["yonder", "terminal", "playful", "big"];
 // A CLI that is installed and signed in on the computer.
@@ -70,8 +77,9 @@ export const Wait = () => (
 );
 
 // ask: the Agent and the Look steps run (the computer has no `onboarded` yet). connect: the cards of the sign-ins
-// (Logins of App.tsx). theme: light, dark or system, the choice of App.tsx.
-export function Setup({ ask, connect, theme, setTheme, onDone }: { ask: boolean; connect: ReactNode; theme: string; setTheme: (t: string) => void; onDone: (p: Picked) => void }) {
+// (Logins of App.tsx). theme: light, dark or system, the choice of App.tsx. from: the step to start at, such as the
+// Look step after the demo.
+export function Setup({ ask, from, connect, theme, setTheme, onDone }: { ask: boolean; from?: string; connect: ReactNode; theme: string; setTheme: (t: string) => void; onDone: (p: Picked) => void }) {
   const [steps, setSteps] = useState<string[]>();
   const [at, setAt] = useState(0);
   // The CLIs of the computer. `chosen` is the CLI of new tasks: the one that is ready, or the pick of the user. `all`
@@ -97,6 +105,7 @@ export function Setup({ ask, connect, theme, setTheme, onDone }: { ask: boolean;
       // ?setup=all in the dev server shows the step of the phone in the browser too, for a check.
       const perms = (phone && !!localStorage.getItem("permsWait")) || (import.meta.env.DEV && new URLSearchParams(location.search).get("setup") === "all");
       const list = [disk && "folder", ask && "agent", ask && "look", signIn && "connect", perms && "notify"].filter(Boolean) as string[];
+      if (from && list.includes(from)) setAt(list.indexOf(from));
       list.length ? setSteps(list) : onDone({});
     })();
   }, []);
@@ -115,7 +124,8 @@ export function Setup({ ask, connect, theme, setTheme, onDone }: { ask: boolean;
   // The Agent and the Look steps count as done for the computer, also after Later. The Mac never syncs phone.json by
   // itself (syncPhoneConfig is for the phone), so it sends its values. The device that ran them then proposes the task
   // "Customize Yonder" on its list (`customize` in src/App.tsx).
-  const mine = useRef(false);
+  // A return from the demo comes back to steps that this device started, so it does not skip them.
+  const mine = useRef(!!from);
   const save = (values: object = {}) => {
     mine.current = true;
     localStorage.setItem("onboarded", "on");
@@ -327,14 +337,20 @@ export function Setup({ ask, connect, theme, setTheme, onDone }: { ask: boolean;
         title="Pick a look"
         top={<Bar done={done} onBack={steps![at - 1] === "agent" ? () => setAt(at - 1) : undefined} />}
         foot={
-          <button className="setup-main" onClick={() => (applyLook(), go())}>
-            Continue
-          </button>
+          <>
+            <button className="setup-main" onClick={() => (applyLook(), go())}>
+              Continue
+            </button>
+            {/* The whole app in the look, with sample agents. Leave comes back to this step. */}
+            <button className="setup-text" onClick={() => enterPlayground("look")}>
+              Try the demo
+            </button>
+          </>
         }
       >
-        {/* Three sample tasks in the colors of the look, so each pick shows at once. */}
+        {/* Three agents of the demo in the colors of the look, so each pick shows at once. */}
         <div className="setup-sample" aria-hidden>
-          {[["live", "Landing hero", "Edits Hero.tsx"], ["amber", "App Store release", "Needs your answer"], ["muted", "October invoice", "Done"]].map(([dot, name, state]) => (
+          {SAMPLE.map(([dot, name, state]) => (
             <div key={name}>
               <i style={{ background: `var(--${dot})` }} />
               <span>
