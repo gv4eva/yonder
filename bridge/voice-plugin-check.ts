@@ -1,5 +1,5 @@
 // Check of the call of a voice plugin: `bun bridge/voice-plugin-check.ts [plugin]`, Pipecat by default. Install the plugin
-// first (Settings › Plugins). As bridge/claude-call-check.ts, it starts a second bridge from this source on a free port,
+// first (Settings › Plugins), or give its folder in PLUGIN_DIR, such as a checkout that you work in. As bridge/claude-call-check.ts, it starts a second bridge from this source on a free port,
 // with its own folder ~/.config/yonder-<port>, the .env of the live bridge and a link to the plugin in the plugins of the
 // live bridge. It runs the part of the app (pluginCall) in this
 // process, with a microphone of 100 ms frames at 48 kHz: silence, one question from `say`, then silence. When the
@@ -23,10 +23,11 @@ const BRIDGE = `http://127.0.0.1:${PORT}`;
 const PLUGIN = process.argv[2] ?? "pipecat";
 const live = join(homedir(), ".config/yonder");
 const config = join(homedir(), `.config/yonder-${PORT}`);
-if (!existsSync(join(live, "plugins", PLUGIN, "voice.json"))) throw new Error(`Install the voice plugin ${PLUGIN} first: ${join(live, "plugins", PLUGIN)} has no voice.json.`);
+const source = process.env.PLUGIN_DIR ?? join(live, "plugins", PLUGIN);
+if (!existsSync(join(source, "voice.json"))) throw new Error(`Install the voice plugin ${PLUGIN} first: ${source} has no voice.json.`);
 mkdirSync(join(config, "plugins"), { recursive: true });
 symlinkSync(join(live, ".env"), join(config, ".env"));
-symlinkSync(join(live, "plugins", PLUGIN), join(config, "plugins", PLUGIN));
+symlinkSync(source, join(config, "plugins", PLUGIN));
 const bridge = Bun.spawn(["bun", join(import.meta.dir, "main.ts")], { env: { ...process.env, YONDER_PORT: String(PORT) }, stdout: "ignore", stderr: "inherit" });
 const stop = () => {
   bridge.kill();
@@ -53,7 +54,6 @@ const bye = record(BYE);
 
 const call = String(Date.now());
 const ok = async (r: Response) => (r.ok ? r : Promise.reject(new Error((await r.text()) || `status ${r.status}`)));
-await fetch(`${BRIDGE}/brain`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call }) }).then(ok);
 const plugins = (await fetch(`${BRIDGE}/token?check`).then((r) => r.json())).plugins ?? {};
 if (!plugins[PLUGIN]) throw new Error(`The bridge does not offer the voice plugin ${PLUGIN}: ${JSON.stringify(plugins)}`);
 const started = await fetch(`${BRIDGE}/voice?plugin=${PLUGIN}&call=${call}`, { method: "POST" });

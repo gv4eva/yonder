@@ -146,12 +146,12 @@ try {
   assert(offered === "Grok,OpenAI,Echo", `the Model row offers only the providers with a key, and the voice plugins (${offered})`);
   await page("document.querySelector('.seg.wide').scrollIntoView({ block: 'start' })");
   await shot("voice-settings.png");
-  // The Brain row is for the calls that the brain thinks for: a voice plugin and Claude, not Grok.
+  // The Brain row of Voice is for the Claude call. A voice plugin has its Brain row on its own page in Plugins.
   const brainRow = "[...document.querySelectorAll('.row span')].some((s) => s.textContent === 'Brain')";
   assert(!(await page(brainRow)), "with Grok, the Voice settings have no Brain row");
   await click(".seg.wide button", "Echo");
-  await until(brainRow, "with a voice plugin, the Voice settings show the Brain row");
-  assert((await page("localStorage.getItem('voiceProvider')")) === "echo", "a tap on the plugin makes it the voice of the next call");
+  await until("localStorage.getItem('voiceProvider') === 'echo'", "a tap on the plugin makes it the voice of the next call");
+  assert(!(await page(brainRow)), "with a voice plugin, the Voice settings have no Brain row");
   await shot("voice-settings-plugin.png");
   console.log(`shots: ${SHOTS}`);
 } finally {

@@ -28,13 +28,25 @@ export type VoiceProvider = string;
 // bridge answers: then each provider counts.
 let keys: string[] | undefined;
 let plugins: Record<string, string> = {};
-export const setVoiceKeys = (k?: string[], p: Record<string, string> = {}) => void ((keys = k), (plugins = p));
+export const setVoiceKeys = (k?: string[], p: Record<string, string> = {}) => void ((keys = k), (plugins = p), k && moveBrain());
+// One time: the Brain choice of a voice plugin was `brainModel` of Settings › Voice, which now is only the Brain of the
+// Claude call. It moves to the `brain` row of the plugin in use (bridge/plugin-settings.ts). A plugin from before the
+// rows refuses it, so the move waits for its update.
+// shortcut: a `brain` row that the user set before the move loses to the old choice; remove the move when no app from before it is in use.
+function moveBrain() {
+  if (localStorage.getItem("brainMoved")) return;
+  const p = localStorage.getItem("voiceProvider") ?? "";
+  const model = localStorage.getItem("brainModel");
+  if (!(p in plugins) || !model) return localStorage.setItem("brainMoved", "1");
+  void bridgeFetch("/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: `plugin:${p}:brain`, value: model }) }).then((r) => r.ok && localStorage.setItem("brainMoved", "1"), () => {});
+}
 export const hasVoiceKey = (id: string) => !keys || keys.includes(id);
 export const isVoicePlugin = (id: string) => id in plugins;
 // The built-in providers, then the voice plugins of the computer.
 export const voiceProviders = () => [...Object.keys(VOICE_PROVIDERS), ...Object.keys(plugins)];
 export const providerName = (id: string) => VOICE_PROVIDERS[id] ?? plugins[id] ?? id;
-// The model of the brain of a Claude call or a voice plugin: haiku, sonnet or opus (bridge/brain.ts). Sonnet is the default.
+// The model of the brain of a Claude call: haiku, sonnet or opus (bridge/brain.ts). Sonnet is the default. A voice plugin
+// has its own Brain row on its page.
 export const brainModel = () => localStorage.getItem("brainModel") || "sonnet";
 // The voices of the Grok realtime API (GET https://api.x.ai/v1/tts/voices), as VOICES of yonder.so.
 export const GROK_VOICES = "altair ara atlas aurora carina castor celeste cosmo eve helios helix iris kepler leo liora lumen luna lux naksh orion perseus rex rigel sal sirius ursa zagan zenith".split(" ");
@@ -439,10 +451,11 @@ export async function startCall(
   const mic = new AudioWorkletNode(ctx, "mic", { numberOfOutputs: 0, processorOptions: { frame: rate / 10 } });
   const id = Date.now(); // The transcript of this call goes in the file with this name.
   // Claude: the bridge starts the brain of this call now, so that the first answer does not wait for it. An older
-  // bridge has no /brain.
+  // bridge has no /brain. A voice plugin starts the brain itself, with the model of its own Brain row, and a plugin
+  // with its own model starts none.
   if (claude) {
-    const res = await bridgeFetch("/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: String(id), model: brainModel() }) }).catch((e: Error) => e);
-    if (res instanceof Error || !res.ok) {
+    const res = pipe ? undefined : await bridgeFetch("/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: String(id), model: brainModel() }) }).catch((e: Error) => e);
+    if (res && (res instanceof Error || !res.ok)) {
       void ctx.close();
       callMic = false;
       if (session) session.type = "auto";
