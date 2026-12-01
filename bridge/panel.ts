@@ -77,9 +77,20 @@ const lives = new Map<string, Live>();
 const IDLE = 60_000;
 
 // The screen now. xterm parses in the background, and an empty write ends after the bytes before it.
+async function rowsOf(term: Terminal) {
+  await new Promise<void>((done) => term.write("", done));
+  return Array.from({ length: term.rows }, (_, i) => term.buffer.active.getLine(i)?.translateToString(true).trimEnd() ?? "");
+}
+// True when the rows of a screen show the prompt box.
+export const promptBox = (rows: string[]) => stateOf(rows.map((l) => l.trimEnd())) === "box";
+// A screen for the bytes of a terminal that is not a panel: typeIn in main.ts types a message into a session, and it
+// waits for the prompt box as this file knows it.
+export function watchScreen(cols: number, rows: number) {
+  const term = new Terminal({ cols, rows, scrollback: 0, allowProposedApi: true });
+  return { write: (bytes: Uint8Array) => term.write(bytes), box: async () => promptBox(await rowsOf(term)), end: () => term.dispose() };
+}
 async function snap(live: Live) {
-  await new Promise<void>((done) => live.term.write("", done));
-  const rows = Array.from({ length: live.term.rows }, (_, i) => live.term.buffer.active.getLine(i)?.translateToString(true).trimEnd() ?? "");
+  const rows = await rowsOf(live.term);
   const view = read(rows);
   return { state: stateOf(rows), view, key: JSON.stringify(view) };
 }
