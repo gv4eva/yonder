@@ -10,5 +10,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src", "bridge", "relay", "updates", "themes", "voice"]
+  "include": ["src", "bridge", "relay", "updates", "themes"]
 }

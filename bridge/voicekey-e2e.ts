@@ -48,8 +48,12 @@ try {
     if (up.every(Boolean)) break;
     await Bun.sleep(200);
   }
-  const check = async () => (await (await fetch(`http://127.0.0.1:${PORT}/token?check`)).json()) as { key: boolean; keys: string[] };
-  assert(!(await check()).keys.some((k: string) => k !== "pipecat"), "with an empty .env, /token?check gives no keys, only pipecat with uv");
+  // The speech to text models of the computer (Parakeet on a Mac that built it) are keys too, but not voice providers.
+  const check = async () => {
+    const d = (await (await fetch(`http://127.0.0.1:${PORT}/token?check`)).json()) as { key: boolean; keys: string[]; plugins?: Record<string, string> };
+    return { ...d, keys: d.keys.filter((k) => !["parakeet", "mac", "whisper"].includes(k)) };
+  };
+  assert((await check()).keys.length === 0, `with an empty .env and no voice plugin, /token?check gives no voice keys (${(await check()).keys})`);
 
   // The token requests of the phone reach the bridge through the relay, so the relay counts them.
   let tokens = 0;
@@ -119,10 +123,15 @@ try {
   await page("document.querySelector('.toast')?.click()");
 
   writeFileSync(join(CONFIG, ".env"), "XAI_API_KEY=xai-test\nOPENAI_API_KEY=sk-test\n");
-  // `pipecat` comes with uv on the computer, not with a key (voice/pipecat/).
-  const keys = (await check()).keys as string[];
-  const pipecat = keys.includes("pipecat");
-  assert(JSON.stringify(keys.filter((k) => k !== "pipecat")) === '["grok","openai"]', "with two keys, /token?check gives grok and openai");
+  // A voice plugin comes with its folder, not with a key (bridge/voice-plugins.ts). One that needs a program that the
+  // computer does not have is left out.
+  mkdirSync(join(CONFIG, "plugins/echo"), { recursive: true });
+  writeFileSync(join(CONFIG, "plugins/echo/voice.json"), JSON.stringify({ name: "Echo", start: ["true"], needs: ["true"] }));
+  mkdirSync(join(CONFIG, "plugins/absent"), { recursive: true });
+  writeFileSync(join(CONFIG, "plugins/absent/voice.json"), JSON.stringify({ name: "Absent", start: ["x"], needs: ["no-such-program-of-yonder"] }));
+  const checked = await check();
+  assert(JSON.stringify(checked.keys) === '["grok","openai","echo"]', `with two keys and a voice plugin, /token?check gives grok, openai and echo (${checked.keys})`);
+  assert(JSON.stringify(checked.plugins) === '{"echo":"Echo"}', "/token?check gives the name of each voice plugin");
   await until("!document.querySelector('.toast')", "the toast closes");
   await page(`document.querySelector('${call}').click()`);
   await until(() => tokens > 0, "with a key that is new since the last check, the tap asks the bridge for a token");
@@ -134,9 +143,16 @@ try {
   await click(".row.nav", "Voice");
   await until("!!document.querySelector('.seg.wide')", "Settings › Voice shows the Model row to a user with no account");
   const offered = (await page("[...document.querySelectorAll('.seg.wide button')].map((b) => b.textContent).join(',')")) as string;
-  assert(offered === (pipecat ? "Grok,OpenAI,Pipecat" : "Grok,OpenAI"), `the Model row offers only the providers with a key, and Pipecat with uv (${offered})`);
+  assert(offered === "Grok,OpenAI,Echo", `the Model row offers only the providers with a key, and the voice plugins (${offered})`);
   await page("document.querySelector('.seg.wide').scrollIntoView({ block: 'start' })");
   await shot("voice-settings.png");
+  // The Brain row is for the calls that the brain thinks for: a voice plugin and Claude, not Grok.
+  const brainRow = "[...document.querySelectorAll('.row span')].some((s) => s.textContent === 'Brain')";
+  assert(!(await page(brainRow)), "with Grok, the Voice settings have no Brain row");
+  await click(".seg.wide button", "Echo");
+  await until(brainRow, "with a voice plugin, the Voice settings show the Brain row");
+  assert((await page("localStorage.getItem('voiceProvider')")) === "echo", "a tap on the plugin makes it the voice of the next call");
+  await shot("voice-settings-plugin.png");
   console.log(`shots: ${SHOTS}`);
 } finally {
   clearTimeout(timer);

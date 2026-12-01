@@ -33,7 +33,7 @@ import { unb64 } from "../src/link";
 import { inTab, itemIn, itemOf, REF, runWith, siteFits, startVault, type Values } from "./vault";
 import { elevenToken, speak } from "./eleven";
 import { appTool, brainRoute, hangUp, startBrain } from "./brain";
-import { pipecatRoute } from "../voice/pipecat/bridge";
+import { voicePlugins, voiceRoute } from "./voice-plugins";
 import { addedCli, CLIS, type Found, grokLimits, inspect, locate, run, sessionOf, steps as runSteps, type Turn as CliTurn } from "./runtimes";
 import { hostTools, installTool, toolsInfo } from "./tools";
 import { answer, install as installRun, loginOf, logins, type SignIn, signedOut, signIn, stopLogin } from "./runtimes/logins";
@@ -8277,10 +8277,11 @@ Bun.serve({
         : await elevenToken(key, join(CONFIG, "elevenlabs.json"), tools, rate).then((d) => Response.json(d), (e) => Response.json({ error: (e as Error).message }, { status: 502 }));
     } else if (url.pathname === "/token") {
       // `?check`: the voice and speech to text providers whose key is in .env, for the pickers of the Settings and the
-      // call button (src/App.tsx). `key` is the xAI key alone, for a phone app from before `keys`.
+      // call button (src/App.tsx). `key` is the xAI key alone, for a phone app from before `keys`. Each voice plugin whose
+      // programs are on this computer is in `keys`, and `plugins` gives its name.
       // `?provider=openai`: a token for an OpenAI call, from the OPENAI_API_KEY of this Mac.
       res = url.searchParams.has("check")
-        ? Response.json({ key: !!dotenv("XAI_API_KEY"), keys: [...Object.entries(VOICE_KEYS).filter(([, name]) => dotenv(name)).map(([id]) => id), ...(hasParakeet() ? ["parakeet"] : []), ...(hasMacDictation() ? ["mac"] : []), ...(hasWhisper(String(config().speechModel ?? "")) ? ["whisper"] : []), ...(locate("uv") ? ["pipecat"] : [])] })
+        ? Response.json({ key: !!dotenv("XAI_API_KEY"), keys: [...Object.entries(VOICE_KEYS).filter(([, name]) => dotenv(name)).map(([id]) => id), ...(hasParakeet() ? ["parakeet"] : []), ...(hasMacDictation() ? ["mac"] : []), ...(hasWhisper(String(config().speechModel ?? "")) ? ["whisper"] : []), ...voicePlugins(PLUGINS).map((p) => p.id)], plugins: Object.fromEntries(voicePlugins(PLUGINS).map((p) => [p.id, p.name])) })
         : await token(url.searchParams.get("provider") === "openai");
     } else if (url.pathname === "/car") {
       res = Response.json(await car(url.searchParams.get("zone") ?? "", (url.searchParams.get("screen") ?? "car") as Screen));
@@ -8454,10 +8455,11 @@ Bun.serve({
         : await speak(key, text);
     } else if (url.pathname === "/brain") {
       // The brain of a Claude call (bridge/brain.ts): the app hears and speaks, and a Claude Code session decides.
-      res = await brainRoute(req, url, (call) => startBrain(CLAUDE, `http://127.0.0.1:${PORT}/mcp`, LATEST.sonnet, call, env, SUMMARIZER, readTalk()));
-    } else if (url.pathname === "/pipecat") {
-      // The Pipecat call (voice/pipecat/): the bridge starts the bot of the call and passes the sound to it and back.
-      res = await pipecatRoute(req, url, CONFIG, env, locate("uv"));
+      // The app can ask for haiku, sonnet or opus (Settings › Voice › Brain). Sonnet is the default.
+      res = await brainRoute(req, url, (call, model) => startBrain(CLAUDE, `http://127.0.0.1:${PORT}/mcp`, LATEST[model === "haiku" || model === "opus" ? model : "sonnet"], call, env, SUMMARIZER, readTalk()));
+    } else if (url.pathname === "/voice") {
+      // A call of a voice plugin (bridge/voice-plugins.ts): the bridge starts its program and passes the sound to it and back.
+      res = await voiceRoute(req, url, CONFIG, PLUGINS, env);
     } else if (url.pathname === "/image" && req.method === "POST") {
       // An image that the user pasted or dropped. The bridge picks the file name and returns the path.
       const ext = IMAGE_TYPES[req.headers.get("content-type") ?? ""];

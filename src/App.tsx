@@ -49,7 +49,7 @@ import { attach as attachApi, changed as apiChanged, ownerName, yonder } from ".
 import { ModBand, ModLines, ModPanes, type Mods } from "./Mods";
 import { OwnScreen } from "./OwnScreen";
 import TALK from "../bridge/talk.md?raw";
-import { bridgeToken, chime, hasVoiceKey, locate, log, openMic, pinProvider, PRICE_PER_MINUTE, setVoiceKeys, startCall, syncAudio, voiceProvider, type Call } from "./voice";
+import { bridgeToken, chime, hasVoiceKey, isVoicePlugin, locate, log, openMic, pinProvider, PRICE_PER_MINUTE, setVoiceKeys, startCall, syncAudio, voiceProvider, type Call } from "./voice";
 import { abilityNames, runAbility } from "./abilities";
 import { NewTaskHost } from "./NewTask";
 
@@ -430,6 +430,8 @@ export function App() {
   // needs no account, only the key of a voice provider on the computer (`keys` of /token?check of the bridge).
   const [account, setAccount] = useState(() => saved()?.account);
   const [voiceKeys, setVoiceKeysState] = useState<string[]>();
+  // The voice plugins of the computer, id and name (bridge/voice-plugins.ts).
+  const [voicePlugins, setVoicePlugins] = useState<Record<string, string>>({});
   const [signingIn, setSigningIn] = useState<false | "signup" | "login">(false);
   const [picking, setPicking] = useState(false);
   useEffect(() => {
@@ -1453,24 +1455,25 @@ export function App() {
   const checkKey = () =>
     yonder.ownKey().then((d) => {
       const k = d.keys ?? ((d.key ?? !!d.value) ? ["grok"] : []);
-      setVoiceKeys(k);
+      setVoiceKeys(k, d.plugins);
       setVoiceKeysState(k);
+      setVoicePlugins(d.plugins ?? {});
     }, () => {});
   useEffect(() => {
     if (online) checkKey();
   }, [online]);
 
-  // `macPipecat`: the test call button of a super user on the Mac, which always starts a Pipecat call (macCall).
-  async function toggleCall(macPipecat = false) {
+  // `macPlugin`: the test call button of a super user on the Mac, which always starts a call of a voice plugin (macCall).
+  async function toggleCall(macPlugin = "") {
     if (callRef.current) return callRef.current.hangUp();
     // Calls are only on the phone. On a computer, the call key, the menu bar icon and yonder.call.start start nothing.
     // Only the test call button of a super user starts a call there.
-    if (phase !== "idle" || (!phone && !macPipecat)) return;
+    if (phase !== "idle" || (!phone && !macPlugin)) return;
     if (playground) return setError("The demo has no calls.");
     if (unpaired) return setLinking(true);
     // A call needs the key of its provider in the .env of the computer, with no account. The key can be new since the
     // last check, and a tap can come before the first check answers, so then the app asks the bridge again first.
-    const pick = () => (macPipecat ? "pipecat" : voiceProvider());
+    const pick = () => macPlugin || voiceProvider();
     if ((!voiceKeys || !hasVoiceKey(pick())) && (await checkKey(), !hasVoiceKey(pick()))) return setError(NO_KEY);
     const provider = pick();
     setPhase("connecting");
@@ -1485,7 +1488,7 @@ export function App() {
     try {
       // startCall gets the URL of an ElevenLabs call itself, because the bridge needs the tools and the audio rate for it.
       // A Claude call needs no token: it has no socket (src/brain.ts).
-      const secret = provider === "elevenlabs" || provider === "claude" || provider === "pipecat" ? { value: "" } : await bridgeToken(provider);
+      const secret = provider === "elevenlabs" || provider === "claude" || isVoicePlugin(provider) ? { value: "" } : await bridgeToken(provider);
       const [tools, projectList, workerList] = await Promise.all([
         listTools(),
         yonder.projects.list(),
@@ -2958,10 +2961,10 @@ export function App() {
   // A computer has no call button: calls are only on the phone. Its call row shows only an update that waits. A call
   // needs no account, so each paired phone has the call button.
   const noCall = phase === "idle" && !upgrade && !phone;
-  // The exception: a super user with uv on the computer gets a phone button at the top right of the Mac, which starts a
-  // Pipecat call, to test the Pipecat pipeline (voice/pipecat/). The list of keys must be loaded: hasVoiceKey says yes
-  // before it is.
-  const macCall = !phone && phase === "idle" && !talkView && superuser() && !!voiceKeys?.includes("pipecat");
+  // The exception: a super user with a voice plugin on the computer gets a phone button at the top right of the Mac,
+  // which starts a call of that plugin, to test it (bridge/voice-plugins.ts). Pipecat comes first when the computer has it.
+  const macPlugin = voicePlugins.pipecat ? "pipecat" : (Object.keys(voicePlugins)[0] ?? "");
+  const macCall = !phone && phase === "idle" && !talkView && superuser() && !!macPlugin;
   const idleLabel = unpaired ? "Pair your computer" : copy("call", "Start call");
   // On a paired phone, "Start call" is the small phone button over the tab bar, at the left of New chat, in each style.
   // The call row then shows only a call that is on. A phone with no pairing keeps its one large button, as the first step.
@@ -3158,7 +3161,7 @@ export function App() {
           {/* A new agent without a call: it opens on the Agents tab, and the user says the task. The Free plan has
               no calls, so the + button lets the user start agents without the voice. The button shows a
               microphone, because the user talks to start the agent. */}
-          {macCall && <button className="icon" onClick={() => toggleCall(true)} disabled={!online} title="Pipecat call" aria-label="Start a Pipecat call"><Icon name="phone" /></button>}
+          {macCall && <button className="icon" onClick={() => toggleCall(macPlugin)} disabled={!online} title={`${voicePlugins[macPlugin]} call`} aria-label={`Start a ${voicePlugins[macPlugin]} call`}><Icon name="phone" /></button>}
           {!phone && !talkView && <button className="icon" onClick={() => newAgent(true)} disabled={!online} title="New chat" aria-label="New chat"><Icon name="message" /></button>}
           {!phone && !talkView && <button className="icon" onClick={() => newAgent()} disabled={!online} title={`New ${word.one}`} aria-label={`New ${word.one}`}><Icon name="mic" /></button>}
           {/* The main screen has no paper clip. A file goes with a message, so a paper clip is only in a conversation and

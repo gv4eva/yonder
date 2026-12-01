@@ -294,7 +294,7 @@ export const yonder = {
   // The word of the user for an agent (`agentName` in config.json). {} from an older bridge.
   agentName: () => bridgeFetch("/agent-name").then((r) => (r.status === 404 ? {} : r.json())),
   // `key`: the computer has its own xAI key. An older bridge answers with a token (`value`), which also means a key.
-  ownKey: (): Promise<{ key?: boolean; keys?: string[]; value?: string }> => bridgeFetch("/token?check").then((r) => (r.ok ? r.json() : {})),
+  ownKey: (): Promise<{ key?: boolean; keys?: string[]; plugins?: Record<string, string>; value?: string }> => bridgeFetch("/token?check").then((r) => (r.ok ? r.json() : {})),
   // The relay of the computer, with its paired `phones`.
   relay: () => bridgeFetch("/relay").then((r) => r.json()),
   // The rules of the talk of the voice agent (bridge/talk.md, or the copy of the user), as `text`.

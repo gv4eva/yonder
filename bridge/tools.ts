@@ -22,7 +22,8 @@ type Tool = {
   about: string;
   url: string; // The page of the tool, under its row.
   bins: string[];
-  marker?: string; // A tool that is a folder, not a CLI: a file in the folder that shows that it is there. Then `bins` is empty.
+  marker?: string | (() => string); // A tool that is a folder, not a CLI: a file in the folder that shows that it is there. Then `bins` is empty.
+  project?: boolean; // The folder of the tool becomes a project after the install.
   models?: string[]; // A tool that needs a model file next to its CLI: it is there only when one of these files is.
   // The skills that teach agents the tool: folders in the plugin of the tool, or in ~/.claude/skills when the user has
   // an own copy there. Any one of them counts. None: no skill.
@@ -54,6 +55,9 @@ const KOKORO_FILES = "https://github.com/nazdridoy/kokoro-tts/releases/download/
 // MODELS. A model that another app downloaded counts too. A phone that picks Whisper sends its sound to this computer.
 // shortcut: the 5 minutes of `installTool` can end a slow download; the next tap starts it again.
 const WHISPER_MODEL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin";
+// Pipecat: the first voice plugin (bridge/voice-plugins.ts), from its own repository into the plugins of Yonder. uv
+// installs its Python packages (about 200 MB) at once, so the first call does not wait for them.
+const PIPECAT_ZIP = "https://github.com/heyyonder/pipecat-yonder/archive/refs/heads/main.tar.gz";
 export const TOOLS: Tool[] = [
   {
     id: "browser-harness",
@@ -119,17 +123,31 @@ export const TOOLS: Tool[] = [
     url: "https://github.com/heyyonder/the-mind",
     bins: [],
     marker: join(MIND, "MIND.md"),
+    project: true,
     skills: [],
     install: {
       sh: `[ -e '${MIND}' ] && { echo 'There is a folder at ${MIND} already' >&2; exit 1; }; t=$(mktemp -d) && curl -fsSL ${MIND_ZIP}.tar.gz | tar -xz -C "$t" && mv "$t/the-mind-main" '${MIND}' && (git -C '${MIND}' init -q 2>/dev/null || true)`,
       win: `if (Test-Path '${MIND}') { throw 'There is a folder at ${MIND} already' }; $t = Join-Path $env:TEMP "the-mind-$(Get-Random)"; iwr ${MIND_ZIP}.zip -OutFile "$t.zip"; Expand-Archive -Force "$t.zip" $t; Move-Item "$t\\the-mind-main" '${MIND}'; git -C '${MIND}' init -q`,
     },
   },
+  {
+    id: "pipecat",
+    name: "Pipecat",
+    about: "Voice calls with speech on this computer: Parakeet hears, Kokoro speaks",
+    url: "https://github.com/heyyonder/pipecat-yonder",
+    bins: [],
+    marker: () => join(PLUGINS, "pipecat", "voice.json"),
+    skills: [],
+    install: {
+      sh: `d="$YONDER_PLUGINS/pipecat"; [ -e "$d" ] && { echo "There is a folder at $d already" >&2; exit 1; }; command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh; t=$(mktemp -d) && curl -fsSL ${PIPECAT_ZIP} | tar -xz -C "$t" && mkdir -p "$YONDER_PLUGINS" && mv "$t/pipecat-yonder-main" "$d" && "$(command -v uv || echo "$HOME/.local/bin/uv")" sync --frozen --project "$d"`,
+    },
+  },
 ];
 
 const shown = () => TOOLS.filter((t) => !WINDOWS || t.install.win);
+const markerOf = (t: Tool) => (typeof t.marker === "function" ? t.marker() : t.marker);
 const path = (t: Tool) =>
-  t.marker ? (existsSync(t.marker) ? dirname(t.marker) : undefined) : t.models && !t.models.some((m) => existsSync(m)) ? undefined : t.bins.map(locate).find(Boolean);
+  t.marker ? (existsSync(markerOf(t)!) ? dirname(markerOf(t)!) : undefined) : t.models && !t.models.some((m) => existsSync(m)) ? undefined : t.bins.map(locate).find(Boolean);
 const skilled = (t: Tool) =>
   !t.skills.length || t.skills.some((s) => existsSync(join(PLUGINS, t.id, "skills", s, "SKILL.md")) || existsSync(join(HOME, ".claude/skills", s, "SKILL.md")));
 
@@ -204,12 +222,12 @@ export function installTool(id: string, env: Record<string, string | undefined>,
         if (t.text) mkdirSync(join(PLUGINS, id, "skills", id), { recursive: true }), writeFileSync(join(PLUGINS, id, "skills", id, "SKILL.md"), t.text);
         if (t.skills.length) manifest(PLUGINS, id);
         // The template of The Mind has its skills in its own folder.
-        if (t.marker && MOVE) adoptTools(PLUGINS);
+        if (t.project && MOVE) adoptTools(PLUGINS);
       } catch (e) {
         err = (e as Error).message;
       }
     if (code !== 0 || !path(t) || !skilled(t)) errors[id] = (err.trim() || out.trim()).split("\n").pop()?.slice(-200) || `Exit ${code}`;
-    else if (t.marker) added?.(path(t)!);
+    else if (t.project) added?.(path(t)!);
     busy.delete(id);
   });
 }

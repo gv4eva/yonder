@@ -1,26 +1,26 @@
-// The app side of the Pipecat call (voice/pipecat/README.md). The app sends the sound of the microphone to the bridge
-// (POST /pipecat), and the bot of the call hears it, finds the end of each turn, asks the brain and speaks with Kokoro.
-// The app plays the sound of the bot (GET /pipecat) and does the tools of the screen, as in the Claude call
+// The app side of the call of a voice plugin (bridge/voice-plugins.ts). The app sends the sound of the microphone to the
+// bridge (POST /voice), and the program of the plugin hears it, finds the end of each turn, asks the brain and speaks.
+// The app plays the sound of the program (GET /voice) and does the tools of the screen, as in the Claude call
 // (src/brain.ts). It has the same parts as brainCall, so src/voice.ts uses the two in the same way.
-import type { BrainEvent } from "../../src/brain";
-import { downsample, join } from "../../src/pcm";
+import type { BrainEvent } from "./brain";
+import { downsample, join } from "./pcm";
 
-// An event of GET /pipecat: the sound of the bot (PCM16 at 24 kHz, base64), "interrupt" when the user speaks over the
+// An event of GET /voice: the sound of the bot (PCM16 at 24 kHz, base64), "interrupt" when the user speaks over the
 // bot, "heard" with the words of a turn of the user, "hangup" after the last sound of a call that the brain ended,
 // "error", or an event of the brain (bridge/brain.ts).
-export type PipecatEvent = { n: number; type: BrainEvent["type"] | "audio" | "interrupt" | "heard" | "hangup" | "error"; text?: string; audio?: string };
-export type PipecatIO = {
+export type PluginEvent = { n: number; type: BrainEvent["type"] | "audio" | "interrupt" | "heard" | "hangup" | "error"; text?: string; audio?: string };
+export type PluginIO = {
   rate: number; // The rate of the frames of the microphone.
-  send(pcm: Int16Array<ArrayBuffer>): Promise<unknown>; // POST /pipecat with 100 ms of sound, PCM16 at 16 kHz.
-  poll(after: number): Promise<PipecatEvent[]>; // GET /pipecat
-  tell(text: string): void; // A note of the app (POST /pipecat with note). The bot gives it to the brain in a pause.
-  end(): void; // POST /pipecat with end.
+  send(pcm: Int16Array<ArrayBuffer>): Promise<unknown>; // POST /voice with 100 ms of sound, PCM16 at 16 kHz.
+  poll(after: number): Promise<PluginEvent[]>; // GET /voice
+  tell(text: string): void; // A note of the app (POST /voice with note). The plugin gives it to the brain in a pause.
+  end(): void; // POST /voice with end.
   play(pcm: ArrayBuffer): void;
   hush(): void;
   playing(): boolean;
   heard(text: string): void;
   spoke(text: string): void;
-  note(event: PipecatEvent): void;
+  note(event: PluginEvent): void;
   log(text: string): void;
   app(name: string, input: Record<string, string>): void;
   hangUp(): void;
@@ -34,7 +34,7 @@ const PART = 1600; // 100 ms at 16 kHz.
 
 const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
 
-export function pipecatCall(io: PipecatIO) {
+export function pluginCall(io: PluginIO) {
   let live = true;
   let parts: Int16Array[] = [];
   let size = 0;
@@ -44,7 +44,7 @@ export function pipecatCall(io: PipecatIO) {
   void (async () => {
     let after = 0;
     while (live) {
-      const events = await io.poll(after).catch((e: Error) => (io.log(`poll failed: ${e.message}`), new Promise<PipecatEvent[]>((r) => setTimeout(() => r([]), 1000))));
+      const events = await io.poll(after).catch((e: Error) => (io.log(`poll failed: ${e.message}`), new Promise<PluginEvent[]>((r) => setTimeout(() => r([]), 1000))));
       for (const e of events) {
         after = Math.max(after, e.n);
         if (!live) break;
@@ -53,7 +53,7 @@ export function pipecatCall(io: PipecatIO) {
         else if (e.type === "heard") io.heard(e.text!);
         else if (e.type === "error") (live = false), io.fail(`The call ended: ${e.text}`);
         // end_call of the brain: the bot sent its last sound, and the call ends when it played. The bot stops, so the
-        // polls stop too. Else the next poll got "This Pipecat call has ended." and ended the call with an error (YONDER-1K).
+        // polls stop too. Else the next poll got "This call has ended." and ended the call with an error (YONDER-1K).
         else if (e.type === "hangup") (live = false), io.hangUp();
         else {
           io.note(e);

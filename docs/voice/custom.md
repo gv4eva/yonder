@@ -2,7 +2,9 @@
 
 The bridge is an MCP server. So any voice agent that can call MCP tools
 can be the voice of Yonder: a local model on your laptop, a framework such
-as Pipecat or LiveKit, or a voice app that you write.
+as Pipecat or LiveKit, or a voice app that you write. To use it for the
+call button of the phone, make it a
+[voice plugin](../../plugins/README.md#voice-plugins).
 
 ## Connect it
 

@@ -12,7 +12,7 @@ Each file has the same form: where the code is, then one bullet for each decisio
 - [architecture](architecture.md): Architecture. Why Grok talks to the workers through the bridge, with no session
   between them.
 - [voice-agent](voice-agent.md): Voice agent (Grok). The realtime call, the voice and its volume, the other voice
-  models, the Claude and Pipecat calls, and how Grok uses the tools.
+  models, the Claude call, the voice plugins, and how Grok uses the tools.
 - [bridge](bridge.md): Bridge. The MCP server that starts the workers: its tools, its port, the grants of macOS and
   two OS users on one computer.
 - [workers](workers.md): Workers. The Claude Code sessions, the agents in other CLIs, herdr-core, profiles, people, schedules,
