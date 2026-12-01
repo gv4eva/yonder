@@ -59,7 +59,7 @@ fn main() {
     #[cfg(debug_assertions)]
     let builder = builder.plugin(tauri_plugin_mcp_bridge::init_with_config(tauri_plugin_mcp_bridge::Config::localhost_only()));
     builder
-        .invoke_handler(tauri::generate_handler![set_call_live, set_mic, set_audio, call_level, set_wake, set_keys, set_menu_keys, auth_sheet, check_update, install_update, opened, owner_check, bridge_port])
+        .invoke_handler(tauri::generate_handler![set_call_live, set_mic, set_audio, call_level, set_wake, set_keys, set_sounds, set_menu_keys, auth_sheet, check_update, install_update, opened, owner_check, bridge_port])
         .setup(|app| {
             start_bridge();
             if std::env::args().any(|a| a == "--hidden") {
@@ -393,6 +393,8 @@ struct Wake {
     /// The microphone of the settings by name, and the one that the running helper got. A change starts the helper again.
     mic: String,
     using: String,
+    /// The line of the sounds of the notch from the window (set_sounds). Each helper that starts gets it.
+    sounds: String,
 }
 
 static WAKE: Mutex<Wake> = Mutex::new(Wake {
@@ -411,6 +413,7 @@ static WAKE: Mutex<Wake> = Mutex::new(Wake {
     open_at: None,
     mic: String::new(),
     using: String::new(),
+    sounds: String::new(),
 });
 
 /// A key of the settings: the key code, and the flags that go with it. For a modifier key alone (KEYS) the flags are the
@@ -530,6 +533,20 @@ fn set_keys(notch: String, call: String, note: Option<String>) {
         wake.call = key(call);
         wake.note = key(note.unwrap_or_default());
         sync_wake(&mut wake);
+    }
+}
+
+/// The sounds of the notch from the choice of the window (nativeSounds in src/bridge.ts): "start=<path> call-start=<path>
+/// call-end=<path>", where a path is a file of the bridge, /sounds/<pack>/<file>, or "off". The helper gets it as one
+/// line, now and after each start (sync_wake).
+#[tauri::command]
+fn set_sounds(line: String) {
+    if let Ok(mut wake) = WAKE.lock() {
+        wake.sounds = format!("sounds {}\n", line.replace('\n', " "));
+        let sounds = wake.sounds.clone();
+        if let Some(stdin) = wake.stdin.as_mut() {
+            let _ = stdin.write_all(sounds.as_bytes());
+        }
     }
 }
 
@@ -674,6 +691,10 @@ fn sync_wake(wake: &mut Wake) {
                     HELPER_MIC.store(false, Ordering::SeqCst);
                 });
                 wake.stdin = child.stdin.take();
+                let sounds = wake.sounds.clone();
+                if let Some(stdin) = wake.stdin.as_mut() {
+                    let _ = stdin.write_all(sounds.as_bytes());
+                }
                 wake.child = Some(child);
                 wake.listening = listen;
                 wake.using = wake.mic.clone();

@@ -33,7 +33,9 @@
       "app"
     ],
     "resources": {
-      "../public/whoosh.m4a": "whoosh.m4a"
+      "../public/sounds/yonder/whoosh.wav": "sounds/yonder/whoosh.wav",
+      "../public/sounds/yonder/chime-up.wav": "sounds/yonder/chime-up.wav",
+      "../public/sounds/yonder/chime-down.wav": "sounds/yonder/chime-down.wav"
     },
     "externalBin": [
       "binaries/yonder-wake",

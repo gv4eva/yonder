@@ -8,11 +8,14 @@
 //   -30 dB), for a page from before `db`. `notes` are the events of the audio since the last poll, for call.log.
 // - stop: ends the sound. `done` comes with the last words.
 // - cancel: stops at once.
+// - chime <file>: the start tone of the next start, the pack of `call-start`: a file in Library/Sounds (save_sound in
+//   ios/src/lib.rs), or "off" for none. The page sends it before each start. An app from before it takes the word as a
+//   cancel, which does nothing before a start, and plays its own tone.
 // Rust calls it off the main thread, so a start can wait for the permissions.
 // From iOS 26 SpeechAnalyzer makes the words. It works only on the iPhone, so iOS asks only for the microphone, not for
 // speech recognition. The prompt of SFSpeechRecognizer says that the speech goes to Apple, also when it stays on the
 // iPhone. Before iOS 26, or with no model for the language, SFSpeechRecognizer makes the words.
-// The page plays no sound during the dictation: the start chime plays in the engine here. A chime of the page stops
+// The page plays no sound during the dictation: the start chime of the pack of `call-start` plays in the engine here. A chime of the page stops
 // the sound of the microphone after it.
 import AVFoundation
 import Speech
@@ -44,12 +47,17 @@ private var notes: [String] = []
 private var feed: ((AVAudioPCMBuffer) -> Void)?
 private var finishAnalysis: ((Bool) -> Void)?
 private var dictations = 0
+// The word of the last "chime": nil plays the tone of the built-in pack (`chime`).
+private var chimeFile: String?
 
 @_cdecl("yonder_dictation")
 public func yonderDictation(_ op: UnsafePointer<CChar>, _ out: UnsafeMutablePointer<CChar>, _ size: Int) {
     switch String(cString: op) {
     case "start": give(start(), out, size)
     case "poll": give(poll(), out, size)
+    case let op where op.hasPrefix("chime "):
+        lock.withLock { chimeFile = String(op.dropFirst(6)) }
+        give("", out, size)
     case "stop":
         end(cancel: false)
         give("", out, size)
@@ -117,9 +125,11 @@ private func start() -> String {
         Thread.sleep(forTimeInterval: 0.1)
         sound = AVAudioEngine()
     }
+    // The player takes the format of the tone, because a buffer of another format stops the app.
+    let tone = startTone()
     let player = AVAudioPlayerNode()
     sound.attach(player)
-    sound.connect(player, to: sound.mainMixerNode, format: chimeFormat)
+    sound.connect(player, to: sound.mainMixerNode, format: tone?.format ?? chimeFormat)
     let first = lock.withLock { () -> SFSpeechAudioBufferRecognitionRequest? in
         (recognizer, engine, said, now, level, peak, lastDb, buffers, stopping, done, failure) = (made, sound, "", "", 0, nil, -100, 0, false, false, "")
         return made == nil ? nil : fresh()
@@ -132,8 +142,10 @@ private func start() -> String {
         end(cancel: true)
         return "the microphone did not start: \(error.localizedDescription)"
     }
-    player.scheduleBuffer(chime)
-    player.play()
+    if let tone {
+        player.scheduleBuffer(tone)
+        player.play()
+    }
     note("\(made.map { "SFSpeechRecognizer, on device \($0.supportsOnDeviceRecognition)" } ?? "SpeechAnalyzer"), \(session.currentRoute.inputs.first?.portName ?? "no input") at \(Int(session.sampleRate)) Hz")
     // AirPods that connect, or a sound of another app or of WebKit, can stop the engine. It starts again.
     let center = NotificationCenter.default
@@ -188,7 +200,8 @@ private func tap(_ sound: AVAudioEngine) -> Bool {
     return true
 }
 
-// The start chime of `chime` in src/voice.ts: 660 Hz, then 880 Hz after 90 ms, at 0.2, and a fade from 180 to 400 ms.
+// The start tone of the built-in pack (public/sounds/yonder/chime-up.wav, bridge/render-sounds.ts): 660 Hz, then 880 Hz
+// after 90 ms, at 0.2, and a fade from 180 to 400 ms. An older page sends no choice, and Swift has no file of the page.
 private let chimeFormat = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
 private let chime: AVAudioPCMBuffer = {
     let rate = chimeFormat.sampleRate
@@ -204,6 +217,18 @@ private let chime: AVAudioPCMBuffer = {
     }
     return buffer
 }()
+
+// The start tone of the choice: nil for "off", the file of the pack, or `chime` when there is no choice or no such file.
+private func startTone() -> AVAudioPCMBuffer? {
+    guard let name = lock.withLock({ chimeFile }), !name.contains("/") else { return chime }
+    if name == "off" { return nil }
+    let url = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("Sounds").appendingPathComponent(name)
+    guard let file = try? AVAudioFile(forReading: url),
+          let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+          (try? file.read(into: buffer)) != nil
+    else { return chime }
+    return buffer
+}
 
 // Starts SpeechAnalyzer for the dictation `mine`, and sets `feed` and `finishAnalysis`. Gives nil, or why it cannot.
 // The first time for a language, iOS downloads the model, and the start waits for it.

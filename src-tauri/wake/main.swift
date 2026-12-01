@@ -323,7 +323,7 @@ final class Notch: ObservableObject {
         words = ""
         error = ""
         show()
-        chime(true)
+        play("call-start")
         // Nothing heard in 8 s: a "yonder" in other words woke it, so the notch closes again. A voice note listens until
         // the second tap.
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
@@ -348,8 +348,8 @@ final class Notch: ObservableObject {
         guard let d = dictation else { return }
         if note { return paste(d) }
         let seen = words
-        // The whoosh of an agent that leaves. A send with no words sounds as the X.
-        seen.isEmpty ? chime(false) : whoosh()
+        // The sound of an agent that leaves (`start`). A send with no words sounds as the X.
+        play(seen.isEmpty ? "call-end" : "start")
         end()
         d.finish { text in
             // The last text is of the better model. When it is empty, the words that the user saw go.
@@ -370,7 +370,7 @@ final class Notch: ObservableObject {
     private func paste(_ d: Dictation) {
         let seen = words
         let into = self.into
-        chime(false)
+        play("call-end")
         end()
         d.finish { text in
             let words = (text.isEmpty ? seen : text).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -382,7 +382,7 @@ final class Notch: ObservableObject {
     func cancel() {
         guard let d = dictation else { return close() }
         d.cancel()
-        chime(false)
+        play("call-end")
         end()
     }
 
@@ -800,53 +800,56 @@ func ring(_ time: Double, _ voice: Double, _ out: Double, _ drift: Double) -> Pa
     return path
 }
 
-// The sound of an agent that leaves the notch: a soft, quick swish (public/whoosh.m4a, Mixkit sound 3220, softened), as
-// the paper airplane of the Spark mail app. `resources` of tauri.conf.json puts it in Contents/Resources of the app, and a helper
-// in src-tauri/binaries finds it in the repository.
-let whooshFile = [
-    Bundle.main.url(forResource: "whoosh", withExtension: "m4a"),
-    URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent().appendingPathComponent("../../public/whoosh.m4a"),
-].compactMap { $0 }.first { FileManager.default.fileExists(atPath: $0.path) }
-// The player loads the file once at the start, so the whoosh starts at the send. The file has no silence at its start.
-let whooshPlayer: AVAudioPlayer? = {
-    let p = whooshFile.flatMap { try? AVAudioPlayer(contentsOf: $0) }
-    p?.prepareToPlay()
-    return p
-}()
-func whoosh() {
-    whooshPlayer?.currentTime = 0
-    whooshPlayer?.play()
-}
+// YONDER_BRIDGE: the address of the bridge of this user, from the app (sync_wake in main.rs). It is not always port 7787.
+let bridge = ProcessInfo.processInfo.environment["YONDER_BRIDGE"] ?? "http://127.0.0.1:7787"
 
-// The chimes of the dictation of the app (chime in src/voice.ts): up when the notch listens, down when it stops. Two
-// notes of 0.09 s, a hold, then a fade to 0.4 s.
-var player: AVAudioPlayer?
-func chime(_ up: Bool) {
-    let rate = 44100
-    var samples = [Int16](repeating: 0, count: rate * 2 / 5)
-    var phase = 0.0
-    for i in samples.indices {
-        let t = Double(i) / Double(rate)
-        phase += 2 * .pi * ((t < 0.09) == up ? 660 : 880) / Double(rate)
-        let gain = t < 0.18 ? 0.2 : 0.2 * pow(0.0001 / 0.2, (t - 0.18) / 0.22)
-        samples[i] = Int16(sin(phase) * gain * 32767)
+// The sounds of the notch: `start` when an agent leaves, and `call-start` and `call-end` for the chimes of the dictation,
+// as in the window. Each plays the file of the pack of the choice of the window, or nothing for Off: the app gives the
+// line "sounds start=<path> call-start=<path> call-end=<path>" (nativeSounds in src/bridge.ts). Until the line, and for
+// a file that does not load, each plays the file of the built-in pack. `resources` of tauri.conf.json puts that pack in
+// Contents/Resources/sounds of the app, and a helper in src-tauri/binaries finds it in public/sounds of the repository.
+// The file of another pack comes from the bridge.
+let builtin = [
+    Bundle.main.resourceURL?.appendingPathComponent("sounds"),
+    URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent().appendingPathComponent("../../public/sounds"),
+].compactMap { $0 }.first { FileManager.default.fileExists(atPath: $0.appendingPathComponent("yonder").path) }
+let defaultSounds = ["start": "/sounds/yonder/whoosh.wav", "call-start": "/sounds/yonder/chime-up.wav", "call-end": "/sounds/yonder/chime-down.wav"]
+// Each player loads its file when the choice comes, so the sound starts at once. The files have no silence at their start.
+var players: [String: AVAudioPlayer] = [:]
+// The last path of each event, so a file that comes late does not replace a newer choice.
+var wanted: [String: String] = [:]
+func loadSound(_ event: String, _ path: String) {
+    guard let fallback = defaultSounds[event] else { return }
+    wanted[event] = path
+    if path == "off" {
+        players[event] = nil
+        return
     }
-    // A WAV file in memory: PCM16, one channel.
-    var wav = Data()
-    func put(_ text: String) { wav.append(text.data(using: .ascii)!) }
-    func put<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { wav.append(contentsOf: $0) } }
-    put("RIFF"); put(UInt32(36 + samples.count * 2)); put("WAVEfmt "); put(UInt32(16)); put(UInt16(1)); put(UInt16(1))
-    put(UInt32(rate)); put(UInt32(rate * 2)); put(UInt16(2)); put(UInt16(16)); put("data"); put(UInt32(samples.count * 2))
-    samples.withUnsafeBytes { wav.append(contentsOf: $0) }
-    player = try? AVAudioPlayer(data: wav)
-    player?.play()
+    guard path.range(of: #"^/sounds/[a-z0-9-]+/[a-z0-9-]{1,40}\.wav$"#, options: .regularExpression) != nil else { return loadSound(event, fallback) }
+    let use = { (data: Data?) in
+        guard wanted[event] == path else { return }
+        guard let player = data.flatMap({ try? AVAudioPlayer(data: $0) }) else {
+            if path != fallback { loadSound(event, fallback) }
+            return
+        }
+        player.prepareToPlay()
+        players[event] = player
+    }
+    if let builtin, let data = try? Data(contentsOf: builtin.appendingPathComponent(String(path.dropFirst("/sounds/".count)))) { return use(data) }
+    URLSession.shared.dataTask(with: URL(string: bridge + path)!) { data, response, _ in
+        let ok = (response as? HTTPURLResponse)?.statusCode == 200
+        DispatchQueue.main.async { use(ok ? data : nil) }
+    }.resume()
+}
+for (event, path) in defaultSounds { loadSound(event, path) }
+func play(_ event: String) {
+    players[event]?.currentTime = 0
+    players[event]?.play()
 }
 
 // Starts the agent through the bridge, as the New agent view of the app does (start_worker). With no project, the
 // bridge picks the project from the task. `done` gets nil, or why it failed.
 func startAgent(_ prompt: String, done: @escaping (String?) -> Void) {
-    // YONDER_BRIDGE: the address of the bridge of this user, from the app (sync_wake in main.rs). It is not always port 7787.
-    let bridge = ProcessInfo.processInfo.environment["YONDER_BRIDGE"] ?? "http://127.0.0.1:7787"
     var post = URLRequest(url: URL(string: "\(bridge)/mcp")!, timeoutInterval: 120)
     post.httpMethod = "POST"
     post.setValue("application/json", forHTTPHeaderField: "content-type")
@@ -905,6 +908,11 @@ if CommandLine.arguments.contains("--demo-note") {
                 case "call": notch.callStarted(since: value > 0 ? Date(timeIntervalSince1970: value / 1000) : nil)
                 case "end": notch.callEnded()
                 case "level": notch.level = value
+                case "sounds":
+                    for pair in words.dropFirst() {
+                        let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
+                        if parts.count == 2 { loadSound(parts[0], parts[1]) }
+                    }
                 default: break
                 }
             }

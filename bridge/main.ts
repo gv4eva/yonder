@@ -50,7 +50,7 @@ import { check as checkScreen, DEFAULT as DEFAULT_SCREEN, fork as forkScreen, re
 import { syncer } from "./sync";
 import * as People from "./people";
 import * as market from "./marketplace";
-import { BUILTIN as SOUND_PACKS, EVENTS, fileFor, packInUse, type SoundEvent, usePack } from "../src/sounds";
+import { BUILTIN as SOUND_PACKS, EVENTS, fileFor, packFor, packInUse, phoneSound, type SoundEvent, usePack } from "../src/sounds";
 import { check as checkLink, isIssueLink, isLink, issue as issueOf, parse as parseLink, prune as pruneNonces } from "./link";
 import { type AgentName, callName, type Naming, prOf, stripNoun, swap, voiceRef } from "../src/names";
 // The compiled bridge of a downloaded app carries a copy of the README, the FAQ and the user manual (manual.ts) for
@@ -1006,10 +1006,18 @@ Start-Sleep 120`,
 let hereUntil = 0;
 // `w`: the task of the push, so that it goes only to the phones of its owner (docs/wiki/workers.md). The user at the computer
 // is the main person, so a push of a task of another person still goes then.
-const push = (title: string, body: string, w?: { owner?: string }) => {
+// `finished`: the push of an agent that finished, which plays the sound of `finish` (finishSound).
+const push = (title: string, body: string, w?: { owner?: string }, finished = false) => {
   const to = w && phonesOf(w.owner);
   if (Date.now() < hereUntil && (!to || People.ownerOf(people(), w!.owner) === People.mainOf(people()))) return;
-  void relay?.push(title, body, to);
+  void relay?.push(title, body, to, finished ? finishSound() : undefined);
+};
+// The sound of the push of a finished agent: the file of the pack of `finish` in phone.json, which the phone saved in
+// Library/Sounds (saveSounds in src/bridge.ts). With `finish` Off, the default, the push names no file and keeps the
+// default sound of the phone. A phone that did not save the file plays the default sound too.
+const finishSound = () => {
+  const pack = packFor("finish", soundValue("sound.finish"), [...Object.values(SOUND_PACKS), ...market.packs(SOUNDS)]);
+  return pack && phoneSound(pack, "finish");
 };
 // A call is live until this time: the /awake pings of the phone and of the window on Omarchy. The bar shows it (/status).
 let callUntil = 0;
@@ -2195,7 +2203,7 @@ async function settle(w: Worker, status: Status, last: { text: string; activity:
     // An agent that stops (done, failed or waiting on the user) sends a push to the phones, unless its queue starts the next
     // turn at once. An agent that must close when done sends its own push (closeItself).
     const tried = w.tries ? ` after ${w.tries} ${w.tries === 1 ? "retry" : "retries"}` : "";
-    if (status !== "closed" && status !== "running" && !w.queue?.length && !closing) push(pushTitle(w), `${status === "failed" || bad ? `Failed${tried}: ` : status === "waiting" ? "Waits for you: " : ""}${endOf(w.result)}`, w);
+    if (status !== "closed" && status !== "running" && !w.queue?.length && !closing) push(pushTitle(w), `${status === "failed" || bad ? `Failed${tried}: ` : status === "waiting" ? "Waits for you: " : ""}${endOf(w.result)}`, w, status !== "waiting");
   }
   // A Claude Code agent that worked in another project moves there when its turn ends, as move_worker does.
   if (w.status === "running" && status === "done" && !w.cli && !w.kind && w.sessionId) {
@@ -2244,7 +2252,7 @@ async function closeItself(w: Worker, failed?: boolean) {
     last = { tool: "close_worker", to: "closed", before: [{ w, was: { ...w, closedItself: undefined } }] };
     await closeOne(w, true);
     sessionsAt = 0; // Read the sessions again on the next call.
-    push(pushTitle(w), `Closed itself: ${endOf(w.result)}`, w);
+    push(pushTitle(w), `Closed itself: ${endOf(w.result)}`, w, true);
   });
 }
 

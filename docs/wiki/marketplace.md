@@ -91,8 +91,33 @@ The code: `src/sounds.ts`, `play` and `soundBuffer` in `src/bridge.ts`, `Sounds`
 - **Install of a pack uses it at once with "Keep X?".** A pack has nothing to see, so the Settings stay open, and Back
   sets the sounds of before again.
 - **The section shows a tab for each kind only when two kinds have entries.**
-- Limit: the notch of the Mac and the sound of an iOS push do not use the choice yet, and the iPhone plays the start
-  tone of a dictation in its own audio (`Dictate.swift`). The next step of the sounds changes them.
+- **The notch of the Mac plays the choice of the Mac window (`set_sounds` in `src-tauri/src/main.rs`).** The Mac window
+  never writes phone.json, so the page gives the Mac app one line with the file of `start`, `call-start` and
+  `call-end`, or Off. The app keeps the line and gives it to each helper that starts. The helper loads each file when
+  the line comes, so a sound starts at once. Until the line, and for a file that does not load, it plays the built-in
+  pack. The app bundles the three files of the notch from `public/sounds/yonder/` in place of `whoosh.m4a`, so the
+  repository keeps one copy of each sound. A file of another pack comes from the bridge.
+- **The push of a finished agent names the file of `finish` in its sealed text (`seal` in `bridge/push.ts`).** The
+  notification extension sets the sound, so the relay and its fixed payload stay as they are. With `finish` Off, the
+  default, the sealed text has no sound, and the push keeps the default sound of the phone. Done, failed and "Closed
+  itself" are a finish. "Waits for you", "Kept open" and the other pushes keep the default sound, as `ask` wins over
+  `finish` in the app.
+- **The iPhone app saves the file in `Library/Sounds` of its container (`save_sound` in `ios/src/lib.rs`).** iOS looks
+  there for the sound of a push. A shared app group would need a change of the App ID and of each profile. The page
+  saves the files of `finish` and `call-start` after each change of the choice (`nativeSounds` in `src/bridge.ts`). The
+  name is the pack and the file with `_` between them (`phoneSound` in `src/sounds.ts`), so the bridge and the phone
+  make the same name, and two packs never give one name. A push that names a file that is not there plays the default
+  sound.
+- **The start tone of an iPhone dictation stays in the audio engine of `Dictate.swift`.** A sound of WebKit stops the
+  microphone of iOS. The page sends `chime <file>` or `chime off` before each start. An app from before takes the word
+  as a cancel, which does nothing before a start, and plays its own tone, the sound of the built-in pack.
+- **An app from before has no new command, and plays the sounds of before.** Each new command has this fallback, so the
+  screen needs no new phone app.
+- Limit: the phone saves a file only while Yonder runs on it. A pick on the computer reaches the push after the next
+  open of Yonder on the phone. Until then the push plays the default sound.
+- Limit: a file of an old pick stays in `Library/Sounds`. A file has 1 MB at most.
+- Limit: the Android app has no push yet. When it gets one, a channel of Android keeps the sound that it had at its
+  start, so a sound of a pack needs a channel for each sound.
 - Limit: a `call-start` sound longer than 700 ms can count as the voice in a dictation (`CHIME_MS` in
   `src/dictate.ts`). The built-in sound is 400 ms.
 

@@ -30,7 +30,7 @@ pub fn run() {
         // The quick action "Default screen" of the icon (Abilities.swift).
         yonder_shell_start();
     }
-    let app = tauri::Builder::default().invoke_handler(tauri::generate_handler![island, native_chrome, attach_sheet, quick_look, play_video, paint_window, echo_input, car_link, watch_link, guard_key, push_key, guard_sign, read_picked, recent_photos, photo, dictation, auth_sheet, apple_sign_in, phone_lock, ability, abilities, native_cover, launch_action, opened]);
+    let app = tauri::Builder::default().invoke_handler(tauri::generate_handler![island, native_chrome, attach_sheet, quick_look, play_video, paint_window, echo_input, car_link, watch_link, guard_key, push_key, guard_sign, read_picked, recent_photos, photo, dictation, save_sound, auth_sheet, apple_sign_in, phone_lock, ability, abilities, native_cover, launch_action, opened]);
     #[cfg(mobile)]
     let app = app
         .plugin(tauri_plugin_barcode_scanner::init())
@@ -444,6 +444,30 @@ async fn dictation(op: String) -> String {
     }
     #[allow(unreachable_code)]
     "this phone has no dictation of its own.".into()
+}
+
+// Saves a sound of a pack in Library/Sounds of the container of the app (saveSounds in src/bridge.ts). There iOS finds
+// it for the sound of a push (YonderNotify), and the dictation for its start tone (Dictate.swift). An own screen of a
+// user can call it too, so the name has only the letters of phoneSound in src/sounds.ts, and the file is a wav of 1 MB
+// at most, as each file of a pack.
+#[tauri::command]
+#[cfg_attr(not(target_os = "ios"), allow(unused_variables))]
+async fn save_sound(name: String, wav: Vec<u8>) -> Result<(), String> {
+    let stem = name.strip_suffix(".wav").unwrap_or_default();
+    if stem.is_empty() || stem.len() > 90 || !stem.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_') {
+        return Err("not the name of a sound.".into());
+    }
+    if wav.len() > 1 << 20 || wav.len() < 12 || &wav[..4] != b"RIFF" || &wav[8..12] != b"WAVE" {
+        return Err("not a wav of 1 MB at most.".into());
+    }
+    #[cfg(target_os = "ios")]
+    {
+        let dir = std::path::Path::new(&std::env::var_os("HOME").ok_or("no home folder.")?).join("Library/Sounds");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        return std::fs::write(dir.join(&name), &wav).map_err(|e| e.to_string());
+    }
+    #[allow(unreachable_code)]
+    Err("Only the iPhone saves sounds.".into())
 }
 
 // Opens a sign-in page in the sign-in window of iOS (AuthSheet.swift), and returns false off the iPhone, where the page

@@ -1,7 +1,7 @@
 // Renders the two notes of a call (the tone that `chime` in src/voice.ts made before the pack) to two wav files of the
 // built-in sound pack, so that the pack is files only and the notch, the push and the Marketplace need no second
 // format. Run: bun bridge/render-sounds.ts
-// whoosh.wav is public/whoosh.m4a as 16-bit wav (afconvert -f WAVE -d LEI16@44100). drip.wav is the drip of the app
+// whoosh.wav is the old public/whoosh.m4a as 16-bit wav (afconvert -f WAVE -d LEI16@44100). drip.wav is the drip of the app
 // before the pack.
 const RATE = 44100;
 

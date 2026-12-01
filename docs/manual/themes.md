@@ -56,6 +56,11 @@ Open **Settings › Sounds**. It has one row for each sound:
 The phones of a computer share the sounds, as they share the theme. A
 change in the Mac window stays in the Mac window.
 
+The notch of the Mac plays the sounds of the Mac window. On the iPhone, a
+push of a finished agent plays the Finished sound when you pick a pack for
+it. With Finished Off, a push plays the sound of your phone. The iPhone gets
+a new sound when Yonder opens on it.
+
 ### Get a pack of sounds
 
 Open **Settings › Marketplace**, then the tab **Sounds**.
