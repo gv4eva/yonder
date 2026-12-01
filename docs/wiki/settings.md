@@ -16,6 +16,10 @@ The layout of the Settings: the sections, the words, and the place of each row. 
 - **The settings of one thing are on the page of that thing.** The Advisor is a setting of Claude Code, so it is on
   the page of Claude Code: the rows of the schema with `"store": "claude"`. A plugin, a theme or a runtime that brings
   its own settings shows them on its own page, never in General (issue #93).
+- **The list of Runtimes has only runtimes, and the page of a runtime lists each of its profiles.** The first row
+  under Profiles is the runtime itself. Before, one list had runtimes and profiles in rows that look the same, and
+  the page of Claude Code listed Work and Fast but not Claude Code, which each menu of profiles offers. A new
+  profile is now one tap deeper.
 - **A row is in the section of its topic.** Default profile is in Runtimes, Pair a phone is in Environments, and
   1Password and the Mods are in Plugins. General keeps what has no other section: how a message reaches an agent,
   this phone, the updates, the config file and Feedback. Before, each new row with no clear place went to General.
@@ -31,7 +35,11 @@ One word for one thing, on each page.
 
 - **A runtime** is a program that runs agents, such as Claude Code, Codex or Hermes. It is not a "CLI", because a
   gateway such as Hermes is none. It is not an "agent", because an agent is one task.
-- **A profile** is one way to start a runtime: a name, a sign-in, flags and variables.
+- **A profile** is one way to start a runtime: a name, a sign-in, flags and variables. An agent runs on a profile,
+  and the user picks only profiles. A runtime is what a profile runs.
+- **Each runtime has a first profile with its own name.** So "Claude Code" in a menu is a profile. A profile that the
+  user added shows with its runtime in each list of several runtimes: "Work · Claude Code" (`profileName` in
+  `src/App.tsx`).
 - **Account** is only the Yonder account. The login of a runtime is its **sign-in**. With two things named
   "account", a user reads the login of Claude Code as the Yonder account.
 - **A plugin** is a thing that the user installs for the agents. The MCP tools of Yonder in a session of a runtime

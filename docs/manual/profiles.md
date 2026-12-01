@@ -1,8 +1,10 @@
 # Profiles
 
 A runtime is a program that runs agents, such as Claude Code, Codex or
-Hermes. A profile chooses the runtime of a task, with its own name,
-sign-in and options.
+Hermes. Each agent runs on a profile: a runtime with one sign-in and its
+options. Each runtime has one profile from the start, with the name of
+the runtime. So "Claude Code" in a menu of profiles is the first profile
+of Claude Code, and "Work · Claude Code" is a profile that you added.
 
 Use profiles to:
 
@@ -12,8 +14,10 @@ Use profiles to:
 
 ## Add a profile
 
-1. Open **Settings › Runtimes**, and tap **Add profile**.
-2. Give it a name, such as "Work", and choose its runtime.
+1. Open **Settings › Runtimes**, and open the runtime, such as Claude
+   Code.
+2. Under **Profiles**, tap **Add profile**, and give it a name, such as
+   "Work".
 3. For Claude Code, turn on **Separate sign-in**, and sign in. The profile
    then has its own login, settings and history.
 

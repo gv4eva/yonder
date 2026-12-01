@@ -23,8 +23,8 @@ const Row = ({ name, help, children }: { name: string; help: string; children: R
   </div>
 );
 
-// The Default profile row on the page of a profile or a CLI: Set makes it the profile of each new task, as the Default
-// profile row of General does. Thus the page does it too, not only a long press.
+// The Default profile row on the page of a profile: Set makes it the profile of each new task, as the Default
+// profile row of Runtimes does. Thus the page does it too, not only a long press.
 export const DefaultRow = ({ id, current, setClis }: { id: string; current: string; setClis: (change: Record<string, unknown>) => Promise<unknown> }) => (
   <Row name="Default profile" help="Each new task on this computer uses it.">
     {id === current ? <span className="value">On</span> : <button onClick={() => void setClis({ cli: id })}>Set</button>}

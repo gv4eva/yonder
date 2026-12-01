@@ -4229,7 +4229,7 @@ function MovePicker({ w, moves, onClose }: { w: Worker; moves: Project[]; onClos
 // the user. Each new agent of the project starts on it, and the agents that run keep theirs.
 function ProfilePicker({ p, clis, onPick, onClose }: { p: Project; clis: Clis; onPick: (name: string) => void; onClose: () => void }) {
   const fallback = clis.clis.find((c) => c.id === clis.cli)?.name ?? clis.cli;
-  const rows = [{ name: "", label: `Default · ${fallback}` }, ...clis.clis.filter((c) => c.base).map((c) => ({ name: c.name, label: profileLabel(c.name, c) }))];
+  const rows = [{ name: "", label: `Default · ${fallback}` }, ...clis.clis.filter((c) => c.base).map((c) => ({ name: c.name, label: profileLabel(profileName(c, clis.clis), c) }))];
   const now = p.profile ?? "";
   return (
     <Picker label={`The profile of ${p.name}`} className="project-picker" onClose={onClose}>
@@ -4986,6 +4986,9 @@ export function profileLabel(name: string, c: { week?: number; session?: number 
   const used = usageLabel(c);
   return used ? `${name} · ${used}` : name;
 }
+// The name of a profile in a list with the profiles of several runtimes: "Work · Claude Code". The first profile of a
+// runtime has the name of the runtime, so it needs no second name.
+export const profileName = (c: Cli, all: Cli[]) => (c.base ? `${c.name} · ${all.find((x) => x.id === c.base)?.name ?? c.base}` : c.name);
 // The menus of profiles leave out Claude Code itself (the folder ~/.claude, the login of `claude` in the terminal) when a
 // profile of Claude Code has its own account, so each account shows once. It stays while it is the value. Else Claude
 // Code and a profile with the same account show twice.
@@ -6454,7 +6457,7 @@ function NewAgent({ typed, onTalk, project, far, onBack, onFail, images, attache
     <>
       {on.length > 1 && (
         <div className="talk-options" onClick={(e) => e.stopPropagation()}>
-          <Dropdown align="center" value={cli} onChange={chooseCli} options={on.map((c) => ({ value: c.id, label: profileLabel(c.name, c) }))} />
+          <Dropdown align="center" value={cli} onChange={chooseCli} options={on.map((c) => ({ value: c.id, label: profileLabel(profileName(c, clis.clis), c) }))} />
         </div>
       )}
       <div className="talk-options" onClick={(e) => e.stopPropagation()}>
