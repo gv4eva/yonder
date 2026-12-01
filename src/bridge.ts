@@ -12,6 +12,7 @@ import { guard, guardedPost, isPeerRead, linkFetch, PEER_READ_MS, store, type Pa
 import { word } from "./names";
 import { playground, playFetch, playSrc, playTool } from "./playground";
 import { BUILTIN, EVENTS, fileFor, packFor, type Pack, phoneSound, type SoundEvent } from "./sounds";
+import { BUILTIN as BUILTIN_ORBS, readOrb, type OrbFile } from "./orbs";
 
 // The address of each request on the wire of the relay (LOCAL in bridge/relay.ts): a phone and another computer name
 // the bridge with it, whatever its port.
@@ -79,6 +80,17 @@ export const loadSoundPacks = () =>
     .then((r: { packs?: Pack[] }) => (localStorage.setItem("soundPacks", JSON.stringify((savedPacks = r.packs ?? []))), soundPacks()))
     .catch(() => soundPacks())
     .finally(warmSounds);
+// The orbs that the bridge saved from the Marketplace (/orbs), kept for a start with no computer.
+let savedOrbs: OrbFile[] = [];
+try {
+  savedOrbs = JSON.parse(localStorage.getItem("orbs") ?? "[]");
+} catch {}
+export const orbs = () => [...Object.values(BUILTIN_ORBS), ...savedOrbs];
+export const loadOrbs = () =>
+  bridgeFetch("/orbs")
+    .then((r) => (r.ok ? r.json() : Promise.reject()))
+    .then((r: { orbs?: OrbFile[] }) => (localStorage.setItem("orbs", JSON.stringify((savedOrbs = (r.orbs ?? []).map((o) => ({ ...o, values: readOrb(o.values) }))))), orbs()))
+    .catch(() => orbs());
 // The path of the file that plays an event, or nothing for Off. The bridge serves each file at /sounds/<pack>/<file>.
 export const soundPath = (event: SoundEvent, value = localStorage.getItem(`sound.${event}`)) => {
   const pack = packFor(event, value, soundPacks());

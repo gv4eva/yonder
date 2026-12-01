@@ -10,6 +10,7 @@ import { syncPhoneConfig } from "./phone-config";
 import { swap } from "./names";
 import { THEMES } from "../themes";
 import type { Entry } from "../bridge/marketplace";
+import { readOrb, type OrbValues } from "./orbs";
 
 export type Look = {
   name: string;
@@ -299,13 +300,16 @@ const post = (body?: object, path = "/ui") =>
     if (!r.ok) throw new Error(out.error ?? `The bridge answered ${r.status}.`);
     return out;
   });
-// The Marketplace (bridge/marketplace.ts, src/Marketplace.tsx): the list of yonder.so from the bridge, with the screen
-// or the pack of each entry that the computer has. An install saves a theme or a pack on the computer, and gives its
-// screen or its pack.
+// The Marketplace (bridge/marketplace.ts, src/Marketplace.tsx): the list of yonder.so from the bridge, with the screen,
+// the pack or the orb of each entry that the computer has. An install saves a theme, a pack or an orb on the computer,
+// and gives its screen, its pack or its orb. `orbValues` gives the values of an orb that is not installed, checked by
+// the bridge, with no save.
 export type Market = { entries: Entry[]; here: Record<string, string | undefined> };
 export const loadMarket = (): Promise<Market> => post(undefined, "/marketplace");
 export const installTheme = (id: string): Promise<string> => post({ install: id }, "/marketplace").then((out) => out.screen);
 export const installPack = (id: string): Promise<string> => post({ install: id }, "/marketplace").then((out) => out.pack);
+export const installOrb = (id: string): Promise<string> => post({ install: id }, "/marketplace").then((out) => out.orb);
+export const orbValues = (id: string): Promise<OrbValues> => post(undefined, `/marketplace?orb=${encodeURIComponent(id)}`).then((out) => readOrb(out.values));
 // The entry of a yonder://marketplace?entry=<owner>/<name> link: "" for a link with no entry, and nothing for a link of
 // another kind. A browser can put a slash before the "?", so the link is parsed, not matched by its start. An older web
 // view gives the host of a yonder:// link as the start of its path.

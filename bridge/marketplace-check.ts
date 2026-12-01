@@ -3,13 +3,16 @@
 // so the real test of the address runs, and `get` sends each request to the local server. It checks that a good style
 // installs as a version of a theme of the user, and that a wrong hash, an address outside the repository of Yonder and
 // an own screen save nothing. For a pack of sounds: a good pack installs, and a bad name, an address outside
-// public/sounds/, a wrong hash, a file that is too large or too long, and a file that is not a wav save nothing.
+// public/sounds/, a wrong hash, a file that is too large or too long, and a file that is not a wav save nothing. For an
+// orb: the reader clamps each value, a good orb installs, and an address outside orbs/, a wrong hash, a file over 4 KB,
+// a file that is not JSON and a value of a wrong type save nothing.
 import { strict as assert } from "node:assert";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { marketList, RAW, sha256 } from "./fixtures/marketplace";
-import { clean, here, install, installSounds, list, packs, soundFiles, wavSeconds, type Sounds, type Theme } from "./marketplace";
+import { clean, here, install, installOrb, installSounds, list, orbValues, packs, savedOrbs, soundFiles, wavSeconds, type Orb, type Sounds, type Theme } from "./marketplace";
+import { BUILTIN as ORBS, readOrb } from "../src/orbs";
 import { fork, list as screens, read, versions } from "./ui";
 import { seal } from "./push";
 import { BUILTIN, phoneSound } from "../src/sounds";
@@ -43,6 +46,17 @@ const SOUND_FILES: Record<string, Uint8Array> = {
   "/public/sounds/bells/text.wav": new TextEncoder().encode("not a sound"),
   "/themes/bells/ding.wav": wav(0.5),
 };
+const DRIFT = JSON.stringify({ rings: 1, glow: 1, dots: false, waves: [[2, 2, 0.5]], about: "a key that the reader does not know" });
+const ORB_FILES: Record<string, string> = {
+  "/orbs/drift/orb.json": DRIFT,
+  "/orbs/drift/2/orb.json": JSON.stringify({ rings: 9, glow: -2, dots: true, waves: [[9.6, 7, -4], [0, 0, 0], [3, 1, 1], [4, 1, 1], [5, 1, 1]] }),
+  "/orbs/drift/big/orb.json": JSON.stringify({ rings: 1 }) + " ".repeat(4096),
+  "/orbs/drift/text/orb.json": "{ rings: 1 }",
+  "/orbs/drift/list/orb.json": "[1, 2]",
+  "/orbs/drift/type/orb.json": JSON.stringify({ rings: "two" }),
+  "/orbs/drift/waves/orb.json": JSON.stringify({ waves: [[2, 3]] }),
+  "/themes/drift/orb.json": DRIFT,
+};
 const STYLE = JSON.stringify({ name: "Neon", about: "Pink on black.", look: { dark: { bg: "#000000", accent: "#ff00aa" } } });
 const FILES: Record<string, string> = {
   "/themes/neon/theme.json": STYLE,
@@ -56,7 +70,7 @@ const server = Bun.serve({
   hostname: "127.0.0.1",
   fetch: (req) => {
     const path = new URL(req.url).pathname;
-    const body = FILES[path] ?? SOUND_FILES[path];
+    const body = FILES[path] ?? SOUND_FILES[path] ?? ORB_FILES[path];
     return new Response(body ?? "", { status: body === undefined ? 404 : 200 });
   },
 });
@@ -67,7 +81,7 @@ const get = (url: string, init?: RequestInit) => {
   if (!url.startsWith(`${RAW}/${COMMIT}/`)) throw new Error(`a request left the repository of Yonder: ${url}`);
   return fetch(url.replace(`${RAW}/${COMMIT}`, `http://127.0.0.1:${server.port}`), init);
 };
-const file = (path: string, hash?: string) => ({ name: path.split("/").pop()!, url: `${RAW}/${COMMIT}${path}`, sha256: hash ?? sha256(FILES[path] ?? SOUND_FILES[path] ?? "") });
+const file = (path: string, hash?: string) => ({ name: path.split("/").pop()!, url: `${RAW}/${COMMIT}${path}`, sha256: hash ?? sha256(FILES[path] ?? SOUND_FILES[path] ?? ORB_FILES[path] ?? "") });
 // An entry of a style that this app does not have.
 const entry = (id: string, files: Theme["theme"]["files"], over: Partial<Theme["theme"]> = {}): Theme =>
   clean({ v: 1, entries: [{ id, kind: "theme", name: id.split("/")[1], lane: "checked", theme: { builtin: null, screen: false, files, ...over } }] })[0] as Theme;
@@ -77,8 +91,12 @@ const pack = (id: string, files: (ReturnType<typeof file> & { events?: string[] 
 const packOf = (...a: Parameters<typeof pack>) => clean({ v: 1, entries: [pack(...a)] })[0] as Sounds | undefined;
 const raw = (...a: Parameters<typeof pack>) => ({ ...pack(...a), sounds: pack(...a).sounds, author: { name: "", picture: "", official: false } }) as unknown as Sounds;
 
+// An orb that this app does not have, through clean.
+const orbOf = (id: string, files: ReturnType<typeof file>[], builtin: string | null = null) => clean({ v: 1, entries: [{ id, kind: "orb", name: id.split("/")[1], lane: "checked", orb: { builtin, files } }] })[0] as Orb | undefined;
+
 const root = mkdtempSync(join(tmpdir(), "yonder-marketplace-"));
 const sounds = join(root, "sounds");
+const orbs = join(root, "orbs");
 const refused = async (e: Theme, why: RegExp, requests = 0) => {
   asked.length = 0;
   const before = readdirSync(root).join();
@@ -92,6 +110,13 @@ const refusedPack = async (e: Sounds, why: RegExp, requests = 0) => {
   await assert.rejects(installSounds(sounds, e, get), why);
   assert.equal(asked.length, requests, `the requests of ${e.id}: ${asked.join()}`);
   assert.equal(readdirSync(sounds).join(), before, `${e.id} saved nothing, also no temporary folder`);
+};
+const refusedOrb = async (e: Orb, why: RegExp, requests = 0) => {
+  asked.length = 0;
+  const before = readdirSync(orbs).join();
+  await assert.rejects(installOrb(orbs, e, get), why);
+  assert.equal(asked.length, requests, `the requests of ${e.id}: ${asked.join()}`);
+  assert.equal(readdirSync(orbs).join(), before, `${e.id} saved nothing, also no temporary folder`);
 };
 try {
   // The list: with no answer and no list from before, the error tells why. A good list stays for 10 minutes, and the
@@ -108,7 +133,7 @@ try {
   assert.equal(await list(async () => Response.json({ v: 2, entries: [] }), now + 30 * 60_000), all, "a list of another version does not replace the good list");
 
   // The form: an entry of a kind that the app does not know stays out, and so does an entry with an id of another form.
-  assert.equal(all.map((e) => e.id).join(), "heyyonder/yonder,heyyonder/dashboard,heyyonder/big,heyyonder/terminal,heyyonder/omarchy,heyyonder/playful,heyyonder/duet,heyyonder/grok-bot,heyyonder/muse,heyyonder/dots,heyyonder/yonder-sounds");
+  assert.equal(all.map((e) => e.id).join(), "heyyonder/yonder,heyyonder/dashboard,heyyonder/big,heyyonder/terminal,heyyonder/omarchy,heyyonder/playful,heyyonder/duet,heyyonder/grok-bot,heyyonder/muse,heyyonder/dots,heyyonder/yonder-sounds,heyyonder/rings,heyyonder/calm");
   assert.ok(!("repo" in all[0]), "a key that the app does not know stays out");
   const odd = (over: object) => clean({ v: 1, entries: [{ id: "a/b", kind: "theme", name: "B", theme: {}, ...over }] });
   assert.deepEqual([odd({}).length, odd({ id: "A/b" }).length, odd({ id: "a/b/c" }).length, odd({ id: "ab" }).length, odd({ kind: "plugin" }).length, odd({ theme: null }).length], [1, 0, 0, 0, 0, 0]);
@@ -239,6 +264,66 @@ try {
   await refusedPack(packOf("other/bells", [ding])!, /You have a pack with the name bells already/);
   console.log("ok: a good pack of sounds installs, and a bad name, an address outside public/sounds/, a wrong hash, a large, a long or a wrong file save nothing");
 
+  // The reader of an orb: the values of Rings are the orb of today. Each value clamps to its range, a wave count is
+  // whole, a wave of a wrong form drops, 4 waves at most, and a key with a wrong type or no value takes the default.
+  assert.deepEqual(ORBS.rings.values, { rings: 2, glow: 3, dots: true, waves: [[2, 3, 0.7], [3, 2.4, -0.9], [5, 1.1, 1.3]] });
+  assert.deepEqual(ORBS.calm.values, { rings: 1, glow: 0, dots: false, waves: [[2, 2, 0.5], [3, 1.2, -0.6]] });
+  assert.deepEqual(readOrb({ rings: 9, glow: 1.6, dots: "yes", waves: [[9.6, 7, -4], [0, -1, 9], [2, 2], "wave", [3, 1, 1], [4, 1, 1], [5, 1, 1]], page: "<script>" }), { rings: 2, glow: 2, dots: true, waves: [[8, 6, -3], [1, 0, 3], [3, 1, 1], [4, 1, 1]] });
+  assert.deepEqual(readOrb({ rings: 0, glow: -5, waves: [] }), { ...ORBS.rings.values, rings: 1, glow: 0 });
+  assert.deepEqual([readOrb(null), readOrb("calm"), readOrb([1])], [ORBS.rings.values, ORBS.rings.values, ORBS.rings.values]);
+
+  // The form of an orb: one file, orb.json, with a sha256.
+  const drift = file("/orbs/drift/orb.json");
+  assert.equal(orbOf("heyyonder/drift", [drift])?.orb.files[0].name, "orb.json");
+  for (const bad of [[], [drift, drift], [{ ...drift, name: "page.html" }], [{ ...drift, sha256: "abc" }]])
+    assert.equal(orbOf("heyyonder/drift", bad), undefined, `an orb with ${JSON.stringify(bad.map((f) => [f.name, f.sha256.length]))} stays out`);
+
+  // A built-in orb downloads nothing and saves nothing.
+  mkdirSync(orbs);
+  const calm = all.find((e) => e.id === "heyyonder/calm")! as Orb;
+  asked.length = 0;
+  assert.deepEqual([await installOrb(orbs, calm, get), asked.length, readdirSync(orbs).length, here(root, calm, sounds, orbs)], ["calm", 0, 0, "calm"]);
+  // A good orb downloads its file, and saves its values with the id of its entry. A key that the reader does not know
+  // stays out of the saved file.
+  const driftOrb = orbOf("heyyonder/drift", [drift])!;
+  assert.equal(here(root, driftOrb, sounds, orbs), undefined);
+  assert.equal(await installOrb(orbs, driftOrb, get), "drift");
+  const savedFile = JSON.parse(readFileSync(join(orbs, "drift", "orb.json"), "utf8"));
+  assert.deepEqual([asked.length, readdirSync(join(orbs, "drift")).join(), savedFile.from, "about" in savedFile, here(root, driftOrb, sounds, orbs)], [1, "orb.json", "heyyonder/drift", false, "drift"]);
+  assert.deepEqual(savedOrbs(orbs), [{ name: "drift", title: "drift", values: { rings: 1, glow: 1, dots: false, waves: [[2, 2, 0.5]] } }]);
+  // A new version takes the place of the old one, and its values out of range clamp.
+  await installOrb(orbs, orbOf("heyyonder/drift", [file("/orbs/drift/2/orb.json")])!, get);
+  assert.deepEqual([readdirSync(orbs).join(), savedOrbs(orbs)[0].values], ["drift", { rings: 2, glow: 0, dots: true, waves: [[8, 6, -3], [1, 0, 0], [3, 1, 1], [4, 1, 1]] }]);
+  // The page of an orb that is not installed gets its values with the same checks, and saves nothing.
+  asked.length = 0;
+  assert.deepEqual([await orbValues(orbOf("heyyonder/other", [drift])!, get), asked.length, readdirSync(orbs).join()], [{ rings: 1, glow: 1, dots: false, waves: [[2, 2, 0.5]] }, 1, "drift"]);
+
+  // A wrong file stops the install, and nothing is saved.
+  await refusedOrb(orbOf("heyyonder/wrong", [file("/orbs/drift/orb.json", sha256("other"))])!, /does not match its hash/, 1);
+  await refusedOrb(orbOf("heyyonder/wrong", [file("/orbs/drift/big/orb.json")])!, /larger than 4 KB/, 1);
+  await refusedOrb(orbOf("heyyonder/wrong", [file("/orbs/drift/text/orb.json")])!, /is not JSON/, 1);
+  await refusedOrb(orbOf("heyyonder/wrong", [file("/orbs/drift/list/orb.json")])!, /it is not an object/, 1);
+  await refusedOrb(orbOf("heyyonder/wrong", [file("/orbs/drift/type/orb.json")])!, /rings is not a number/, 1);
+  await refusedOrb(orbOf("heyyonder/wrong", [file("/orbs/drift/waves/orb.json")])!, /waves is not a list/, 1);
+  await refusedOrb(orbOf("heyyonder/gone", [file("/orbs/gone/orb.json")])!, /GitHub answered 404/, 1);
+  // An address outside orbs/ of the repository of Yonder at a fixed commit is refused before the download.
+  for (const url of [
+    `https://example.com/orbs/drift/orb.json`,
+    `https://raw.githubusercontent.com/other/yonder/${COMMIT}/orbs/drift/orb.json`,
+    `${RAW}/dev/orbs/drift/orb.json`,
+    `${RAW}/${COMMIT}/themes/drift/orb.json`,
+    `${RAW}/${COMMIT}/orbs/../themes/drift/orb.json`,
+    `${RAW}/${COMMIT}/orbs/%2e%2e/themes/drift/orb.json`,
+    `${RAW}/${COMMIT}/orbs/drift/orb.json`.replace("https:", "http:"),
+    `https://raw.githubusercontent.com@example.com/heyyonder/yonder/${COMMIT}/orbs/drift/orb.json`,
+    "",
+  ])
+    await refusedOrb(orbOf("heyyonder/outside", [{ ...drift, url }])!, /not in the repository of Yonder/);
+  // Only the checked lane installs, and the name of a built-in orb or of an orb from another entry stays as it is.
+  await refusedOrb({ ...driftOrb, id: "heyyonder/later", lane: "reviewed" }, /not in the checked lane/);
+  await refusedOrb(orbOf("other/calm", [drift])!, /This Yonder has an orb with the name calm already/);
+  await refusedOrb(orbOf("other/drift", [drift])!, /You have an orb with the name drift already/);
+  console.log("ok: the reader clamps the values of an orb, a good orb installs, and an address outside orbs/, a wrong hash, a large file, a file that is not JSON and a wrong value save nothing");
   // The push of a finished agent names the file of `finish` in the sealed text, and with Off it has no `sound`, so its
   // bytes are as before. The name of the file keeps two packs apart.
   const key = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");

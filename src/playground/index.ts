@@ -5,6 +5,7 @@
 import type { Worker } from "../bridge";
 import { SCHEMA } from "../../bridge/settings/index";
 import { AGENTS, ASK, ASK_AFTER, CANVAS, CLIS, DICTATED, MARKET, PROJECTS, REPLY, SCHEDULES, SITES, USAGE, type PlayAgent, type PlayTurn } from "./data";
+import { BUILTIN as ORBS } from "../orbs";
 
 const KEY = "playground";
 // On with ?playground in the address (yonder.so and the theme preview), or after "Try the demo" until "Leave".
@@ -249,9 +250,12 @@ export async function playFetch(input: RequestInfo | URL, init?: RequestInit): P
   }
   if (p === "/ui" && !post) return screenFiles(p, url.search);
   if (p === "/canvas") return json(CANVAS);
+  // The demo has only built-in orbs, so the values of an orb come from the page itself.
+  if (p === "/marketplace" && url.searchParams.has("orb")) return json({ values: ORBS[String(url.searchParams.get("orb")).split("/")[1]]?.values ?? null });
   if (p === "/marketplace" && !post) return json(MARKET);
-  // The demo has no saved pack of sounds. The built-in pack comes from the page itself.
+  // The demo has no saved pack of sounds and no saved orb. The built-in ones come from the page itself.
   if (p === "/sounds") return json({ packs: [] });
+  if (p === "/orbs") return json({ orbs: [] });
   if (p === "/elsewhere") return json({ calls: [] });
   if (p === "/dictate") return json({ text: DICTATED });
   if (p === "/favicon") {

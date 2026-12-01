@@ -14,11 +14,14 @@ A theme is one of two kinds:
 
 Open **Settings › Marketplace**, or the Marketplace row at the end of
 the gallery. It lists the themes of [yonder.so/marketplace](https://yonder.so/marketplace/).
+Type in **Search** to find an entry of each kind by its name or its
+description.
 
-1. Tap a theme to see its pictures and what it can do. Tap Light or Dark under
+1. Tap a theme to see its pictures and what it can do. Swipe the
+   pictures, or click the arrows on the computer. Tap Light or Dark under
    the pictures to see the theme in that look.
-2. Tap **Install**. Yonder shows the theme live, with a bar such as
-   "Keep Terminal?".
+2. Tap **Install**, or **Use** for a theme that your app has. Yonder
+   shows the theme live, with a bar such as "Keep Terminal?".
 3. Tap **Keep**. Back, or 30 seconds with no answer, goes back.
 
 **Tell your agent** starts an agent that installs the theme for you.
@@ -75,6 +78,33 @@ before it saves the pack in `~/.config/yonder/sounds/`.
 
 You can also ask an agent: "turn off the sound when I mark an agent as
 done".
+
+## The orb
+
+The orb is the ring of the talk button. Open **Settings › Appearance**,
+and pick an orb in the row **Orb**:
+
+- **Rings**: two rings, a glow and small dots of light. The default.
+- **Calm**: one ring, with no glow and no dots. It moves little, and it
+  is fast on an older phone.
+
+The orb takes the colors of your theme and of **Color**. The phones of a
+computer share the orb, as they share the theme. A change in the Mac
+window stays in the Mac window.
+
+### Get an orb
+
+Open **Settings › Marketplace**, then the tab **Orbs**.
+
+1. Tap an orb. Its page shows the orb move.
+2. Tap **Install**, or **Use** for an orb that your app has. Yonder uses
+   the orb at once, with a bar such as "Keep Calm?".
+3. Tap **Keep**. Back, or 30 seconds with no answer, goes back.
+
+An orb is a file of values, not code. Your computer checks the file
+before it saves the orb in `~/.config/yonder/orbs/`.
+
+You can also ask an agent: "use the calm orb".
 
 ## Build your own
 

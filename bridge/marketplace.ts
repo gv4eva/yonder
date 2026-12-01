@@ -1,19 +1,21 @@
-// The Marketplace (docs/wiki/marketplace.md): the public list of yonder.so, and the install of a theme or a pack of
-// sounds from it. The
-// screen reads the list at /marketplace of the bridge (bridge/main.ts), and the agents read it with the marketplace
+// The Marketplace (docs/wiki/marketplace.md): the public list of yonder.so, and the install of a theme, a pack of sounds
+// or an orb from it. The screen reads the list at /marketplace of the bridge (bridge/main.ts), and the agents read it with the marketplace
 // tool. The bridge asks yonder.so only for the list, and sends nothing about the user. Check this file with
 // `bun bridge/marketplace-check.ts`.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BUILTIN, EVENTS, type Pack } from "../src/sounds";
+import { badOrb, BUILTIN as ORBS, readOrb, type OrbFile, type OrbValues } from "../src/orbs";
 import { read, SAMPLES, take } from "./ui";
 
 type File = { name: string; url: string; sha256: string };
-// One entry of the list, with only the keys that this app uses: a theme, or a pack of sounds (`events` of each file).
+// One entry of the list, with only the keys that this app uses: a theme, a pack of sounds (`events` of each file), or an
+// orb (one orb.json of values).
 export type Theme = Common & { kind: "theme"; theme: { builtin: string; screen: boolean; files: File[] } };
 export type Sounds = Common & { kind: "sounds"; sounds: { builtin: string; files: (File & { events: string[] })[] } };
-export type Entry = Theme | Sounds;
+export type Orb = Common & { kind: "orb"; orb: { builtin: string; files: File[] } };
+export type Entry = Theme | Sounds | Orb;
 type Common = {
   id: string;
   name: string;
@@ -34,6 +36,9 @@ export const LIST = `${process.env.YONDER_SITE || "https://yonder.so"}/api/marke
 // No setting replaces this prefix (docs/wiki/marketplace.md).
 const FILE = /^https:\/\/raw\.githubusercontent\.com\/heyyonder\/yonder\/[0-9a-f]{40}\/themes\//;
 const SOUND = /^https:\/\/raw\.githubusercontent\.com\/heyyonder\/yonder\/[0-9a-f]{40}\/public\/sounds\//;
+const ORB = /^https:\/\/raw\.githubusercontent\.com\/heyyonder\/yonder\/[0-9a-f]{40}\/orbs\//;
+// An orb.json has 4 KB at most: a file of values needs less than 1 KB.
+const MAX_ORB = 4096;
 const ID = /^[a-z0-9-]+\/[a-z0-9-]+$/;
 // A file of a pack of sounds: its name, and a wav of 1 MB and 30 seconds at most (docs/wiki/marketplace.md).
 export const WAV = /^[a-z0-9-]{1,40}\.wav$/;
@@ -52,7 +57,7 @@ export function clean(doc: unknown): Entry[] {
   const d = doc as { v?: unknown; entries?: unknown } | null;
   if (d?.v !== 1 || !Array.isArray(d.entries)) throw new Error("The list of the Marketplace has a form that this Yonder does not know.");
   return d.entries.flatMap((e): Entry[] => {
-    const part = e?.kind === "theme" ? e.theme : e?.kind === "sounds" ? e.sounds : undefined;
+    const part = e?.kind === "theme" ? e.theme : e?.kind === "sounds" ? e.sounds : e?.kind === "orb" ? e.orb : undefined;
     if (!ID.test(text(e?.id)) || !text(e.name) || !part || typeof part !== "object") return [];
     const files = (Array.isArray(part.files) ? part.files : []).map((f: Record<string, unknown> | null) => ({ name: text(f?.name), url: text(f?.url), sha256: text(f?.sha256) }));
     const common: Common = {
@@ -68,6 +73,8 @@ export function clean(doc: unknown): Entry[] {
       version: text(e.version),
     };
     if (e.kind === "theme") return [{ ...common, kind: "theme", theme: { builtin: text(part.builtin), screen: part.screen === true, files } }];
+    // An orb passes only with one file, orb.json, with a sha256.
+    if (e.kind === "orb") return files.length === 1 && files[0].name === "orb.json" && SHA.test(files[0].sha256) ? [{ ...common, kind: "orb", orb: { builtin: text(part.builtin), files } }] : [];
     // A pack passes only whole: each file has a name of the form, a sha256, and events that this app knows, and no event
     // has two files.
     const sounds = files.map((f: File, i: number) => ({ ...f, events: texts(part.files[i]?.events) }));
@@ -100,19 +107,20 @@ export async function list(get: Get = fetch, now = Date.now()): Promise<Entry[]>
   return kept.entries;
 }
 
-const builtin = (e: Entry) => (e.kind === "theme" ? Object.hasOwn(SAMPLES, e.theme.builtin) : Object.hasOwn(BUILTIN, e.sounds.builtin));
+const builtin = (e: Entry) => (e.kind === "theme" ? Object.hasOwn(SAMPLES, e.theme.builtin) : e.kind === "orb" ? Object.hasOwn(ORBS, e.orb.builtin) : Object.hasOwn(BUILTIN, e.sounds.builtin));
 // The folder of a downloaded theme: the name of the entry.
 // shortcut: two entries with the same name from two owners get the same folder, so the second one is refused; put the
 // owner in the folder name when the list has themes of the community.
 const folder = (e: Entry) => e.id.split("/")[1];
 
 // The screen of a theme that this computer has: the built-in theme of this app, else the theme of the user that an
-// install saved (`from` is the id of the entry). For a pack, its name, in `sounds` (the folder of the packs). Nothing for
-// an entry that is not here.
-export function here(root: string, e: Entry, sounds = ""): string | undefined {
-  if (builtin(e)) return e.kind === "theme" ? e.theme.builtin : e.sounds.builtin;
+// install saved (`from` is the id of the entry). For a pack, its name, in `sounds` (the folder of the packs), and for an
+// orb, its name, in `orbs`. Nothing for an entry that is not here.
+export function here(root: string, e: Entry, sounds = "", orbs = ""): string | undefined {
+  if (builtin(e)) return e.kind === "theme" ? e.theme.builtin : e.kind === "orb" ? e.orb.builtin : e.sounds.builtin;
   try {
     if (e.kind === "sounds") return manifest(sounds, folder(e))?.from === e.id ? folder(e) : undefined;
+    if (e.kind === "orb") return savedOrb(orbs, folder(e))?.from === e.id ? folder(e) : undefined;
     return read(root, folder(e)).look.from === e.id ? folder(e) : undefined;
   } catch {
     return undefined;
@@ -217,15 +225,75 @@ export async function installSounds(root: string, e: Sounds, get: Get = fetch): 
   if (Object.hasOwn(BUILTIN, name)) throw new Error(`This Yonder has a pack with the name ${name} already.`);
   if (existsSync(join(root, name)) && manifest(root, name)?.from !== e.id) throw new Error(`You have a pack with the name ${name} already.`);
   const files = await soundFiles(e, get);
+  const pack = { from: e.id, title: e.name, version: e.version, files: e.sounds.files.map((f) => ({ name: f.name, events: f.events })) };
+  swap(root, name, [...files, ["pack.json", `${JSON.stringify(pack, null, 2)}\n`]]);
+  return name;
+}
+
+// Writes the files of a folder into a temporary folder that takes the place of the folder only when each file is there,
+// so a failed write saves nothing.
+function swap(root: string, name: string, files: Iterable<[string, string | Uint8Array]>) {
   const temp = join(root, `.${name}-${crypto.randomUUID()}`);
   try {
     mkdirSync(temp, { recursive: true });
     for (const [file, bytes] of files) writeFileSync(join(temp, file), bytes);
-    writeFileSync(join(temp, "pack.json"), `${JSON.stringify({ from: e.id, title: e.name, version: e.version, files: e.sounds.files.map((f) => ({ name: f.name, events: f.events })) }, null, 2)}\n`);
     rmSync(join(root, name), { recursive: true, force: true });
     renameSync(temp, join(root, name));
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
+}
+
+// The values of an orb that this app does not have, after each check, else an error. The address must be in orbs/ of the
+// repository of the app at a fixed commit, before the download. The file must match its sha256, have 4 KB at most, and
+// be JSON with a value of the right type for each key that this app knows. A value out of its range clamps (readOrb).
+// The page of an orb that is not installed gets its values the same way, with no save.
+export async function orbValues(e: Orb, get: Get = fetch): Promise<OrbValues> {
+  const f = e.orb.files[0];
+  // The test is on the address as fetch reads it, so "/orbs/../../other/file" does not pass.
+  const url = f && URL.canParse(f.url) ? new URL(f.url).href : "";
+  if (!f || f.name !== "orb.json" || !ORB.test(url)) throw new Error(`Yonder refused ${e.name}: its file is not in the repository of Yonder.`);
+  const r = await get(url, { redirect: "error", signal: AbortSignal.timeout(20_000) });
+  if (!r.ok) throw new Error(`GitHub answered ${r.status} for orb.json of ${e.name}.`);
+  const big = new Error(`Yonder refused ${e.name}: its orb.json is larger than 4 KB.`);
+  if (Number(r.headers.get("content-length")) > MAX_ORB) throw big;
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  if (bytes.length > MAX_ORB) throw big;
+  if (createHash("sha256").update(bytes).digest("hex") !== f.sha256.toLowerCase()) throw new Error(`Yonder refused ${e.name}: its orb.json does not match its hash.`);
+  let doc: unknown;
+  try {
+    doc = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw new Error(`Yonder refused ${e.name}: its orb.json is not JSON.`);
+  }
+  const bad = badOrb(doc);
+  if (bad) throw new Error(`Yonder refused ${e.name}: in its orb.json, ${bad}.`);
+  return readOrb(doc);
+}
+
+// The orb.json of a saved orb: its values, with the id of its entry, its title and its version as keys that the reader
+// ignores.
+function savedOrb(root: string, name: string): (OrbFile & { from: string }) | undefined {
+  try {
+    const doc = JSON.parse(readFileSync(join(root, name, "orb.json"), "utf8"));
+    return { name, title: text(doc.title) || name, from: text(doc.from), values: readOrb(doc) };
+  } catch {
+    return undefined;
+  }
+}
+// The orbs that an install saved in `root` (~/.config/yonder/orbs/), for Settings › Appearance and the talk button.
+export const savedOrbs = (root: string): OrbFile[] =>
+  (existsSync(root) ? readdirSync(root) : []).filter((n) => /^[a-z0-9-]+$/.test(n)).flatMap((n) => savedOrb(root, n) ?? []).map(({ from: _, ...o }) => o);
+
+// Installs an orb, and gives its name. An app that has the orb built in downloads nothing. Else its values come through
+// orbValues, and the bridge saves them as a new orb.json, so the file on the computer has only clamped values.
+export async function installOrb(root: string, e: Orb, get: Get = fetch): Promise<string> {
+  if (e.lane !== "checked") throw new Error(`${e.name} is not in the checked lane, so Yonder does not install it.`);
+  if (builtin(e)) return e.orb.builtin;
+  const name = folder(e);
+  if (Object.hasOwn(ORBS, name)) throw new Error(`This Yonder has an orb with the name ${name} already.`);
+  if (existsSync(join(root, name)) && savedOrb(root, name)?.from !== e.id) throw new Error(`You have an orb with the name ${name} already.`);
+  const values = await orbValues(e, get);
+  swap(root, name, [["orb.json", `${JSON.stringify({ ...values, from: e.id, title: e.name, version: e.version }, null, 2)}\n`]]);
   return name;
 }

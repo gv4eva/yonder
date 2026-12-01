@@ -13,8 +13,9 @@ import { SOUND_KEYS } from "./sounds";
 // computer to forget the others, and other_computer then finds no computer.
 // `onboarded` is "on" when the Agent and the Look steps of the first run (src/Setup.tsx) ended or were skipped, once for each computer.
 // `push` is the Notifications switch of the iPhone (src/bridge.ts), so that an agent on the Mac can turn the pushes off.
-// `sound.<event>` is the pack of each sound (src/sounds.ts), kept where the screen in use is kept.
-export const KEYS = ["ui", "theme", "chatFont", "chatSize", "summaryFont", "summarySize", "usageBar", "voiceProvider", "brainModel", "stt", "appsView", "onboarded", "push", ...SOUND_KEYS];
+// `sound.<event>` is the pack of each sound (src/sounds.ts), and `orb` the orb of the talk button (src/orbs.ts), kept
+// where the screen in use is kept.
+export const KEYS = ["ui", "theme", "chatFont", "chatSize", "summaryFont", "summarySize", "usageBar", "voiceProvider", "brainModel", "stt", "appsView", "onboarded", "push", "orb", ...SOUND_KEYS];
 // phone.json at the last sync, to tell a change in the file from a change on this phone. Each computer has its own
 // phone.json, so a switch of the computer forgets it (PER_MAC in src/link.ts).
 const SEEN = "phoneConfigSeen";
@@ -69,10 +70,10 @@ async function sync() {
   if (changed) (void loadSoundPacks(), apply());
 }
 
-// The Mac window follows `ui` and the sounds of the file, so that `customize` or `marketplace` with `use` of an agent also
-// switches the screen and the sounds of the Mac. It reads only these keys and never writes the file, so a pick on the
+// The Mac window follows `ui`, the sounds and the orb of the file, so that `customize` or `marketplace` with `use` of an
+// agent also switches the screen, the sounds and the orb of the Mac. It reads only these keys and never writes the file, so a pick on the
 // Mac stays on the Mac until the file changes. Thus an agent can switch the theme of the Mac.
-const FOLLOW = ["ui", ...SOUND_KEYS];
+const FOLLOW = ["ui", "orb", ...SOUND_KEYS];
 const macSeen = (key: string) => (key === "ui" ? "macUiSeen" : `macSeen:${key}`);
 // True when the Mac takes a key of the file: it changed since the last pull, and the Mac has another value. The first
 // pull takes only a value of the file, so the default in the file does not clear a pick of the Mac.
