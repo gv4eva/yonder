@@ -27,6 +27,10 @@ The code: `src/front.ts`, `src/screen.ts`, `src/link.ts`, `version.ts`, `updates
   the newest screen also in front. A call, a talk and typed text still hold it, because the user can dictate the next
   message right after "update Yonder". The order is a file, because the update can restart the bridge. The fetch
   has a limit of 30 seconds, because it runs in the process of the bridge.
+- **`rebuild_app` also orders each device to install its newest native app** (`install` of `/front`, one time for each
+  order). The Mac app of a download installs as a click on Update does, and waits until no call is live. On a
+  download, `rebuild_app` asks the update server itself, so its answer says if the Mac app is up to date. The bridge
+  reads the version of that app from the `Info.plist` of the bundle, because a download has no `version` file.
 - **A phone with a connection and no report runs a screen from before the report** (`old screen`). It ignores
   `take`, so it takes the new screen only at its next quiet moment, such as when the user leaves the app.
 - **The rebuild of the Mac app waits until no call is live** (`installAfterCall`). It quits Yonder. A voice update
@@ -71,7 +75,7 @@ restart of the app helps. Keep each of these rules:
 - **Each command of `main.rs` needs a permission** (`AppManifest` in `src-tauri/build.rs`,
   `capabilities/default.json`), because the page runs from the bridge, a remote origin. Without it, Tauri refuses
   `check_update`, the page drops the error, and Check says "Up to date". Such a copy needs the DMG one more time.
-- **A native update installs only after a click, and the restart ends a live call.** The bundle on disk changes
+- **A native update installs only after a click or `rebuild_app`, and never during a live call.** The bundle on disk changes
   only just before the restart, so the bridge never serves the new screen to the old app.
 
 ## Versions

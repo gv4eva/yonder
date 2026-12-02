@@ -490,7 +490,7 @@ export function App() {
   const [tapped, setUpdating] = useState(false);
   const behind = buildCount(source) - buildCount(__BUILD_ID__);
   // The front end loads a new build by itself, with no button (src/front.ts). `shell`: the Mac app needs a full rebuild.
-  const { shell: rebuildMac, building, ready, waiting, store, tooNew, notice, lookStore } = useFront(online, phase !== "idle");
+  const { shell: rebuildMac, building, ready, install, waiting, store, tooNew, notice, lookStore } = useFront(online, phase !== "idle");
   // The phone keeps an older screen than the computer: a toast says why, one time (src/front.ts).
   useEffect(() => void (notice && setError(notice)), [notice]);
   // "Updating…" after a tap, and also when an agent, the voice or another device started the rebuild.
@@ -1426,6 +1426,12 @@ export function App() {
     return () => clearInterval(timer);
   }, []);
   const checkNow = () => Promise.all([check(), checkRelease(), lookStore()]);
+  // `rebuild_app` (by voice, by an agent or from another device) also installs the newest Mac app of a copy from
+  // yonder.so, as a click on Update does. The install waits until no call is live (install in src-tauri/src/main.rs).
+  // A copy from the source gets no version here: its native update is the rebuild of rebuild_app.
+  useEffect(() => {
+    if (install && inTauri && !phone) void yonder.native.checkUpdate().then((v) => v && (accept(), yonder.native.installUpdate()), () => {});
+  }, [install]);
 
   // The update button gets the newest version as rebuild_app does by voice: a reload of the front end, or a rebuild
   // of the app when src-tauri changed. A live call ends now, so xAI does not bill the build. The app starts no call.

@@ -422,7 +422,7 @@ try {
   // The merged tools: the old names are not in the list, and the release tools are gone.
   const names = (await client.listTools()).tools.map((t) => t.name);
   const gone = ["show_on_device", "complete_worker", "cli_status", "cli_login", "order_projects", "list_projects", "add_project", "create_project", "remove_project", "describe_project", "star_project", "set_project_profile", "project_overview", "ship_staging", "promote_production", "halt_release", "release_status"];
-  assert(!names.includes("list_folders") && names.includes("rebuild_app") === names.includes("restart_bridge"), "the list hides list_folders, and rebuild_app and restart_bridge go together");
+  assert(!names.includes("list_folders") && names.includes("rebuild_app"), "the list hides list_folders, and shows rebuild_app also on a download");
   assert(gone.every((n) => !names.includes(n)) && ["preview", "close_worker", "cli", "star_workspace", "add_workspace", "edit_workspace", "ask_user"].every((n) => names.includes(n)), "the merged tools replace the old ones in the list");
   const phoneTool = (await client.listTools()).tools.find((t) => t.name === "phone");
   assert(!/confirm:|sheet:|location:/.test(phoneTool?.description ?? ""), "the phone tool has no confirm, sheet or location");

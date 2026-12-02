@@ -6521,6 +6521,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         "The app opens with no call. Call it only when the user asks to rebuild, reload, update or restart Yonder or the app, or to get its latest version. " +
         "When the result has upToDate, nothing is new: tell the user that Yonder is up to date, with the version. Then the call stays on. " +
         "It also gets the newest commit of the source, and tells each phone to load the new screen now. " +
+        "On a download of Yonder, it installs the newest version: Linux and Windows restart the bridge, and the Mac app installs and restarts when no call is live. " +
         "The result names the build of each part: the source, the screen, the bridge, the Mac app and each phone. A phone with `hold` waits, and `hold` tells why: " +
         "`call` or `talk` until it ends, `in use` until the user stops typing, `closed` until the user opens the app, `old screen` until the user leaves the app once, " +
         "`needs app N` until the user installs the newer app from TestFlight, which no tool can do, `other computer` when the phone takes its screen from another computer (Settings, Environment), " +
@@ -6531,8 +6532,13 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
     ({ build }) =>
       reply(() => {
         if (!SOURCE) {
-          if (!LINUX && !WINDOWS)
-            throw new Error("This copy of Yonder is a download of the Mac app. It downloads a new version by itself, and installs it after a click on 'Update available' on that Mac.");
+          // Each device of this computer installs its newest native app too (`install` of /front): the Mac app of a
+          // download, and an Android APK. An iPhone cannot, so it names `needs app N`.
+          writeFileSync(TAKE, "");
+          if (MAC)
+            return macRelease().then((to) =>
+              to ? { started: true, version: to, reload: "the Mac app installs it and restarts when no call is live", ...versions() } : { upToDate: true, version: macVersion(), ...versions() },
+            );
           if (updating) return { started: true, reload: "an update of Yonder runs now" };
           return update(true).then((to) => (to ? { started: true, version: to, reload: "the bridge restarts into the new version in about a minute" } : { upToDate: true, version: readFileSync(join(ROOT, "version"), "utf8").trim() }));
         }
@@ -7034,6 +7040,18 @@ const devices = new Map<string, Device>();
 // shortcut: a later build in the same 10 minutes loads with no ask too; key it to one build if that surprises a user.
 const TAKE = join(CONFIG, "update-take");
 const taking = () => existsSync(TAKE) && Date.now() - statSync(TAKE).mtimeMs < 600_000;
+// The version of the Mac app of a download: the bridge runs in Contents/Resources of its bundle (YONDER_ROOT).
+const macVersion = () => Bun.spawnSync(["plutil", "-extract", "CFBundleShortVersionString", "raw", join(ROOT, "..", "Info.plist")]).stdout.toString().trim();
+// The version that the Mac app of a download installs, or "" for none. It asks the server as check_update of
+// src-tauri/src/main.rs does, so the answer of rebuild_app matches what the app installs.
+async function macRelease() {
+  const have = macVersion();
+  const r = await fetch(`${UPDATES.server}/${updateChannel()}/mac?id=${installId()}&v=${have}&want=${encodeURIComponent(config().build ?? "")}`);
+  if (r.status === 204) return "";
+  if (!r.ok) throw new Error(`The update server gave ${r.status}.`);
+  const feed = (await r.json()) as { version?: string; notes?: string };
+  return accept(`${feed.version ?? ""}\n${feed.notes === "rollback" ? "rollback" : ""}`, have) ?? "";
+}
 // A call is live on a phone (/awake) or in the Mac window (its `live` in /front).
 const callLive = () => Date.now() < callUntil || [...devices.values()].some((d) => d.live && Date.now() - d.at < 15_000);
 // The newest commit of the branch of the source (its upstream, such as origin/dev), as `git pull --ff-only`. A checkout
@@ -7744,9 +7762,9 @@ async function renamed(req: Request) {
   return new Request(req.url, { method: "POST", headers: req.headers, body: JSON.stringify(body), signal: req.signal });
 }
 // The tools that a list does not show, and that a call still reaches. list_folders is for the folder picker of the
-// phone. rebuild_app (the Update button of the app) and restart_bridge are for the copy with the source: a user of a
-// download does not change the bridge.
-const HIDDEN = new Set(["list_folders", ...(SOURCE ? [] : ["rebuild_app", "restart_bridge"])]);
+// phone. restart_bridge is for the copy with the source: a user of a download does not change the bridge. rebuild_app
+// stays in the list, so the voice and each agent can update a download too.
+const HIDDEN = new Set(["list_folders", ...(SOURCE ? [] : ["restart_bridge"])]);
 async function unlisted(res: Response) {
   const body = await res.json();
   for (const m of [body].flat()) if (m?.result?.tools) m.result.tools = m.result.tools.filter((t: { name: string }) => !HIDDEN.has(t.name));
@@ -9220,7 +9238,7 @@ Bun.serve({
         const config = existsSync(join(CONFIG, "phone.json")) ? statSync(join(CONFIG, "phone.json")).mtimeMs : 0;
         // `channel`: where this environment comes from, dev for a bridge that runs from the source folder, else the
         // channel of its install (channel.json). Settings shows it next to the version.
-        res = Response.json({ build, needs, code, css, testflight, config, channel: SOURCE ? "dev" : updateChannel(), shell: shellChanged(), platform: process.platform, terminal: terminalName(chosenTerminal()), building: rebuild?.exitCode === null || updating, ready: readyVersion, ...(taking() && { take: build }) });
+        res = Response.json({ build, needs, code, css, testflight, config, channel: SOURCE ? "dev" : updateChannel(), shell: shellChanged(), platform: process.platform, terminal: terminalName(chosenTerminal()), building: rebuild?.exitCode === null || updating, ready: readyVersion, ...(taking() && { take: build, install: statSync(TAKE).mtimeMs }) });
       } else {
         const html = readFileSync(join(dist, "index.html"), "utf8");
         const asset = (re: RegExp) => readFileSync(join(dist, re.exec(html)![1]), "utf8");
