@@ -32,7 +32,7 @@
     "check-updates": "bun updates/check.ts",
     "test": "bun bridge/check.ts",
     "check-relay": "bun relay/check.ts",
-    "check-bridge": "bun bridge/plugin-settings.ts && bun bridge/marketplace-check.ts && bun bridge/schedule-check.ts && bun bridge/start-check.ts",
+    "check-bridge": "bun bridge/plugin-settings.ts && bun bridge/runtimes/claude.ts && bun bridge/marketplace-check.ts && bun bridge/schedule-check.ts && bun bridge/start-check.ts",
     "check-playground": "bun bridge/playground-check.ts",
     "check-panel": "bun bridge/panel-check.ts",
     "check-people": "bun bridge/people.ts && bun bridge/people-e2e.ts",
