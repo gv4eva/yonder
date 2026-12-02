@@ -9,7 +9,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { createHmac, randomBytes } from "node:crypto";
-import { appendFileSync, chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { homedir, hostname, uptime, userInfo } from "node:os";
 import { basename, delimiter, dirname, extname, isAbsolute, join, normalize, resolve, sep } from "node:path";
@@ -41,7 +41,7 @@ import { answer, install as installRun, loginOf, logins, type SignIn, signedOut,
 import { type Added, BUILT_IN, install, registry } from "./runtimes/acp/registry";
 import { acpHost } from "./runtimes/acp/client";
 import * as Herdr from "./runtimes/herdr";
-import { type Agent, CLAUDE, CLAUDE_INSTALL, CLAUDE_SIGN_IN, control as claudeControl, fetchUsage, OWN_FLAGS, sessionsIn, SIGNED_OUT_CLAUDE, storedLogin } from "./runtimes/claude";
+import { type Agent, CLAUDE, CLAUDE_INSTALL, CLAUDE_SIGN_IN, control as claudeControl, fetchUsage, newestModels, OWN_FLAGS, sessionsIn, SIGNED_OUT_CLAUDE, storedLogin } from "./runtimes/claude";
 import { type Effort, isTrigger, type Mode, nextRun, type Reminder, type Schedule, schedules } from "./schedule";
 import { keepOpen } from "./keep-open";
 import { inTerminal as openTerminal, terminalName, terminals } from "./terminal";
@@ -220,11 +220,11 @@ const SPOKEN =
   "When the screen in use is an own screen, change that page, or ask the user first before you change only the default screen. " +
   "Before you say that you cannot do a thing, look at the tools of Yonder (the yonder MCP server). They can do much for you.";
 // Unless the caller asks for a model or an effort, Clef picks them from the task, inside the Model and Effort ranges of
-// the Settings (pick). MODEL is the fallback when Clef fails and the range allows it.
-const MODEL = "claude-opus-5-5";
-// The latest model of each family. Update this list when a new model comes out.
+// the Settings (pick). LATEST.opus is the fallback when Clef fails and the range allows it.
+// The latest model of each family. learnModels moves each one to the newest model of Claude Code, so these ids are
+// only the floor for a Claude Code that Yonder cannot read.
 const LATEST: Record<string, string> = {
-  opus: MODEL,
+  opus: "claude-opus-5-5",
   fable: "claude-fable-5-2",
   sonnet: "claude-sonnet-5-5",
   haiku: "claude-haiku-5-5",
@@ -2623,7 +2623,7 @@ const options = (w: Worker) => [
   ...((w.mode ?? state.mode) === "bypassPermissions" ? ["--dangerously-skip-permissions"] : ["--permission-mode", w.mode ?? state.mode]),
   ...settingsOf(w),
   // Claude Code loads the skills of Yonder itself (--plugin-dir above), so its prompt gets only the rule for a new skill.
-  "--model", w.model ?? MODEL, "--effort", w.effort ?? "high", "--append-system-prompt", `${say(SPOKEN + named(w))} ${skillRule(CONFIG)}`, "--name", w.name,
+  "--model", w.model ?? LATEST.opus, "--effort", w.effort ?? "high", "--append-system-prompt", `${say(SPOKEN + named(w))} ${skillRule(CONFIG)}`, "--name", w.name,
   ...(w.agent ? ["--agent", w.agent] : []),
 ];
 
@@ -2850,7 +2850,7 @@ async function projectOf(task: string, fallback: Project, self: Worker): Promise
 // high for normal work, xhigh or max only for a very complex and long task. When the caller gives no model, the same
 // call of Clef picks the model. Each choice then moves into its range of the
 // Settings, and a range of one value needs no Clef.
-// When Clef fails, it is high effort on MODEL, moved into the ranges.
+// When Clef fails, it is high effort on LATEST.opus, moved into the ranges.
 // shortcut: the tiers assume Haiku < Sonnet < Opus < Fable in power and cost; change the criteria when a new model comes out.
 async function pick(task: string, w: Pick<Worker, "effort" | "model" | "cli">) {
   // An agent in another CLI gets the model and the effort of its CLI in the Agents tab. With no model there, the CLI
@@ -3171,7 +3171,7 @@ async function sideQuestion(w: Worker, question: string) {
     "<system-reminder>This is a side question of the user. Your main work goes on in another process, and the conversation does not keep this answer. " +
     `Answer at once and briefly, from what you know now. You have no tools here, so do not offer to do something.</system-reminder>\n\n${question}`;
   const args = ["-p", "--resume", w.sessionId, "--fork-session", "--no-session-persistence", "--tools", "", "--strict-mcp-config", "--settings", JSON.stringify({ disableAllHooks: true })];
-  const proc = Bun.spawn([bin, ...args, "--model", w.model ?? MODEL, "--effort", "low", "--output-format", "json", "--", prompt], { cwd: w.path, env: envOf(p), stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 55_000 });
+  const proc = Bun.spawn([bin, ...args, "--model", w.model ?? LATEST.opus, "--effort", "low", "--output-format", "json", "--", prompt], { cwd: w.path, env: envOf(p), stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 55_000 });
   const [out, err] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
   if (proc.signalCode) throw new Error(`Agent ${w.num} gave no answer in 55 seconds.`);
   let r: { result?: string; is_error?: boolean } = {};
@@ -3508,7 +3508,7 @@ async function send(w: Worker, args: string[]) {
   keepNum(w);
   // New work goes to the top of the list.
   state.workers = [w, ...state.workers.filter((x) => x !== w)];
-  Object.assign(w, { model: w.model ?? MODEL, effort: w.effort ?? "high", mode: w.mode ?? state.mode, activity: "Starting", unread: false, attention: false, answered: false, marked: undefined, closedItself: undefined, closedBy: undefined, startedAt: Date.now(), updatedAt: Date.now() });
+  Object.assign(w, { model: w.model ?? LATEST.opus, effort: w.effort ?? "high", mode: w.mode ?? state.mode, activity: "Starting", unread: false, attention: false, answered: false, marked: undefined, closedItself: undefined, closedBy: undefined, startedAt: Date.now(), updatedAt: Date.now() });
   save();
 }
 
@@ -3765,6 +3765,24 @@ async function refreshHarnesses(only?: string) {
 }
 setTimeout(() => void refreshHarnesses().catch((e) => console.error("Harness update:", e)), 20_000);
 setInterval(() => void refreshHarnesses().catch((e) => console.error("Harness update:", e)), 6 * 60 * 60 * 1000);
+
+// Moves LATEST to the newest models of Claude Code, which updates itself, after each update of its binary. A new model
+// that does not answer, such as one that the account cannot run yet, stays out, and the next hour tries it again.
+let modelsOf = "";
+async function learnModels() {
+  const binary = existsSync(CLAUDE) ? realpathSync(CLAUDE) : "";
+  const key = binary && `${binary} ${statSync(binary).mtimeMs}`;
+  if (!key || key === modelsOf) return;
+  for (const [family, id] of Object.entries(await newestModels(binary, LATEST))) {
+    if (id === LATEST[family]) continue;
+    if (!(await ask("Answer with the word OK.", "OK", id).then(() => true, () => false))) return;
+    console.log(`Models: ${family} is now ${id}`);
+    LATEST[family] = id;
+  }
+  modelsOf = key;
+}
+if (!TEST) setTimeout(() => void learnModels().catch((e) => console.error("Models:", e)), 20_000);
+if (!TEST) setInterval(() => void learnModels().catch((e) => console.error("Models:", e)), 3_600_000);
 
 // Starts a turn of an agent in another CLI (runtimes/): a detached process in its own process group, with its JSON lines
 // in a log of RUNS, so that it keeps running when the bridge restarts. A new agent waits up to 5 seconds for its
@@ -4543,7 +4561,8 @@ async function clisInfo(fresh = false) {
     }),
   );
   const fine = state.cli === "claude" || cliOn(state.cli) || !!profileOf(state.cli);
-  return { cli: fine ? state.cli : "claude", clis: [claude, ...others, ...profiles] };
+  // latest: the model of each alias of Claude Code, for the names of the model menus of the app.
+  return { cli: fine ? state.cli : "claude", clis: [claude, ...others, ...profiles], latest: LATEST };
 }
 
 // Opens a command in the terminal of the Terminal setting (bridge/terminal.ts), so that the user sees it.
@@ -6617,7 +6636,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
           .filter((w) => w.status === "running" && w.num && !w.parent)
           .sort((a, b) => (b.context?.used ?? 0) - (a.context?.used ?? 0))
           .slice(0, 5)
-          .map((w) => ({ num: w.num, name: w.name, project: w.project, model: w.model ?? (w.cli ? undefined : MODEL), effort: w.effort, context: w.context }));
+          .map((w) => ({ num: w.num, name: w.name, project: w.project, model: w.model ?? (w.cli ? undefined : LATEST.opus), effort: w.effort, context: w.context }));
         return {
           usage_of: plan.name,
           usage: lines(plan.limits) ?? `Not read: ${plan.error ?? "loading"}`,

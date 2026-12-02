@@ -481,7 +481,7 @@ export type Cli = {
   base?: string;
   profile?: { own: boolean; ownMcp?: boolean; folder?: string; program: string; flags: string; env: Record<string, string> };
 };
-export type Clis = { cli: string; clis: Cli[] };
+export type Clis = { cli: string; clis: Cli[]; latest?: Record<string, string> };
 // A workspace (the old name stays in the code). `path` is its key: its folder, or "workspace:<id>" for a workspace with no
 // folder. `id` comes from a newer bridge. `profile`: the name of the default profile of the workspace, which
 // each new agent there uses (set_workspace_profile).

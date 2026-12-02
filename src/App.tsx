@@ -1983,7 +1983,7 @@ export function App() {
   const loadClis = (change?: Record<string, unknown>, fresh = false) =>
     yonder.settings
       .clis(change, fresh)
-      .then((c: Clis) => ((cliInfo = Object.fromEntries(c.clis.map((x) => [x.id, x]))), setClis(c)), () => void (change && loadClis()));
+      .then((c: Clis) => ((cliInfo = Object.fromEntries(c.clis.map((x) => [x.id, x]))), nameModels(c.latest), setClis(c)), () => void (change && loadClis()));
   useEffect(() => void loadClis(), [settings]);
   // An open agent and a new agent show the weekly percent of each profile, so a change of profile sees the current numbers.
   useEffect(() => void (opened && loadClis()), [opened]);
@@ -6385,13 +6385,16 @@ const cliName = (id?: string) => (!id || id === "claude" ? "Claude Code" : (cliI
 const modeLabel = (w: Worker) => (w.cli && cliInfo[w.cli]?.modes.find((m) => m.mode === w.mode)?.name) || modeName(w.mode ?? "");
 
 // The Claude Code models of the three dots of an agent: the aliases of LATEST in bridge/main.ts, which gives each alias
-// its latest model. The Model range of the Settings also uses them. Update the names with LATEST.
+// the newest model of Claude Code. The Model range of the Settings also uses them. The names until the bridge sends LATEST
+// (nameModels):
 export const MODELS = [
   { alias: "opus", name: "Opus 5.5" },
   { alias: "fable", name: "Fable 5.2" },
   { alias: "sonnet", name: "Sonnet 5.5" },
   { alias: "haiku", name: "Haiku 5.5" },
 ];
+// The names of MODELS from the models of LATEST, such as "Fable 5.3" for "claude-fable-5-3". An older bridge sends none.
+const nameModels = (latest?: Record<string, string>) => MODELS.forEach((m) => latest?.[m.alias] && (m.name = modelName(latest[m.alias])));
 // The efforts of EFFORTS in bridge/main.ts.
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 // The permission modes of MODES in bridge/main.ts, with the names of Claude Code. The Permissions row of the Settings
