@@ -81,6 +81,9 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    // The APK of the testers updates itself (Updater.kt). android/release.ts sets YONDER_APK. The Play build has no
+    // such permission, because Google Play forbids an app that updates itself.
+    if (System.getenv("YONDER_APK") == "1") sourceSets.getByName("release").manifest.srcFile("src/apk/AndroidManifest.xml")
 }
 
 kotlin {

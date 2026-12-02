@@ -16,7 +16,7 @@ import { ActionSheet, ask as nativeAsk, AskHost } from "./ask";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { android, loadOrbs, orbs as savedOrbs, BRIDGE, bridgeDown, bridgeFetch, callTool, checkLink, linkVia, pollTime, outbox, OFFLINE, useReport, type Recorded, haptic, haptics, forgetMedia, isPaired, linkCar, listTools, movePhone, phone, resetClient, shell, useBridgeSrc, type Cli, type Clis, type Project, type Site, type Worker, type Confirm, play, holdAudio, decodeAudio, say, hush, walkie, setWalkie, showSite, openLink, linkSite, localPort } from "./bridge";
-import { accept, channel, count as buildCount, forHost, terminal, installed, platform, running, useFront } from "./front";
+import { accept, channel, count as buildCount, forHost, terminal, installed, installStore, platform, running, selfUpdate, silentApk, useFront } from "./front";
 import { Empty } from "./Empty";
 import { find, places } from "./find";
 import { pastePlan } from "./paste";
@@ -495,6 +495,29 @@ export function App() {
   useEffect(() => void (notice && setError(notice)), [notice]);
   // "Updating…" after a tap, and also when an agent, the voice or another device started the rebuild.
   const updating = tapped || building;
+  // The percent of the APK download after a tap on Update (Updater.kt), else -1. A failure opens the APK link.
+  const [apk, setApk] = useState(-1);
+  const apkTap = useRef("");
+  useEffect(() => {
+    if (!selfUpdate) return;
+    const on = (e: Event) => {
+      const p = (e as CustomEvent<number>).detail;
+      setApk(p);
+      if (p >= 0 || !apkTap.current) return;
+      if (p === -1) void openLink(apkTap.current);
+      apkTap.current = "";
+      setUpdating(false);
+    };
+    addEventListener("yonder-apk", on);
+    return () => removeEventListener("yonder-apk", on);
+  }, []);
+  const updateStore = (url: string) => {
+    if (!selfUpdate) return void (setSettings(false), openLink(url));
+    apkTap.current = url;
+    setApk(0);
+    setUpdating(true);
+    void installStore().then((started) => started || ((apkTap.current = ""), setUpdating(false)));
+  };
   // A newer version of a copy from yonder.so (check_update in src-tauri/src/main.rs). It downloads in the background,
   // and the app restarts into it only after a click: the call button shows "Update available", and a click restarts
   // into it at once. The call row shows the version for the 3
@@ -1429,8 +1452,11 @@ export function App() {
   // `rebuild_app` (by voice, by an agent or from another device) also installs the newest Mac app of a copy from
   // yonder.so, as a click on Update does. The install waits until no call is live (install in src-tauri/src/main.rs).
   // A copy from the source gets no version here: its native update is the rebuild of rebuild_app.
+  // The Android APK installs its newest version too (Updater.kt): with no dialog when the app is in the background and
+  // Android allows it, else after one tap on Update in the dialog of Android.
   useEffect(() => {
     if (install && inTauri && !phone) void yonder.native.checkUpdate().then((v) => v && (accept(), yonder.native.installUpdate()), () => {});
+    if (install && selfUpdate) void installStore(document.hidden && silentApk());
   }, [install]);
 
   // The update button gets the newest version as rebuild_app does by voice: a reload of the front end, or a rebuild
@@ -3954,7 +3980,7 @@ export function App() {
           onCheckClis={() => loadClis(undefined, true)}
           claude={claude}
           online={online}
-          update={{ shell: !phone && rebuildMac, release: release || ready || waiting || (store?.version ?? ""), held: tooNew, updating, onCheck: checkNow, onUpdate: () => (setSettings(false), store && !release && !ready && !waiting ? openLink(store.url) : update()) }}
+          update={{ shell: !phone && rebuildMac, release: release || ready || waiting || (store?.version ?? ""), held: tooNew, updating, progress: tapped && apk >= 0 ? `${apk}%` : undefined, onCheck: checkNow, onUpdate: () => (store && !release && !ready && !waiting ? updateStore(store.url) : (setSettings(false), update())) }}
           onRefresh={() => check("?fresh")}
           grok={{
             spend: xai.month_usd !== undefined ? `${usd(xai.month_usd)} this month · ${usd(xai.credit_usd ?? 0)} left` : `${usd(spent + callCost)} (estimate)`,

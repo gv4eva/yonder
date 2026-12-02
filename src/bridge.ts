@@ -211,7 +211,7 @@ export const hush = () => {
 // keeps a live call on with the screen locked, goes to the background at the back gesture, and listens for "Hey Yonder"
 // (Wake.kt), and dictates (Dictation.kt), and says if Google Play installed it (play). An older app can lack wake,
 // busy, dictation or play.
-export const shell = (window as { YonderAndroid?: { bars(): string; dark(dark: boolean): void; call(live: boolean): void; background(): void; wake?(on: boolean): void; busy?(busy: boolean): void; dictation?(op: string): string; play?(): boolean } })
+export const shell = (window as { YonderAndroid?: { bars(): string; dark(dark: boolean): void; call(live: boolean): void; background(): void; wake?(on: boolean): void; busy?(busy: boolean): void; dictation?(op: string): string; play?(): boolean; silent?(): boolean; fetch?(url: string): void; install?(url: string, silent: boolean): void } })
   .YonderAndroid;
 let link: ReturnType<typeof linkFetch> | undefined;
 // "lan" while the phone reaches the Mac over the local network, "relay" through the relay (src/link.ts).

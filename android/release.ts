@@ -15,7 +15,8 @@ import { version as appVersion } from "../version";
 const root = join(import.meta.dir, "..");
 const version = appVersion(root);
 // Phones are arm64 or armv7. The x86 libraries are only for emulators and make the APK bigger.
-await $`bun run android build --apk --target aarch64 --target armv7 --config ${JSON.stringify({ version })}`.cwd(root);
+// YONDER_APK adds the permissions of the self update (Updater.kt) to the APK. The Play build of `bun run play` has none.
+await $`bun run android build --apk --target aarch64 --target armv7 --config ${JSON.stringify({ version })}`.cwd(root).env({ ...process.env, YONDER_APK: "1" });
 const apk = join(root, "android/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk");
 // Android refuses an APK with no signature, and the build makes one without a signature when the key file is missing.
 const sdk = process.env.ANDROID_HOME ?? join(homedir(), "Library/Android/sdk");
@@ -29,7 +30,7 @@ if (process.argv.includes("--no-upload")) {
   await (await import("../github-release")).upload(version, [[apk, `Yonder-${version}.apk`]]);
   // The update server (updates/state.ts) gives this version to the phones of the staging channel, and
   // download.yonder.so sends Yonder.apk and latest-android.txt to it. The phone app reads latest-android.txt to show
-  // "Update available" with a link to Yonder.apk (storeUpdate in src/front.ts).
+  // "Update available", and the app downloads and installs the APK itself (installStore in src/front.ts, Updater.kt).
   await (await import("../updates/state")).register("android", version);
   console.log(`https://download.yonder.so/Yonder.apk is version ${version}`);
 }
