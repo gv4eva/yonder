@@ -9,8 +9,8 @@ screen and each agent are its MCP clients. The code: `bridge/main.ts` (each `reg
 - **Each worker gets the MCP server `yonder` with `--mcp-config`.** So a new computer needs no change to the settings
   of Claude Code. Yonder does not add the server for the other sessions by itself: that changes the settings of the
   user, and gives each session tools that start and remove agents.
-- **A download hides `rebuild_app` and `restart_bridge` (`HIDDEN`).** A user of a download does not change the bridge.
-  A call still reaches them, because the Update button of the app calls `rebuild_app`.
+- **A download hides `restart_bridge` (`HIDDEN`).** A user of a download does not change the bridge. `rebuild_app`
+  stays in the list, because the voice and the agents of a download must be able to update it too.
 - **Nothing opens by itself.** No tool opens a pop-up card, and `preview` opens no site for an agent. Else a site
   opens while the user does something else. The chat already shows the results and the links.
 - **`list_workers` gives a short list unless `full` is true.** The whole list of 274 agents was 485 KB, about 113K

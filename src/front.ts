@@ -410,6 +410,9 @@ export function useFront(online: boolean, live: boolean) {
   const [building, setBuilding] = useState(false);
   // A native update of a Linux or Windows copy that waits for a tap on Update (`ready` of /front).
   const [ready, setReady] = useState("");
+  // The time of the last order to install the newest native app (`install` of /front, after `rebuild_app`). App.tsx
+  // acts on each new value once. It stays in localStorage, so a restart into the new app does not ask again.
+  const [install, setInstall] = useState(0);
   // The newer phone app (storeUpdate), checked at the start, each hour, and on Check in the settings (lookStore). Check
   // asks the store too, because the bridge alone can say "Up to date" when a newer app is out.
   const [store, setStore] = useState<{ url: string; version: string }>();
@@ -473,7 +476,7 @@ export function useFront(online: boolean, live: boolean) {
     };
     const check = async () => {
       const ask = new URLSearchParams({ run: running.build, app: boot?.own ?? "", ...report, ...(live && { live: "1" }) });
-      const front: { build: string; needs?: Needs; code?: string; css?: string; testflight?: string; config?: number; shell: boolean; platform?: string; channel?: string; terminal?: string; ghostty?: boolean; building?: boolean; ready?: string; take?: string } | undefined =
+      const front: { build: string; needs?: Needs; code?: string; css?: string; testflight?: string; config?: number; shell: boolean; platform?: string; channel?: string; terminal?: string; ghostty?: boolean; building?: boolean; ready?: string; take?: string; install?: number } | undefined =
         await bridgeFetch(`/front?${ask}`).then((r) => r.json(), () => undefined);
       if (front?.platform) {
         platform = front.platform;
@@ -491,6 +494,10 @@ export function useFront(online: boolean, live: boolean) {
       setShell(front.shell);
       setBuilding(!!front.building);
       setReady(front.ready ?? "");
+      if (front.install && String(front.install) !== localStorage.getItem("installAsked")) {
+        localStorage.setItem("installAsked", String(front.install));
+        setInstall(front.install);
+      }
       // The code of the page, when the bridge serves the build of the page.
       if (!running.code && front.build === running.build) running.code = front.code ?? "";
       next = "";
@@ -577,5 +584,5 @@ export function useFront(online: boolean, live: boolean) {
   // A newer TestFlight build shows in Settings also with no store version: its button opens the TestFlight app. A screen
   // that needs a newer app (`tooNew`) shows in Settings with no button when no newer app is out. Else a tap on the
   // button opens TestFlight with no newer build.
-  return { shell, building, ready, waiting, store: store ?? (testflight ? { url: storeUrl(), version: testflight } : undefined), tooNew, notice, lookStore };
+  return { shell, building, ready, install, waiting, store: store ?? (testflight ? { url: storeUrl(), version: testflight } : undefined), tooNew, notice, lookStore };
 }
