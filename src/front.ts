@@ -375,6 +375,21 @@ const storeUrl = (version = "") =>
     : shell?.play?.()
       ? "https://play.google.com/store/apps/details?id=so.yonder"
       : `https://download.yonder.so/Yonder${version && `-${version}`}.apk`;
+// The APK copy downloads and installs its update itself (Updater.kt). An older APK and the Play copy open the link.
+export const selfUpdate = android && !!shell?.install && !shell.play?.();
+export const silentApk = () => !!shell?.silent?.();
+const fetchApk = (url: string) => shell?.fetch?.(url);
+// `silent`: no dialog, only in the background, because the install ends the app.
+const installApk = (url: string, silent: boolean) => shell?.install?.(url, silent);
+// A tap on Update and rebuild_app ask the update server again, as the Mac does at a click, and install the version of
+// that answer. False: no newer APK.
+export async function installStore(silent = false) {
+  const fresh = selfUpdate ? await storeUpdate() : undefined;
+  if (fresh) installApk(fresh.url, silent);
+  return !!fresh;
+}
+// The version that the background install tried in this run of the app, so a failed install does not repeat.
+let triedApk = "";
 async function storeUpdate(): Promise<{ url: string; version: string } | undefined> {
   const own = await getVersion().catch(() => "0");
   if (native(own) < 10_000_000) return;
@@ -431,6 +446,22 @@ export function useFront(online: boolean, live: boolean) {
     const timer = setInterval(lookStore, 3_600_000);
     return () => clearInterval(timer);
   }, []);
+  // A newer APK downloads while the app is open, and installs by itself when the app goes to the background with no
+  // call or talk, as TestFlight does (Updater.kt). The install needs Android 12 and the "install unknown apps" switch
+  // for Yonder, which the first tap on Update turns on. Else Settings shows Update, which then needs no download.
+  useEffect(() => {
+    if (!store || !selfUpdate) return;
+    fetchApk(store.url);
+    if (!silentApk()) return;
+    const away = () => {
+      if (!document.hidden || live || hold.talk || triedApk === store.version) return;
+      // No new question to the server here: the web view can stop a few seconds after the app goes away.
+      triedApk = store.version;
+      installApk(store.url, true);
+    };
+    document.addEventListener("visibilitychange", away);
+    return () => document.removeEventListener("visibilitychange", away);
+  }, [store, live]);
   useEffect(() => {
     if (!online || !(mac || phone)) return;
     // The record of the start before this one goes to call.log, one time.

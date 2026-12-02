@@ -24,6 +24,8 @@ class MainActivity : TauriActivity() {
   private lateinit var wake: Wake
   // The dictation of the prompt box (Dictation.kt).
   private val dictation by lazy { Dictation(this) }
+  // The self update of the APK copy (Updater.kt). It sends the event "yonder-apk" with the percent to the window.
+  private lateinit var updater: Updater
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -56,6 +58,7 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     wake = Wake(this) { webView.evaluateJavascript("dispatchEvent(new Event('yonder-wake'))", null) }
     wake.shown = true
+    updater = Updater(this) { p -> runOnUiThread { webView.evaluateJavascript("dispatchEvent(new CustomEvent('yonder-apk',{detail:$p}))", null) } }
     webView.addJavascriptInterface(object {
       @JavascriptInterface fun bars() = json
       @JavascriptInterface fun dark(dark: Boolean) = runOnUiThread {
@@ -82,6 +85,9 @@ class MainActivity : TauriActivity() {
       @JavascriptInterface fun background() = runOnUiThread { moveTaskToBack(true) }
       // A copy from Google Play opens its page in Play for an update, and the APK copy opens the new APK (src/front.ts).
       @Suppress("DEPRECATION")
+      @JavascriptInterface fun silent() = updater.silent()
+      @JavascriptInterface fun fetch(url: String) { updater.fetch(url) }
+      @JavascriptInterface fun install(url: String, silent: Boolean) { updater.install(url, silent) }
       @JavascriptInterface fun play() = "com.android.vending" ==
         if (Build.VERSION.SDK_INT >= 30) packageManager.getInstallSourceInfo(packageName).installingPackageName
         else packageManager.getInstallerPackageName(packageName)

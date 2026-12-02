@@ -491,7 +491,7 @@ const INDEX: Entry[] = [
 // that the phone keeps until a quiet moment (src/front.ts), so the phone never says "Up to date" while it runs an older
 // screen, and Update loads it now. Check asks the bridge and the stores at once. `held`: the screen of the
 // computer when it needs a newer phone app that is not out yet, with no Update button.
-type Update = { shell: boolean; release: string; held?: string; updating: boolean; onCheck: () => Promise<unknown>; onUpdate: () => void };
+type Update = { shell: boolean; release: string; held?: string; updating: boolean; progress?: string; onCheck: () => Promise<unknown>; onUpdate: () => void };
 
 // The word for one agent and its plural (agentName in config.json). The screen keeps the word at once. The bridge
 // stores it. An icon that the file already has stays.
@@ -1250,7 +1250,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                 <div className="row">
                   <span className={ready ? undefined : "dim"}>
                     {update.updating
-                      ? "Updating…"
+                      ? update.progress ?? "Updating…"
                       : update.shell
                         ? "The Mac app needs a rebuild"
                         : update.release

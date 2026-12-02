@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the APK of download.yonder.so has these permissions (build.gradle.kts, android/release.ts): the app downloads
+     and installs its own update (Updater.kt). Google Play forbids an app that updates itself, so the Play build has
+     neither. The second one lets Android 12 and newer install the update with no dialog. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+</manifest>

@@ -160,3 +160,6 @@ through a relay, with QR pairing and end-to-end encryption. The code: `src/link.
 - **`ITSAppUsesNonExemptEncryption` is `false`.** The encryption is the WebCrypto of WebKit, the encryption of iOS.
 - **App Store Connect refuses an extension with another version than its app, or with no `CFBundleDisplayName`.**
 - **A copy from Google Play does not update a copy of Yonder.apk.** Google Play signs with its own key.
+- **Only Yonder.apk updates itself; the Play build has no install permission.** Google Play forbids an app that
+  updates itself outside Play. So `REQUEST_INSTALL_PACKAGES` is in `android/gen/android/app/src/apk/AndroidManifest.xml`, which only
+  `android/release.ts` adds (`YONDER_APK`), and the page also asks `play()`.

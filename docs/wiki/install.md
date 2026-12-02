@@ -119,6 +119,17 @@ Linux and Windows, and the Android APK.
 - **A picked Mac version with no signature gets 204, not 404.** On a 404 the Mac asks `latest.json`, the newest
   version. A copy with a pick never asks the static files, for the same reason.
 - **A copy built from the source hides the pick.** It updates from its source (`rebuild_app`).
+- **Yonder.apk downloads and installs its own update (`Updater.kt`), as TestFlight does.** A tester opened GitHub
+  in the browser for each native build, and there were ten in two days. The app downloads the new APK while it is
+  open, and installs it when it goes to the background with no call. Android 12 and newer install it with no dialog,
+  because the app updates itself (`setRequireUserAction`).
+- **The download needs the app in front.** Android freezes an app a few seconds after it goes to the background, and
+  the download then stopped with a `SocketException`. So the background install only takes a file that is here.
+- **The first update needs one tap on Update.** Android asks once to allow Yonder to install apps, and then drops
+  that install. The app starts it again once the user allowed it. Each later update is silent.
+- **A tap on Update shows the dialog of Android, and the install ends the app.** Android does not open it again, so
+  the user opens Yonder again. The silent install runs only in the background for this reason.
+- **A copy older than the self update opens the APK link once more**, because it has no `install` function.
 - **The answers carry `Cache-Control: no-store`.** So a browser never gives an old DMG after a release, and a
   release needs no purge of the cache.
 

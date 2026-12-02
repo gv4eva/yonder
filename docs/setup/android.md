@@ -10,6 +10,10 @@ The Android app needs Android 7 or later.
    phone, and install it.
 3. Open the app, and scan the QR code of your computer.
 
+The app updates itself. The first time, tap Update in Settings › General,
+and allow Yonder to install apps. Each later update installs by itself
+when the app is in the background.
+
 ## Build from the source
 
 The Android app runs the same React code in `src/` as the iPhone app, in
