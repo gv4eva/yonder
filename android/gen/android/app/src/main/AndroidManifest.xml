@@ -13,9 +13,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- The tick of the full swipe on an agent row: navigator.vibrate in the web view. -->
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- get_location: the web view asks for the location when the user asks Yonder for it. -->
+    <!-- get_location: the web view asks for the location when the user asks Yonder for it. Only the approximate
+         location: Google Play blocks the precise one without a declaration (docs/wiki/voice-agent.md). -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- The speech recognizer of the phone, for the dictation (Dictation.kt) and "Hey Yonder" (Wake.kt). From Android 11,
          an app sees the recognizer only with this query. -->
     <queries>
