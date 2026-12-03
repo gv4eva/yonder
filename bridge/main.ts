@@ -6748,7 +6748,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         "install: put a theme, a pack or an orb of the checked lane on this computer. An app that has it built in downloads nothing. It does not change the screen, the sounds or the orb. " +
         "use: show an installed theme on the phones and the Mac window in about 10 seconds, as customize with use does. For a pack: each event of the pack that is not Off plays it. For an orb: the talk button draws it. " +
         "use with event: only that event plays the pack, or nothing with entry \"off\". The events: start (a new agent), send (a voice note), done (the user marks an agent as done), finish (an agent finishes), ask (an agent needs the user), call-start and call-end. " +
-        "A speech model is speech to text (slot stt: the dictation and the voice notes) or text to speech (slot tts: the listen button of a conversation), with sources: device, local (a program on this computer), openrouter or xai (a service, with its key). show gives the state of each source: \"\" ready, key (the user must give the key of the service on the page of the model in Settings › Marketplace), install, busy or none. " +
+        "A speech model is speech to text (slot stt: the dictation and the voice notes) or text to speech (slot tts: the listen button of a conversation), with sources: device, local (a program on this computer), openrouter, xai or deepgram (a service, with its key). show gives the state of each source: \"\" ready, key (the user must give the key of the service on the page of the model in Settings › Marketplace), install, busy or none. " +
         "install of a speech model installs the program of its local source in the background. use of a speech model makes it the model of its slot on the phones and the Mac window, with source, or else its first ready source. This tool never writes a key. " +
         "Call it when the user asks to find, see or get a theme, sounds, an orb or a speech model from the Marketplace, such as \"find me a darker theme\", \"use the calm orb\" or \"speak the briefs with Kokoro\", or to change or turn off a sound of Yonder, such as \"turn off the sound when I mark an agent as done\". Install and use an entry only when the user asks for it. " +
         "To change the screen in use from the words of the user, call customize.",
@@ -6757,7 +6757,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         query: z.string().optional().describe("For search: the words to look for, such as \"dark\" or \"terminal\"."),
         entry: z.string().optional().describe("For show, install and use: the id of the entry, such as \"heyyonder/terminal\" or \"heyyonder/calm\". For use with event: \"off\" turns the sound of that event off."),
         event: z.enum(EVENTS.map((e) => e.id) as [SoundEvent, ...SoundEvent[]]).optional().describe("For use of a pack of sounds: set only this event."),
-        source: z.enum(["device", "local", "openrouter", "xai"]).optional().describe("For use of a speech model: the source to use, such as \"local\" or \"openrouter\"."),
+        source: z.enum(["device", "local", "openrouter", "xai", "deepgram"]).optional().describe("For use of a speech model: the source to use, such as \"local\" or \"openrouter\"."),
       },
     },
     ({ action, query, entry, event, source }) =>

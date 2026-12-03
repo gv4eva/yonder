@@ -37,7 +37,7 @@ import { enterPlayground, leavePlayground, playground } from "./playground";
 import { ScreenSettings } from "./Looks";
 import { Marketplace } from "./Marketplace";
 import { loadMarket, shown, type Market } from "./look";
-import { choiceOf } from "./speech";
+import { choiceOf, SOURCES } from "./speech";
 import { type Section, type Setting, yonder } from "./api";
 import { SCHEMA, SECTIONS } from "../bridge/settings/index";
 import { elsewhere, hidden as hiddenNow, reach, setHidden } from "./elsewhere";
@@ -771,7 +771,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
       e.kind === "speech" && e.speech.slot === slot
         ? e.speech.sources
             .filter((x) => speech?.speech?.[e.id]?.[x.id] === "" || choiceOf(e.id, x.id) === now)
-            .map((x) => ({ value: choiceOf(e.id, x.id) ?? "", label: x.id === "openrouter" ? `${e.name} · OpenRouter` : e.name }))
+            .map((x) => ({ value: choiceOf(e.id, x.id) ?? "", label: x.id === "openrouter" || x.id === "deepgram" ? `${e.name} · ${SOURCES[x.id]}` : e.name }))
         : [],
     );
   const chooseMic = (id: string) => {
@@ -2193,7 +2193,8 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
         <p className="page-note">Add the key of a provider to ~/.config/yonder/.env, or install a voice plugin in Plugins.</p>
         {/* The two slots of speech. Speech to text is for the dictation and the Claude call: each speech model of the
             Marketplace that is ready here, then the models of before that it does not list: Parakeet on a Mac that has its
-            helper, or a model of the cloud whose key is in .env. `parakeet` in `keys` stands for the Parakeet models. The
+            helper, or a model of the cloud whose key is in .env. The Marketplace lists Deepgram, so "deepgram" of before shows
+            only while it is the pick. `parakeet` in `keys` stands for the Parakeet models. The
             default is "apple" in the dropdown, because a menu item with an empty value is no choice. On the phone, the
             empty choice is the recognizer of the phone, and each other choice sends the sound to the computer. "mac" is
             only for the phone: on the Mac, which gets it through phone.json, it shows as the default. Text to speech is
@@ -2208,7 +2209,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
               onChange={(m) => chooseStt(m === "apple" ? "" : m)}
               options={[
                 ...slotOptions("stt", sttModel),
-                ...Object.entries(STT).filter(([value]) => !value || value === sttModel || ((phone || value !== "mac") && hasVoiceKey(value.split("-")[0]))).map(([value, label]) => ({ value, label })),
+                ...Object.entries(STT).filter(([value]) => !value || value === sttModel || ((phone || value !== "mac") && value !== "deepgram" && hasVoiceKey(value.split("-")[0]))).map(([value, label]) => ({ value, label })),
               ]
                 .map((o) => ({ value: o.value || "apple", label: !o.value ? (android && phone ? "On the phone" : "Apple speech") : o.label }))
                 .filter((o, i, all) => (o.value !== "mac" || phone) && all.findIndex((x) => x.value === o.value) === i)}

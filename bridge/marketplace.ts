@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import { join } from "node:path";
 import { BUILTIN, EVENTS, type Pack } from "../src/sounds";
 import { badOrb, BUILTIN as ORBS, readOrb, type OrbFile, type OrbValues } from "../src/orbs";
-import { LOCAL, MODEL, SOURCES, type SourceId } from "../src/speech";
+import { LOCAL, modelOk, SOURCES, type SourceId } from "../src/speech";
 import { read, SAMPLES, take } from "./ui";
 
 type File = { name: string; url: string; sha256: string };
@@ -108,9 +108,10 @@ function speechOf(common: Common, part: Record<string, unknown>): Speech[] {
   const slot = part.slot === "stt" || part.slot === "tts" ? part.slot : undefined;
   const sources = (Array.isArray(part.sources) ? part.sources : []).flatMap((x: Record<string, unknown> | null): Source[] => {
     const id = text(x?.id) as SourceId;
-    if (!Object.hasOwn(SOURCES, id) || (id === "local" && !LOCAL[common.id]) || (id === "openrouter" && !MODEL.test(text(x?.model)))) return [];
+    const model = id === "openrouter" || id === "deepgram";
+    if (!Object.hasOwn(SOURCES, id) || (id === "local" && !LOCAL[common.id]) || (model && !modelOk(id, x?.model))) return [];
     const gb = typeof x?.gb === "number" && x.gb > 0 && x.gb < 100 ? x.gb : undefined;
-    return [{ id, ...(gb && { gb }), ...(id === "openrouter" && { model: text(x?.model) }) }];
+    return [{ id, ...(gb && { gb }), ...(model && { model: text(x?.model) }) }];
   });
   const ids = sources.map((x) => x.id);
   if (!slot || !sources.length || new Set(ids).size !== ids.length) return [];

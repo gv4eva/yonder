@@ -178,8 +178,9 @@ speech in `src/Settings.tsx`, and `bridge/speech-e2e.ts` (#117).
 
 - **The code, not the list, decides where a sound or a text goes and which key it sends (`SERVICES`).** Each source id
   has a fixed address and a fixed key name in the bridge: `openrouter` is `https://openrouter.ai/api/v1` with
-  `OPENROUTER_API_KEY`, and `xai` is `https://api.x.ai/v1` with `XAI_API_KEY`. The list gives only a model id of
-  `^[a-z0-9-]+/[a-z0-9.:-]+$`, and a source with another id or a model id of another form drops. So a changed list cannot
+  `OPENROUTER_API_KEY`, `xai` is `https://api.x.ai/v1` with `XAI_API_KEY`, and `deepgram` is
+  `https://api.deepgram.com/v1` with `DEEPGRAM_API_KEY`. The list gives only a model id: `^[a-z0-9-]+/[a-z0-9.:-]+$` at
+  OpenRouter, a nova id at Deepgram. A source with another id or a model id of another form drops. So a changed list cannot
   send a key or a sound to another server.
 - **A choice names the entry and the source, never the model (`<entry>@openrouter`).** The bridge takes the model id from
   its own copy of the list. So a page, a phone or an agent cannot send a sound to a model that the list does not have.
@@ -204,6 +205,17 @@ speech in `src/Settings.tsx`, and `bridge/speech-e2e.ts` (#117).
 - **A model from OpenRouter gives the words only at the end.** OpenRouter takes one file for each request, so the bridge
   gathers the parts and sends one WAV, as for whisper.cpp. A call needs the words while the user talks, so a call keeps
   the default, as for whisper. Parakeet v3 is `live` on this Mac, and not from OpenRouter.
+- **Deepgram Nova-3 has two sources: OpenRouter (`deepgram/nova-3`) and the key of Deepgram.** OpenRouter is first,
+  because one key of OpenRouter serves each speech model of the cloud. It has no stream for Nova-3, so its words come at
+  the end. The source `deepgram` streams, as the dictation of Claude does: one WebSocket for each dictation, with
+  `interim_results`, `endpointing=300` and `utterance_end_ms=1000`. Each part returns the final text and the text that is
+  not final yet, so the words show while the user talks, and a call uses it. Its row says "Live" (`STREAMS`), because
+  `live` of the list tells only the first source. The model id of Deepgram goes into the query of the socket, so only
+  `^nova-[a-z0-9-]{1,30}$` passes. The choice of before, `deepgram`, uses the same socket code (`STT` in
+  `bridge/dictate.ts`), and its row shows only while it is the pick, else Deepgram is in the dropdown two times.
+- **Each request to OpenRouter names Yonder (`OPENROUTER_APP`).** OpenRouter lists an app in openrouter.ai/apps only
+  by its attribution headers: the referer `https://yonder.so` makes the page, and the title names it. The headers tell
+  only the app, not the user.
 - **The request form of OpenRouter is the form that made the samples of yonder.so:** JSON with the sound in base64
   (`input_audio`), and JSON with `input`, `voice` and `response_format: "wav"` for a voice. The pages of the API
   reference answered 404 when this was built.

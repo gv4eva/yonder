@@ -137,11 +137,14 @@ export const STT = {
   },
   deepgram: {
     key: "DEEPGRAM_API_KEY",
-    open: (key: string) =>
+    // The setup of the dictation of Claude: an end of speech after 300 ms of silence, and an end of the utterance after
+    // 1 s. `model` is the model id of the list (modelOk in src/speech.ts); the choice "deepgram" of before has none.
+    open: (key: string, model = "nova-3-general") =>
       // Bun's WebSocket takes headers. The types of the DOM do not know them.
-      new WebSocket("wss://api.deepgram.com/v1/listen?model=nova-3-general&encoding=linear16&sample_rate=16000&channels=1&interim_results=true&smart_format=true", {
-        headers: { Authorization: `Token ${key}` },
-      } as unknown as string[]),
+      new WebSocket(
+        `${SERVICES.deepgram.url.replace("https:", "wss:")}/listen?model=${model}&encoding=linear16&sample_rate=16000&channels=1&interim_results=true&smart_format=true&endpointing=300&utterance_end_ms=1000`,
+        { headers: { Authorization: `Token ${key}` } } as unknown as string[],
+      ),
     // Each Results answer is the text of one part of the sound. A final one does not change again.
     read: (c: Cloud, m: { type?: string; is_final?: boolean; channel?: { alternatives?: { transcript?: string }[] }; err_msg?: string }) => {
       if (m.err_msg) c.error = m.err_msg;
@@ -150,18 +153,19 @@ export const STT = {
       if (m.is_final) (c.final = [c.final, text].filter(Boolean).join(" ")), (c.partial = "");
       else c.partial = text;
     },
-    end: (ws: WebSocket) => ws.send(JSON.stringify({ type: "CloseStream" })),
+    // KeepAlive holds the socket while the last part waits, then CloseStream asks for the last words.
+    end: (ws: WebSocket) => (ws.send(JSON.stringify({ type: "KeepAlive" })), ws.send(JSON.stringify({ type: "CloseStream" }))),
   },
 };
 export type Stt = keyof typeof STT;
 const said = (c: Cloud) => [c.final, c.partial].map((s) => s.trim()).filter(Boolean).join(" ");
 
-async function cloud(stt: Stt, key: string | undefined, id: string, sound: Uint8Array<ArrayBuffer>, end: boolean) {
+async function cloud(stt: Stt, key: string | undefined, id: string, sound: Uint8Array<ArrayBuffer>, end: boolean, modelId?: string) {
   const model = STT[stt];
   let c = clouds.get(id);
   if (!c) {
-    if (!key) throw new Error(`Put ${model.key}=... in ~/.config/yonder/.env`);
-    const ws = model.open(key);
+    if (!key) throw new Error(`Put ${model.key}=... in ~/.config/yonder/.env, or give the key on the page of the model in Settings › Marketplace.`);
+    const ws = model.open(key, modelId);
     ws.binaryType = "arraybuffer";
     const made: Cloud = { ws, final: "", partial: "", waiting: [], done: Promise.resolve() };
     made.done = new Promise((resolve) => {
@@ -205,6 +209,12 @@ async function service(choice: string, key: string | undefined, model: Model | u
 
 export async function dictate(id: string, sound: Uint8Array<ArrayBuffer>, end: boolean, stt?: string, key?: (name: string) => string | undefined, speechModel?: string, model?: Model) {
   if (stt && stt in STT) return cloud(stt as Stt, key?.(STT[stt as Stt].key), id, sound, end);
+  // A model of the Marketplace at Deepgram streams as the choice "deepgram" of before, with the model id of the list.
+  if (serviceOf(stt)?.source === "deepgram") {
+    const m = await model?.(stt!);
+    if (!m) throw new Error("The Marketplace has no such speech model.");
+    return cloud("deepgram", key?.(SERVICES.deepgram.key), id, sound, end, m);
+  }
   if (serviceOf(stt)) return service(stt!, key?.(SERVICES.openrouter.key), model, id, sound, end);
   const own = stt === "whisper" ? whisperModel(speechModel) : undefined;
   if (own) return whisper(own, id, sound, end);
