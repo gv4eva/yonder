@@ -4580,7 +4580,9 @@ let last: { tool: string; to: Status | ""; before: { w: Worker; was: Worker }[] 
 // likely from its own ask before such a tool (docs/wiki/preview.md, "Yonder in the Claude app"). So each tool says what it does.
 const READ_ONLY = new Set(["list_workspaces", "list_folders", "list_workers", "review_workers", "get_worker", "read_file", "list_secrets", "about_yonder",
   "workspace_overview", "get_usage", "get_location"]);
-const DESTRUCTIVE = new Set(["remove_workspace", "close_worker", "remove_worker", "remove_app", "use_secret"]);
+// Not close_worker: `undo` takes a close back. The Claude app always asks before a tool with destructiveHint, also
+// with "Always allow" (docs/wiki/preview.md).
+const DESTRUCTIVE = new Set(["remove_workspace", "remove_worker", "remove_app", "use_secret"]);
 // `brain`: the call of a Claude brain (bridge/brain.ts), which gets end_call too. `caller`: the worker whose session
 // calls, from the address in its --mcp-config.
 // `signal`: the MCP request ends, such as when the agent stops, so ask_user stops waiting.
