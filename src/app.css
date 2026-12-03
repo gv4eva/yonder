@@ -6492,6 +6492,12 @@ html[data-phone] .market-acts .market-get {
   width: 34%;
   aspect-ratio: 1;
 }
+/* The dithered orb of a maker with no logo draws its own cells, so it needs no mask and no background. */
+.market-face {
+  background: none;
+  -webkit-mask: none;
+  mask: none;
+}
 .market-maker {
   width: 16px;
   height: 16px;
