@@ -202,7 +202,7 @@ async function cloud(stt: Stt, key: string | undefined, id: string, sound: Uint8
 // The key and the model are checked at each part, so a missing one stops the dictation before the user says it all.
 async function service(choice: string, key: string | undefined, model: Model | undefined, id: string, sound: Uint8Array, end: boolean) {
   if (!key) throw new Error(`Put ${SERVICES.openrouter.key}=... in ~/.config/yonder/.env, or give the key on the page of the model in Settings › Marketplace.`);
-  const m = await model?.(choice);
+  const m = (await model?.(choice))?.model;
   if (!m) throw new Error("The Marketplace has no such speech model.");
   return atEnd(id, sound, end, async (file) => openrouterText(await Bun.file(file).bytes(), m, key));
 }
@@ -211,7 +211,7 @@ export async function dictate(id: string, sound: Uint8Array<ArrayBuffer>, end: b
   if (stt && stt in STT) return cloud(stt as Stt, key?.(STT[stt as Stt].key), id, sound, end);
   // A model of the Marketplace at Deepgram streams as the choice "deepgram" of before, with the model id of the list.
   if (serviceOf(stt)?.source === "deepgram") {
-    const m = await model?.(stt!);
+    const m = (await model?.(stt!))?.model;
     if (!m) throw new Error("The Marketplace has no such speech model.");
     return cloud("deepgram", key?.(SERVICES.deepgram.key), id, sound, end, m);
   }

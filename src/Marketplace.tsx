@@ -36,7 +36,11 @@ const SPIN = (
     <Icon name="refresh" size={14} />
   </span>
 );
-const KINDS = { theme: "Themes", sounds: "Sounds", orb: "Orbs", speech: "Speech" };
+// The tabs of the section. A speech model goes into Speech to text or Voices by its slot, so a person sees at once which
+// kind it is.
+const KINDS = { theme: "Themes", sounds: "Sounds", orb: "Orbs", stt: "Speech to text", tts: "Voices" };
+type Tab = keyof typeof KINDS;
+const tabOf = (e: Entry): Tab | undefined => (e.kind === "speech" ? e.speech.slot : (e.kind as Tab));
 const value = (key: string) => localStorage.getItem(key);
 // Sets each key of a choice (the sounds or the orb), or the default for null, and gives the values before, for Back. A
 // pack or an orb on trial does not go to phone.json until Keep.
@@ -180,7 +184,7 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
   const [busy, setBusy] = useState("");
   const [told, setTold] = useState(false);
   const [at, setAt] = useState(0);
-  const [kind, setKind] = useState<Entry["kind"]>("theme");
+  const [kind, setKind] = useState<Tab>("theme");
   const [query, setQuery] = useState("");
   // The values of each orb that is not on this computer, from the bridge, after the page of the orb opened.
   // shortcut: the card of such an orb is empty until its page opens, because the list has no values; put the values in
@@ -335,15 +339,15 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
   // The task names the entry only by its id, which has no free text, so a list cannot put its own words into a task.
   const tell = (e: Entry) => {
     setTold(true);
-    yonder.mice.start(`Install the ${e.kind === "sounds" ? "sound pack" : e.kind === "orb" ? "orb" : e.kind === "speech" ? "speech model" : "theme"} ${e.id} from the Yonder Marketplace with the marketplace tool of Yonder, and use it.`).catch((x) => (setTold(false), fail(x)));
+    yonder.mice.start(`Install the ${e.kind === "sounds" ? "sound pack" : e.kind === "orb" ? "orb" : e.kind === "speech" ? (e.speech.slot === "stt" ? "speech to text model" : "voice") : "theme"} ${e.id} from the Yonder Marketplace with the marketplace tool of Yonder, and use it.`).catch((x) => (setTold(false), fail(x)));
   };
 
   const all = (market?.entries ?? []).filter(listed);
-  const kinds = (Object.keys(KINDS) as Entry["kind"][]).filter((k) => all.some((e) => e.kind === k));
+  const kinds = (Object.keys(KINDS) as Tab[]).filter((k) => all.some((e) => tabOf(e) === k));
   const shown = kinds.includes(kind) ? kind : kinds[0];
   // A search looks in the name and the description of each kind, as the page of yonder.so does.
   const words = query.trim().toLowerCase();
-  const list = all.filter((e) => (words ? `${e.name} ${e.about}`.toLowerCase().includes(words) : e.kind === shown));
+  const list = all.filter((e) => (words ? `${e.name} ${e.about}`.toLowerCase().includes(words) : tabOf(e) === shown));
   const one = all.find((x) => x.id === open);
   const pictures = one ? shotsOf(one, look) : [];
   const slide = (n: number) => slides.current?.scrollTo({ left: n * slides.current.clientWidth, behavior: "smooth" });

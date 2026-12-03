@@ -341,6 +341,11 @@ try {
   // A model id of another form drops its source: the list cannot name an address, a path or a query.
   for (const model of ["https://evil.example/v1", "openai/whisper large", "../../v1/keys", "openai/whisper?key=1", "Openai/whisper", "openai", "", 7])
     assert.equal(speechOf({ sources: [{ id: "openrouter", model }] }), undefined, `the model id ${JSON.stringify(model)} stays out`);
+  // A voice of OpenRouter passes with a voice name, and a voice of another form drops, not its source.
+  assert.deepEqual(speechOf({ slot: "tts", sources: [{ id: "openrouter", model: "elevenlabs/eleven-v4", voice: "george" }] })?.speech.sources, [{ id: "openrouter", model: "elevenlabs/eleven-v4", voice: "george" }]);
+  assert.deepEqual(speechOf({ slot: "tts", sources: [{ id: "openrouter", model: "elevenlabs/eleven-v4", voice: "a b\"}" }] })?.speech.sources, [{ id: "openrouter", model: "elevenlabs/eleven-v4" }]);
+  assert.deepEqual(speechOf({ slot: "tts", sources: [{ id: "openrouter", model: "elevenlabs/eleven-v4", voice: "george", format: "mp3" }] })?.speech.sources[0].format, "mp3");
+  assert.equal(speechOf({ slot: "tts", sources: [{ id: "openrouter", model: "elevenlabs/eleven-v4", format: "ogg" }] })?.speech.sources[0].format, undefined, "only mp3 passes as a format");
   // A model of Deepgram goes into the query of its WebSocket, so only a nova model id passes.
   assert.deepEqual(speechOf({ sources: [{ id: "deepgram", model: "nova-3" }] })?.speech.sources, [{ id: "deepgram", model: "nova-3" }]);
   for (const model of ["nova-3&keyterm=x", "nova-3?a", "wss://evil.example", "nova/3", "deepgram/nova-3", "nova-", "", undefined])

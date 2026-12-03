@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LOCAL, serviceOf } from "../src/speech";
-import type { Speech } from "./marketplace";
+import type { Source, Speech } from "./marketplace";
 import { locate } from "./runtimes/common";
 
 // The address and the key name in .env of each source at a service. No setting and no list replaces them.
@@ -19,8 +19,9 @@ export const SERVICES = {
 // rankings of openrouter.ai/apps, and the title names it. X-Title is the name of before. They tell only the app.
 export const OPENROUTER_APP = { "HTTP-Referer": "https://yonder.so", "X-OpenRouter-Title": "Yonder", "X-Title": "Yonder" };
 type Key = (name: string) => string | undefined;
-// The model id of a choice at a service, from the list of the bridge. Nothing: the list has no such entry or source.
-export type Model = (choice: string) => Promise<string | undefined>;
+// The source of a choice at a service, from the list of the bridge, with its model id and the voice of a voice model.
+// Nothing: the list has no such entry or source.
+export type Model = (choice: string) => Promise<Source | undefined>;
 const need = (name: string) => new Error(`Put ${name}=... in ~/.config/yonder/.env, or give the key on the page of the model in Settings › Marketplace.`);
 
 // The text of a WAV file from a model of OpenRouter. OpenRouter takes the whole file in one request and gives the text
@@ -39,24 +40,25 @@ export async function openrouterText(wav: Uint8Array, model: string, key: string
 // The voice of the listen button for the choice `tts`: "" is the voice of xAI, as before the Marketplace, "kokoro" runs
 // Kokoro on this computer, and a choice at OpenRouter sends the text there. A choice that the bridge does not know
 // fails, so a text never goes to a service that the user did not pick. `kokoro` is the folder of its model files.
-// shortcut: the list gives no voice, so each model of OpenRouter speaks with Kore, a voice of Gemini; add a voice to the
-// source of the list when a model of another maker comes.
+// The voice comes from the source of the list. Gemini 2.5 Flash TTS of before has none, so it speaks with Kore.
 export async function speak(choice: string, text: string, voice: string, key: Key, model: Model, kokoro: string): Promise<Response> {
   if (choice === "kokoro") return new Response(await kokoroMp3(text, kokoro), { headers: { "content-type": "audio/mpeg" } });
   const service = serviceOf(choice);
   if (service?.source === "deepgram") throw new Error("Deepgram is speech to text only.");
   if (service) {
-    const m = await model(choice);
-    if (!m) throw new Error("The Marketplace has no such voice.");
+    const s = await model(choice);
+    if (!s?.model) throw new Error("The Marketplace has no such voice.");
     const k = key(SERVICES.openrouter.key);
     if (!k) throw need(SERVICES.openrouter.key);
     const r = await fetch(`${SERVICES.openrouter.url}/audio/speech`, {
       method: "POST",
       headers: { ...OPENROUTER_APP, authorization: `Bearer ${k}`, "content-type": "application/json" },
-      body: JSON.stringify({ model: m, input: text, voice: "Kore", response_format: "wav" }),
+      body: JSON.stringify({ model: s.model, input: text, voice: s.voice ?? "Kore", response_format: s.format ?? "wav" }),
       signal: AbortSignal.timeout(120_000),
     });
     if (!r.ok) throw new Error(`OpenRouter refused the speech (${r.status}): ${(await r.text()).slice(0, 300)}`);
+    // An MP3 is small already, and each web view plays it.
+    if (s.format === "mp3") return new Response(await r.arrayBuffer(), { headers: { "content-type": "audio/mpeg" } });
     return small(new Uint8Array(await r.arrayBuffer()));
   }
   if (choice) throw new Error(`This Yonder does not know the voice ${choice}.`);

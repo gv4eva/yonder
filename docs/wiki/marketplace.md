@@ -254,8 +254,13 @@ speech in `src/Settings.tsx`, and `bridge/speech-e2e.ts` (#117).
   view decodes both. `bridge/speech-e2e.ts` gets a brief of Kokoro of about a minute on a fake phone through the relay.
 - **`/speak` and `/dictate` have no idle limit.** Kokoro and OpenRouter make the whole sound before they answer, and
   Kokoro took 11 seconds for a brief of a minute, more than the 10 seconds of the server.
-- shortcut: each model of OpenRouter speaks with Kore, a voice of Gemini, because the list gives no voice; add a voice
-  to the source of the list when a model of another maker comes.
+- **A voice of OpenRouter speaks with the voice of its source (`voice`).** Each maker names its voices in its own way,
+  such as `george` or `aura-2-thalia-en`, so the list gives one for each model, and yonder.so picks it. Gemini 2.5 Flash
+  TTS of before has no voice in the list, so it speaks with Kore. A voice name goes in the JSON of the request, and one of
+  another form drops. A provider that makes no WAV, such as ElevenLabs, gives `format: "mp3"`, and the bridge sends that
+  MP3 as it comes.
+- **The section has two tabs for speech: Speech to text and Voices.** One tab of both slots hid what a model does, and
+  each slot has more than 20 models of OpenRouter now.
 - Limit: Whisper large v3 on this computer is the Whisper tool, which installs large-v3-turbo of about 0.55 GB, not the
   3.1 GB of the list.
 - Limit: OpenRouter gets one file for each voice note, so a very long note can be larger than OpenRouter takes.
