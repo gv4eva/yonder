@@ -2650,9 +2650,12 @@ html .convo-view.solo > .convo-tabs {
   overflow-wrap: anywhere;
 }
 /* Listen: the small speaker at the end of the last answer, close under it, in the muted color. */
-.convo > li.listen { margin-top: -6px; }
-.convo > li.listen button { margin-left: -6px; border: 0; color: var(--muted); }
+/* Close beside it is a small tick and its word, in the same color. */
+.convo > li.listen { margin-top: -6px; display: flex; align-items: center; gap: 2px; }
+.convo > li.listen button { border: 0; color: var(--muted); }
+.convo > li.listen button:first-child { margin-left: -6px; }
 .convo > li.listen button:hover { color: var(--text); }
+.convo > li.listen .close-done { display: inline-flex; align-items: center; gap: 4px; padding: 6px; background: none; font: inherit; font-size: 13px; cursor: pointer; }
 /* The sign-in card of an agent whose message waits for the sign-in, at the end of the chat. */
 .convo > li.held { white-space: normal; }
 .convo > li.held .setup { padding: 0; border-bottom: 0; }

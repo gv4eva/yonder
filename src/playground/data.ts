@@ -68,7 +68,7 @@ export const AGENTS: PlayAgent[] = [
     ],
   },
   {
-    num: 12, name: "Fix the cart badge on Safari", project: "storefront", status: "done", minutes: 21, task: "The cart badge shows 0 on Safari after a reload", unread: true,
+    num: 12, name: "Fix the cart badge on Safari", project: "storefront", status: "done", minutes: 21, task: "The cart badge shows 0 on Safari after a reload", unread: true, closable: true,
     cli: "codex", model: "gpt-5.4", effort: "high", context: { used: 41_000, window: 400_000 }, next: "Merge the PR",
     summary: "- Safari read the count before the cookie was set.\n- The badge reads the cookie after the page loads now.\n- PR #4821 is open, and all checks pass.",
     turns: [

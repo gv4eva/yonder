@@ -40,6 +40,7 @@ this document in the same commit.
 | The sound of each dictation and voice note, as one WAV file | OpenRouter, with the key of the computer | when a speech to text model of the Marketplace from OpenRouter is picked | user choice |
 | The sound of each dictation, voice note and call, as it comes | Deepgram, with the key of the computer | when Deepgram Nova-3 of the Marketplace with a Deepgram key is picked | user choice |
 | The text of each brief for "Listen", and the text of Try it | OpenRouter, with the key of the computer | when a voice of the Marketplace from OpenRouter is picked | user choice |
+| The last request and the last answer of each agent, and the task of each new agent with the names of the projects | OpenRouter, then Google, Amazon or Microsoft (Claude Haiku), with zero data retention, with the key of the computer | when an agent starts or ends a turn, and the computer has `OPENROUTER_API_KEY` | user choice |
 | A key of OpenRouter, xAI or Deepgram | the `.env` of the computer only | when the user types it on the page of a speech model | user choice |
 | Feedback, screenshot, call transcript | yonder.so | when the user sends feedback | user choice |
 | Feedback, screenshot, call transcript, once | OpenRouter, then Google or Amazon (Claude Haiku), with zero data retention | when the user sends feedback | user choice |
@@ -164,6 +165,12 @@ this document in the same commit.
 - **A voice from OpenRouter**, such as Gemini 2.5 Flash TTS: the bridge
   sends the text of each brief of "Listen", and the text of Try it, to
   `openrouter.ai`, with `OPENROUTER_API_KEY`.
+- **The judge**: with `OPENROUTER_API_KEY`, the bridge sends the last
+  request and the last answer of each agent to `openrouter.ai`, for Claude
+  Haiku to judge if the work is done. It also sends the task of each new
+  agent, with the names of the projects, to pick its model, its effort and
+  its project. Only endpoints with zero data retention get it. With no
+  key, nothing goes, and Close never shows under an answer.
 - **A local source**, such as Whisper or Kokoro on this computer, sends
   nothing. Its install downloads the program and the model as the Tools
   section does.
