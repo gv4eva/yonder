@@ -57,6 +57,7 @@ The close button only hides the window, and Yonder keeps running. Only
 | ⌘F | Find |
 | ⌘R | Rename agent |
 | ⌘↩ | Close agent |
+| ⌘Z | Undo the last close or complete of agents |
 | ⌘S | Settings |
 | ⌘+ ⌘− ⌘0 | Zoom from 50% to 200%, and back to 100% |
 

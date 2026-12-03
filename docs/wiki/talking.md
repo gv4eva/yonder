@@ -12,6 +12,9 @@ The code: `src-tauri/src/main.rs`, `src-tauri/wake/`, `src-tauri/dictate/`, `src
 - **The tap only listens.** The front app gets the shortcut too. A ⌘ shortcut of the menu of Yonder does its menu
   item while the button records it, so the user writes that shortcut in `keybindings.json`.
 - **`hit` in `src/Settings.tsx` matches a key by its place or its letter.** So ⌘W stays the key with W on each layout.
+- **⌘Z undoes the last close or complete at once, with no question.** The shake of the phone asks first, because a
+  shake can come by accident. ⌘Z keeps the other limits of the shake: only on the lists and the Canvas tab, and only
+  for agents that moved to another tab. A focused text field keeps ⌘Z for its own text, also when it is empty.
 - **The key of the voice note acts at its press.** Another key during a hold drops the note: it was a shortcut.
 
 ## Notch, voice note and wake word
