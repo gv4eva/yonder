@@ -156,6 +156,10 @@ in heyyonder/pipecat-yonder.
   asks why, so a wake with no tap is not built. With the screen locked, iOS can also refuse the fix.
 - **The location is private: one fix on request, with no tracking.** The asks live only in the memory of the
   bridge, and `phone.log` has no coordinates. OpenStreetMap (Nominatim) gets the coordinates for the place name.
+- **Android asks only for the approximate location (`ACCESS_COARSE_LOCATION`).** From January 27, 2027, Google Play
+  blocks an app that asks for the precise location without a declaration, and one fix on request is not the core
+  job of Yonder. The fix on Android is then good to about 1.6 km. The location button of Android 17 can give a
+  precise fix later. iOS still gives the precise location.
 - **The abilities of the phone (`src/abilities.ts`) exist so that the store app never limits the agents.** Content
   that Yonder did not make never reaches an ability (App Review Guideline 4.7.2). Not tested: `save_photo`, `open`,
   and `photo` with a real camera.
