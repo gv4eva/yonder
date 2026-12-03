@@ -87,6 +87,10 @@ address. The last section is the connector for the Claude app. The code: `bridge
 - **Each tool has MCP annotations (`READ_ONLY` and `DESTRUCTIVE` in `bridge/main.ts`).** MCP takes a tool with no
   annotations as one that deletes. Then the Claude app can give "approval timed out after 30s; not executed" for
   `build_app` or `message_worker`. That text is not in Yonder. Nobody checked its source in the Claude app.
+- **Only a tool that removes or uses a secret has `destructiveHint`.** The Claude app always asks before such a tool,
+  with "Allow once" only, also when the user set it to "Always allow" (anthropics/claude-ai-mcp#1032). So
+  `close_worker` does not have it: `undo` takes a close back. The app keys "Always allow" on the description of the
+  tool and of its inputs. A change of those words asks again once, so change them only for a reason.
 - **Each tool description starts with its plain words.** The Claude app finds a tool with a search of the words. So
   `other_computer` does not name `start_worker`: else a search for `start_worker` finds `other_computer` first.
 - **A file attached in the Claude app cannot go through a tool call.** Claude sees an attached video only as a file
