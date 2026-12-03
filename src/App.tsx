@@ -5642,7 +5642,6 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
         }))
       : []),
     ...(siteUrl ? [{ id: "tunnel", title: "Tunnel" }] : []),
-    ...(canListen ? [{ id: "listen", title: listening ? "Stop" : "Listen" }] : []),
     ...(canSave ? [{ id: "save", title: w.saved ? "Unsave" : "Save for later" }] : []),
     ...(canTerm ? [{ id: "terminal", title: `Open ${w.kind === "herdr" ? "its terminal of herdr-core" : `this session in ${cliName(w.cli)}`}, in ${terminal || "the terminal"}` }] : []),
     ...(canRename ? [{ id: "rename", title: "Rename" }] : []),
@@ -5654,7 +5653,6 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
       if (item === "rename") return void startRename();
       if (item === "link") return copyLink();
       if (item === "tunnel") return void (siteUrl && openTunnel(siteUrl));
-      if (item === "listen") return void (listening ? hushBrief() : hear());
       if (item === "save") return void (onBack(), saveLater(link.act, w));
       if (item === "terminal") return void yonder.tool("open_in_terminal", { worker: w.id }).catch((e) => setSendError((e as Error).message));
       if (item === "complete") return void (onBack(), link.act("close_worker", [w], { worker: w.id, done: true }, PATCH.complete_worker).catch(() => {}));
@@ -5863,7 +5861,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
             <Icon name="tick" />
           </button>
         )}
-        {/* The three dots hold the model, the effort, the permissions, the profile, Tunnel, Listen, Save for later, Open in the
+        {/* The three dots hold the model, the effort, the permissions, the profile, Tunnel, Save for later, Open in the
             terminal on the computer, Rename, Copy Link and Complete. Complete goes back to the list, where the agent shows on the Done
             tab. Each icon has the color of the text. The actions are in the menu, not buttons in this row, so the name
             is not cut. */}
@@ -5904,12 +5902,6 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
                     <Menu.Item className="menu-item" onClick={() => openTunnel(siteUrl)}>
                       <Icon name="globe" />
                       Tunnel
-                    </Menu.Item>
-                  )}
-                  {canListen && (
-                    <Menu.Item className="menu-item" onClick={() => (listening ? hushBrief() : hear())}>
-                      <Icon name={listening ? "stop" : "volume"} />
-                      {listening ? "Stop" : "Listen"}
                     </Menu.Item>
                   )}
                   {canSave && (
@@ -6063,6 +6055,14 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
         }}
       >
         {chat}
+        {/* Listen: a small speaker at the end of the last answer of the agent speaks its brief, and stops it again. */}
+        {canListen && turns?.at(-1)?.who === "assistant" && (
+          <li className="listen">
+            <button className="icon" onClick={() => (listening ? hushBrief() : hear())} title={listening ? "Stop" : "Listen"} aria-label={listening ? "Stop the summary" : "Listen to the summary"}>
+              <Icon name={listening ? "stop" : "volume"} size={14} />
+            </button>
+          </li>
+        )}
         {task && <UserTurn text={task} />}
         {pending(waiting).map(({ s, x }, i) => s?.busy && s.text.trim() && w.status === "running" ? (
           <Queued
@@ -6166,7 +6166,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
         </Talk>
       )}
       {/* While Listen loads or speaks the brief, a small stop button floats over the message box: a spinner while it
-          loads, a speaker while it speaks. A tap stops it, as the Stop item of the three dots does. */}
+          loads, a speaker while it speaks. A tap stops it, as the speaker under the last answer does. */}
       {listening && (
         <button className="talk-cancel hear" onClick={() => (haptic(), hushBrief())} title="Stop" aria-label="Stop the summary">
           {listening === "load" ? <span className="spin"><Icon name="refresh" /></span> : <Icon name="volume" />}

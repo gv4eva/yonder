@@ -2649,6 +2649,10 @@ html .convo-view.solo > .convo-tabs {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* Listen: the small speaker at the end of the last answer, close under it, in the muted color. */
+.convo > li.listen { margin-top: -6px; }
+.convo > li.listen button { margin-left: -6px; border: 0; color: var(--muted); }
+.convo > li.listen button:hover { color: var(--text); }
 /* The sign-in card of an agent whose message waits for the sign-in, at the end of the chat. */
 .convo > li.held { white-space: normal; }
 .convo > li.held .setup { padding: 0; border-bottom: 0; }
