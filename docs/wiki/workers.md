@@ -21,8 +21,9 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
   does. The badge of the row shows a number, and the bridge knows the caller only from the address in its
   `--mcp-config`. A number goes to a new agent after a close, so an old badge can name a newer agent.
 - **Agents of agents off hides an agent with `startedBy` only in the lists of the screen,** not in the bridge, so
-  the agent that started it still finds it with `get_worker` and `list_workers`. An agent that needs the user still
-  shows, else its question waits where no one sees it.
+  the agent that started it still finds it with `get_worker` and `list_workers`. An agent that waits on an answer
+  still shows, else its question waits where no one sees it. Not each agent that needs the user (`needsYou`): a
+  finished agent with an unread result counts too, so the switch then hid almost nothing.
 - **No agent continues by itself after a restart of the computer:** each turn uses credits while no one watches.
 - **The close rules of the voice are in code (`src/names.ts`, `runTool` in `src/voice.ts`),** because a prompt rule
   alone did not stop a voice that closed agents. Limit: the Claude call (`bridge/brain.ts`) skips `runTool`.
