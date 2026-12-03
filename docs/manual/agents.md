@@ -18,6 +18,10 @@ Code.
 When you name no model and no effort, Yonder picks them from the task: a
 small model for a question, and the strongest model for a large change.
 
+An agent can start other agents. Each agent that another agent started
+shows a small badge with a robot and the number of that agent on the
+second line of its row.
+
 ## The tabs
 
 | Tab | What it shows |

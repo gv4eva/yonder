@@ -4445,6 +4445,14 @@ function WorkerRow({ w, now, leaving, onOpen, moves = [] }: { w: Worker; now: nu
         )}
         {gist === undefined && <>
         <span className="what" title={w.kind && swap(KIND[w.kind].tip)}>
+          {/* An agent that another agent started (start_worker) has a small badge with the number of that agent, so the
+              user sees which agents they started and which ones an agent started. */}
+          {w.startedBy !== undefined && (
+            <span className="by" title={`Started by ${word.one} ${w.startedBy}`} aria-label={`Started by ${word.one} ${w.startedBy},`}>
+              <Icon name="bot" size={11} />
+              {tagNum(w.startedBy)}
+            </span>
+          )}
           {what}
         </span>
         {/* The context and the time of the turn are on the second line, after the model, so the name has the full
