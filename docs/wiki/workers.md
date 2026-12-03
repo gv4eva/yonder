@@ -65,8 +65,15 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
   Another computer has no `/panel`, and the card then says so. A sign-in to a server opens the browser of the
   computer, not of the phone. The bridge closes each open panel when it stops. A bridge that dies leaves the panel open
   in the session, and the next `/mcp` shows it.
-- **Clef (Workers AI) picks the model and the effort and judges each result, with no Claude credits.** Yonder ships no
-  key. A result failed at a "no" of 0.75 or more: normal notes gave 0.5 to 0.6, and real failures 0.82 to 0.98.
+- **Clef, the judge of the bridge, is Claude Haiku at OpenRouter (`bridge/judge.ts`), with no Claude credits.** It
+  picks the model, the effort and the project, and judges each result. It was Clef of Cloudflare Workers AI, which
+  needed its own account ID and token. OpenRouter already gives the speech models of the Marketplace, so
+  `OPENROUTER_API_KEY` is now the one key that Yonder needs. Yonder ships no key. Haiku answers in 1 to 2 seconds,
+  also with 250 projects. On 40 recent results its "no" agreed with Clef's cut of 0.75 on 38. Limit: a model that must
+  reason, such as Gemini Flash or GPT nano, refuses a call with reasoning off, and Haiku 5.5 takes no temperature.
+- **The judge also sets `closable`, and the app shows Close under the last answer.** The rule is the one of
+  `closeWhenDone` (`keepOpen`), without the summary, which comes seconds later. So a turn that the judge could not judge
+  shows no Close, and the user need not ask the agent if it is safe to close.
 - **The mod of Yonder (`plugins/yonder/`, `bridge/mod.ts`) copies what the other mods draw,** because a plugin cannot
   draw the mods of another plugin. It is the first `--plugin-dir`, so it sits above each plugin.
 

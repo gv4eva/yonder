@@ -6055,12 +6055,22 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
         }}
       >
         {chat}
-        {/* Listen: a small speaker at the end of the last answer of the agent speaks its brief, and stops it again. */}
-        {canListen && turns?.at(-1)?.who === "assistant" && (
+        {/* Listen: a small speaker at the end of the last answer of the agent speaks its brief, and stops it again. Close
+            shows beside it when the bridge judged that the turn is done and leaves the user nothing (closable). It does
+            what the check at the top right does. */}
+        {(canListen || (w.closable && canClose)) && turns?.at(-1)?.who === "assistant" && (
           <li className="listen">
-            <button className="icon" onClick={() => (listening ? hushBrief() : hear())} title={listening ? "Stop" : "Listen"} aria-label={listening ? "Stop the summary" : "Listen to the summary"}>
-              <Icon name={listening ? "stop" : "volume"} size={14} />
-            </button>
+            {canListen && (
+              <button className="icon" onClick={() => (listening ? hushBrief() : hear())} title={listening ? "Stop" : "Listen"} aria-label={listening ? "Stop the summary" : "Listen to the summary"}>
+                <Icon name={listening ? "stop" : "volume"} size={14} />
+              </button>
+            )}
+            {w.closable && canClose && (
+              <button className="close-done" onClick={() => (play("done"), onBack(), link.act("close_worker", [w], { worker: w.id }).catch(() => {}))} aria-label={`Close ${called(w)}`}>
+                <Icon name="tick" size={14} />
+                Close
+              </button>
+            )}
           </li>
         )}
         {task && <UserTurn text={task} />}

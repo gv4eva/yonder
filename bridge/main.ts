@@ -43,6 +43,7 @@ import { acpHost } from "./runtimes/acp/client";
 import * as Herdr from "./runtimes/herdr";
 import { type Agent, CLAUDE, CLAUDE_INSTALL, CLAUDE_SIGN_IN, control as claudeControl, fetchUsage, newestModels, OWN_FLAGS, sessionsIn, SIGNED_OUT_CLAUDE, storedLogin } from "./runtimes/claude";
 import { type Effort, isTrigger, type Mode, nextRun, type Reminder, type Schedule, schedules } from "./schedule";
+import { judge } from "./judge";
 import { keepOpen } from "./keep-open";
 import { inTerminal as openTerminal, terminalName, terminals } from "./terminal";
 import { handoffText } from "./handoff";
@@ -279,6 +280,9 @@ type Worker = {
   // The agent called with the key that proves its ID (mcpUrl, callerOf), so a call with its ID and no key is forged.
   keyed?: boolean;
   closedItself?: boolean; // The bridge closed the agent for closeWhenDone: its row says "Closed itself". A new turn clears it.
+  // The turn is done and leaves the user nothing, by the rule of closeWhenDone (keepOpen): the app shows Close under the
+  // last answer, so the user need not ask "can I close it?". Each new status clears it.
+  closable?: boolean;
   // Who closed the agent with close_worker: "you" (the app window or a phone), "voice" (the voice agent or the Claude call),
   // the number of the agent that closed it, or "mcp" (another MCP client, such as the Claude app). No value: it closed
   // itself, or its session ended. A new turn clears it.
@@ -2013,7 +2017,7 @@ async function follow(w: Worker, a?: Agent) {
   // working with an idle process for good, and else the app shows "Yondering…" after a stop.
   if (status === "running" && last.stopped >= w.startedAt) {
     if (w.status === "waiting") return;
-    Object.assign(w, { status: "waiting", activity: "", monitoring: undefined, result: "The user stopped this turn.", unread: false, attention: false, answered: false, closeWhenDone: undefined, updatedAt: Date.now() });
+    Object.assign(w, { status: "waiting", activity: "", monitoring: undefined, result: "The user stopped this turn.", unread: false, attention: false, answered: false, closable: undefined, closeWhenDone: undefined, updatedAt: Date.now() });
     return save();
   }
   // A question that no hook gets, such as a sandbox request, has an answer only in a terminal, so the result says so.
@@ -2153,6 +2157,9 @@ async function settle(w: Worker, status: Status, last: { text: string; activity:
       // Each new result is unread. A waiting or failed worker always needs the user. A done worker needs the user only when Clef says so.
       // A turn that runs again (runsOn) has no new result.
       unread: status !== "closed" && status !== "running",
+      // Only Clef's verdict and the question rule: the summary comes seconds later, and a turn that Clef could not judge
+      // shows no Close.
+      closable: (status === "done" && !keepOpen(status, last.text || w.result, judged?.failed)) || undefined,
       attention: judged?.attention ?? (status !== "closed" && status !== "running"),
       answered: judged?.answered ?? false,
     });
@@ -2234,7 +2241,7 @@ async function closeLeft() {
 async function closeOne(w: Worker, itself = false, by?: Worker["closedBy"]) {
   await halt(w);
   // A closed agent needs nothing from the user, so it loses its dots.
-  Object.assign(w, { status: "closed", activity: "", unread: false, attention: false, answered: false, marked: undefined, saved: undefined, closeWhenDone: undefined, closedItself: itself || undefined, closedBy: itself ? undefined : by, updatedAt: Date.now() });
+  Object.assign(w, { status: "closed", activity: "", unread: false, attention: false, answered: false, closable: undefined, marked: undefined, saved: undefined, closeWhenDone: undefined, closedItself: itself || undefined, closedBy: itself ? undefined : by, updatedAt: Date.now() });
   save();
 }
 
@@ -2660,26 +2667,15 @@ const agentsIn = (path: string) =>
       : [],
   );
 
-// Asks Cloudflare's Clef model questions about the input, and returns its answers. It throws
-// without a Workers AI key, and when Clef fails or takes more than `ms` (3 seconds by default).
-// The start of an agent gives Clef 10 seconds (START_CLEF): Clef can take 2.6 to 8.6 seconds. Else most picks of the
-// project time out, and agents such as "on yonder ..." start in the busiest project.
+// Asks Clef, the judge of the bridge, questions about the input, and returns its answers (bridge/judge.ts). Clef was a
+// model of Cloudflare Workers AI, and is now Claude Haiku at OpenRouter, on OPENROUTER_API_KEY: the name stays. It
+// throws without the key, and when the judge fails or takes more than `ms` (3 seconds by default). It answers in 1 to 2
+// seconds, also with about 250 projects to pick from. The start of an agent gives it 10 seconds (START_CLEF), so a slow
+// answer still picks the project, and an agent such as "on yonder ..." does not start in the busiest project.
 const START_CLEF = 10_000;
-async function clef(input: Record<string, string>, questions: Record<string, unknown>, ms = 3000): Promise<Record<string, any>> {
-  // Each computer uses its own Cloudflare key: CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_TOKEN in .env.
-  // Yonder ships no key, so with none Clef is off and the callers use their fallbacks.
-  const account_id = dotenv("CLOUDFLARE_ACCOUNT_ID");
-  const ai_token = dotenv("CLOUDFLARE_AI_TOKEN");
-  if (!account_id || !ai_token) throw new Error("no Workers AI key: set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_TOKEN in .env");
-  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account_id}/ai/run/@cf/cloudflare/clef`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${ai_token}` },
-    signal: AbortSignal.timeout(ms),
-    body: JSON.stringify({ model: "clef", state: input, questions }),
-  });
-  const answers = ((await res.json()) as any).result?.answers;
-  if (!answers) throw new Error(`no answers (HTTP ${res.status})`);
-  return answers;
+async function clef(input: Record<string, string>, questions: Record<string, any>, ms = 3000): Promise<Record<string, any>> {
+  // Each computer uses its own key. Yonder ships no key, so with none Clef is off and the callers use their fallbacks.
+  return judge(dotenv(voices.SERVICES.openrouter.key), input, questions, ms);
 }
 
 // A title of two or three words (six at most) for a new agent without a name, such as one from the + button of the app.
@@ -2935,8 +2931,9 @@ async function worthTelling(request: string, message: string) {
         },
       },
     );
-    // shortcut: a fixed cut. On 19 results, the failures gave 0.82 to 0.98 and the finished tasks 0.12 to 0.58.
-    const failed = done.probabilities.no >= 0.75;
+    // The judge gives one choice, with no probability. On 40 recent results it agreed with the old cut of Clef (0.75 for
+    // "no") on 38.
+    const failed = done?.choice === "no";
     return { attention: kind.choice === "answer" || failed, answered: kind.choice === "answer" && !failed, failed };
   } catch (e) {
     console.error(`Clef cannot judge the result, so it needs the user: ${(e as Error).message}`);
@@ -3509,7 +3506,7 @@ async function send(w: Worker, args: string[]) {
   keepNum(w);
   // New work goes to the top of the list.
   state.workers = [w, ...state.workers.filter((x) => x !== w)];
-  Object.assign(w, { model: w.model ?? LATEST.opus, effort: w.effort ?? "high", mode: w.mode ?? state.mode, activity: "Starting", unread: false, attention: false, answered: false, marked: undefined, closedItself: undefined, closedBy: undefined, startedAt: Date.now(), updatedAt: Date.now() });
+  Object.assign(w, { model: w.model ?? LATEST.opus, effort: w.effort ?? "high", mode: w.mode ?? state.mode, activity: "Starting", unread: false, attention: false, answered: false, closable: undefined, marked: undefined, closedItself: undefined, closedBy: undefined, startedAt: Date.now(), updatedAt: Date.now() });
   save();
 }
 
@@ -3916,7 +3913,7 @@ async function runTurn(w: Worker, text: string) {
   }
   // New work goes to the top of the list.
   state.workers = [w, ...state.workers.filter((x) => x !== w)];
-  Object.assign(w, { activity: "Starting", unread: false, attention: false, answered: false, marked: undefined, closedItself: undefined, closedBy: undefined, startedAt: Date.now(), updatedAt: Date.now() });
+  Object.assign(w, { activity: "Starting", unread: false, attention: false, answered: false, closable: undefined, marked: undefined, closedItself: undefined, closedBy: undefined, startedAt: Date.now(), updatedAt: Date.now() });
   save();
 }
 

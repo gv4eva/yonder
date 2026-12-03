@@ -447,6 +447,7 @@ export type Worker = {
   };
   closeWhenDone?: boolean; // The agent closes itself when its turn ends, unless something came up.
   closedItself?: boolean; // The bridge closed the agent for closeWhenDone: its row says "Closed itself".
+  closable?: boolean; // The turn is done and leaves the user nothing: Close shows under the last answer.
   closedBy?: "you" | "voice" | "mcp" | number; // Who closed the agent with close_worker. A number is the agent that closed it.
   schedule?: string; // The ID of the schedule that started the agent: its row says "Scheduled".
   startedBy?: number; // The number of the agent that started this one: its row shows a small badge with the number.
