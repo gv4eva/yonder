@@ -2930,6 +2930,22 @@ export function App() {
     yonder.tool("undo").then(() => yonder.mice.all().then(showWorkers), (e) => setError((e as Error).message));
     // A deleted app comes back on the next load of the Canvas tab (5 seconds).
   });
+  // ⌘Z on the Mac takes back the last close or complete at once, as Undo does in the Finder, with the limits of the
+  // shake: only on the lists and the Canvas tab, and only for what moved. A text field keeps ⌘Z for its own text.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (!e.metaKey || e.shiftKey || e.altKey || e.ctrlKey || e.key.toLowerCase() !== "z" || !(onList.current || onApps.current)) return;
+      if (document.activeElement?.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
+      e.preventDefault();
+      yonder.tool<NonNullable<typeof undoing>>("undo", { check: true }, 0).then((u) => {
+        const to = u.tool === "close_worker" ? "closed" : u.tool === "complete_worker" ? "completed" : "";
+        const moved = u.tool === "remove_app" ? onApps.current && u.app : onList.current && u.agents.some((a) => to && tabOf(a as Worker) !== to);
+        if (moved) undoRef.current();
+      }, () => {});
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
 
   // A two-finger swipe on the trackpad moves one tab, like the pages of an iOS app.
   // A gap of more than 200 ms ends the swipe. The momentum events of the trackpad come

@@ -28,6 +28,7 @@
     {"key": "fixed:next-control", "label": "Next control", "control": "custom", "component": "fixed", "default": "⇥", "words": "key keys shortcut keyboard tab next control focus"},
     {"key": "fixed:go-to-a-tab", "label": "Go to a tab", "control": "custom", "component": "fixed", "default": "⌘1 to ⌘5", "words": "key keys shortcut keyboard tab number"},
     {"key": "fixed:mute-in-a-call", "label": "Mute in a call", "control": "custom", "component": "fixed", "default": "M", "words": "key keys shortcut keyboard mute microphone call"},
+    {"key": "fixed:undo", "label": "Undo a close or complete", "control": "custom", "component": "fixed", "default": "⌘Z", "words": "key keys shortcut keyboard undo back reopen close complete done"},
     {"key": "fixed:zoom", "label": "Zoom", "control": "custom", "component": "fixed", "default": "⌘+ ⌘− ⌘0", "words": "key keys shortcut keyboard zoom bigger smaller size"}
   ]
 }

@@ -80,7 +80,8 @@ with the same conversation.
 
 By voice, you can name a group, such as "close the completed ones" or
 "delete the done ones". "Undo that" brings back the last close or
-complete, and a shake of the iPhone asks for the same.
+complete. A shake of the iPhone asks for the same, and ⌘Z on the Mac
+does it at once.
 
 ## Organize your agents
 
