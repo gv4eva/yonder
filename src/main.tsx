@@ -42,6 +42,7 @@ if (__SENTRY_DSN__) Sentry.init({
     /^Put [A-Z_]+_API_KEY=/, // A computer with no key of its own and no sign-in (YONDER-X).
     /^No pairing code is open/, // The phone scanned a code that ran out or that a newer code replaced (YONDER-1B).
     / may not use (the microphone|speech recognition)\. Allow it in Settings/, // No permission on the iPhone (YONDER-1D).
+    /^The code is not correct, or it is old/, // The user typed a wrong or old sign-in code (YONDER-1F).
   ],
 });
 
