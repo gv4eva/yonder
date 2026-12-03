@@ -9,6 +9,7 @@ user docs are in `docs/voice/`.
 - **The audio goes direct from the app to the provider.** The bridge gives only an ephemeral token, so the API key
   stays out of the window. Only the tool calls go to the bridge.
 - **Calls are only on the phone.** A computer has no call button, and `toggleCall` starts no call there.
+  So the `call` ability of the `phone` tool starts and ends a call on the phone, not on the computer.
   The exception is a test button for the people who work on a voice plugin: a super user with a voice plugin gets a
   phone button at the top right of the Mac (`macCall`). It always starts a call of that plugin (Pipecat first),
   whatever the Model setting is, so a change to a plugin can be tried at the Mac with no phone. Other users see no

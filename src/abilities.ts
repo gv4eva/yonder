@@ -55,6 +55,28 @@ void ready.then(() => {
   void invoke<(string | [string, string | null])[]>("opened").then((list) => list?.forEach((l) => (typeof l === "string" ? W.yonderOpened?.([l]) : W.yonderOpened?.([l[0]], l[1] ?? undefined))), () => {});
 });
 
+// The call of the app. src/api.ts gives it, because api.ts imports this file.
+type CallState = { phase: string; muted: boolean };
+let calls: { state: () => Promise<CallState>; start: () => Promise<CallState>; end: () => Promise<CallState> } | undefined;
+export const setCalls = (c: typeof calls) => void (calls = c);
+// The phase after a start or an end: toggleCall sets it only after its checks, and it reports no error itself.
+async function settle(c: NonNullable<typeof calls>, done: (phase: string) => boolean, ms: number) {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 250))) if (done((await c.state()).phase)) break;
+  return c.state();
+}
+// `start` needs the key of a voice provider and a paired computer. It fails when the call does not get past connecting.
+async function callAbility(action: string) {
+  if (!calls) throw new Error("The app is not ready yet.");
+  if (action === "end") return (await calls.end(), settle(calls, (p) => p === "idle", 5_000));
+  if (action !== "start") throw new Error('The action is "start" or "end".');
+  if ((await calls.state()).phase !== "idle") return calls.state();
+  await calls.start();
+  await settle(calls, (p) => p !== "idle", 3_000);
+  const s = await settle(calls, (p) => p !== "connecting", 20_000);
+  if (s.phase === "idle") throw new Error("The call did not start. Open Yonder on the phone to see why.");
+  return s;
+}
+
 const IMPACT = new Set(["light", "medium", "heavy", "soft", "rigid"]);
 const ABILITIES: Record<string, { ok: () => boolean; run: (args: Args) => Promise<unknown> }> = {
   location: { ok: () => phone, run: async () => JSON.parse(await locate()) },
@@ -100,6 +122,7 @@ const ABILITIES: Record<string, { ok: () => boolean; run: (args: Args) => Promis
       return native("save_photo", { data: btoa(data), name: text(name) || text(url).split(/[/=?]/).pop() || "photo.jpg" });
     },
   },
+  call: { ok: () => phone, run: ({ action }) => callAbility(text(action)) },
   ...Object.fromEntries(["share", "copy", "paste", "contact", "event", "device", "badge", "awake", "confirm", "sheet"].map((n) => [n, { ok: has(n), run: (args: Args) => native(n, args) }])),
 };
 

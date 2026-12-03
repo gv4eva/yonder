@@ -4490,6 +4490,7 @@ const ABILITIES: Record<string, string> = {
   device: "the battery level and charge, Low Power Mode, the heat, and the network of the phone",
   badge: "{ count } the number on the icon of the Yonder app; 0 removes it",
   awake: "{ on } keeps the screen of the phone on, or lets it sleep again",
+  call: '{ action: "start" | "end" } starts a voice call with Yonder on the phone, or ends the call; gives { phase, muted }',
 };
 
 // The week meter of a usage list. Claude Code names it "Week, all models". Grok names it "Week".

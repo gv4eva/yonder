@@ -6,6 +6,9 @@ The code: `src-tauri/src/main.rs`, `src-tauri/wake/`, `src-tauri/dictate/`, `src
 ## Keys
 
 - **The app never starts a call by itself.** Else the voice greets the user after each rebuild of the Mac app.
+  An agent can start or end a call on the phone with the `call` ability of the `phone` tool, because then the user
+  asked for it. The page has no tap before that start: WKWebView allows it, because wry turns off
+  `mediaTypesRequiringUserActionForPlayback`. Not tested on a real phone with the app in the background.
 - **The keys need Input Monitoring.** Without it, macOS creates the CGEventTap but never turns it on. So the app
   checks `CGPreflightListenEventAccess` first, and it turns the tap on again each second.
 - **`KEYS` has the flag bit of the right key.** Without it, a left key held down hides the release of the right key.

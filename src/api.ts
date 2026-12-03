@@ -4,7 +4,7 @@
 // is one front end among many, on the same API.
 import { invoke, type InvokeArgs, type InvokeOptions } from "@tauri-apps/api/core";
 import { bridgeFetch, call, callTool, onceMore, type Project, type Worker } from "./bridge";
-import { runAbility } from "./abilities";
+import { runAbility, setCalls } from "./abilities";
 import { syncPhoneConfig, KEYS } from "./phone-config";
 import { DEFAULT, loadMine, pickScreen, rename as renameScreen, SAMPLES } from "./look";
 import { changeCanvas, goneApp, holdApp, showArtifact, type Artifact } from "./Canvas";
@@ -483,3 +483,5 @@ export const yonder = {
 // The projects are now workspaces. The screens can call yonder.workspaces too. The calls keep the old tool
 // names, which the bridge still takes, so a new app works with an older bridge as well.
 Object.assign(yonder, { workspaces: yonder.projects });
+// The `call` ability of the phone (src/abilities.ts) starts and ends the call of this screen.
+setCalls(yonder.call);
