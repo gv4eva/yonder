@@ -10,6 +10,8 @@ Tauri wraps a React web app with Base UI. The phone app shows the same front end
 - **The menu has no Close Window item.** `main.rs` removes it. The close key (`closeKey`) closes the open agent, never
   the window.
 - **The page itself does not scroll on the Mac.** Else a second scroll bar shows next to the scroll bar of the chat.
+- **Reload (⌘⇧R) runs in Rust, not in the page.** `main.rs` calls `reload` of the window, so the key also works when
+  a bug stops the screen. ⌘R stays Rename agent.
 - **The app gives back and forward itself.** The web view has no mouse buttons 3 and 4, no ⌘[ and ⌘], and no
   navigation swipe. The driver app of some mice sends that swipe for its back button, so `yonder_watch_swipes` in
   `src-tauri/owner.m` reads it. A swipe with two fingers is a scroll.

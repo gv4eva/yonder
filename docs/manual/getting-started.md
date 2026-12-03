@@ -56,6 +56,7 @@ The close button only hides the window, and Yonder keeps running. Only
 | ⌘T | New chat |
 | ⌘F | Find |
 | ⌘R | Rename agent |
+| ⌘⇧R | Reload the window, such as after a bug in the screen |
 | ⌘↩ | Close agent |
 | ⌘Z | Undo the last close or complete of agents |
 | ⌘S | Settings |

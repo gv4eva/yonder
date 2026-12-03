@@ -79,7 +79,14 @@ fn main() {
             Ok(())
         })
         // The window does the work of each menu item, so it gets the id of the item.
+        // Reload loads the page again from Rust, so it works also when a UI bug stops the page.
         .on_menu_event(|app, event| {
+            if event.id() == "reload" {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.reload();
+                }
+                return;
+            }
             let _ = app.emit("menu", event.id().0.as_str());
         })
         // The close button hides the window, and Yonder keeps running. Only ⌘Q quits.
@@ -137,14 +144,16 @@ fn set_menu_keys(keys: std::collections::HashMap<String, String>) {
     }
 }
 
-/// The default menu of macOS, with New Project, Open Folder and Pair Phone in the File menu, and an Agents menu with New Chat (⌘T).
+/// The default menu of macOS, with New Project, Open Folder and Pair Phone in the File menu, Reload (⌘⇧R) in the View menu,
+/// and an Agents menu with New Chat (⌘T).
 fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::default(app)?;
     let new_project = MenuItem::with_id(app, "new-project", "New Workspace…", true, Some("CmdOrCtrl+N"))?;
     let open_folder = MenuItem::with_id(app, "open-folder", "Open Folder…", true, Some("CmdOrCtrl+O"))?;
     let new_chat = MenuItem::with_id(app, "new-chat", "New Chat", true, Some("CmdOrCtrl+T"))?;
+    let reload = MenuItem::with_id(app, "reload", "Reload", true, Some("CmdOrCtrl+Shift+R"))?;
     if let Ok(mut items) = MENU_KEYS.lock() {
-        *items = vec![new_project.clone(), open_folder.clone(), new_chat.clone()];
+        *items = vec![new_project.clone(), open_folder.clone(), new_chat.clone(), reload.clone()];
     }
     for item in menu.items()? {
         // ⌘W closes the open agent in the window (see closeKey in src/App.tsx), so no item closes the window.
@@ -155,6 +164,14 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
                         sub.remove(p)?;
                     }
                 }
+            }
+        }
+        if let MenuItemKind::Submenu(view) = &item {
+            if view.text()? == "View" {
+                view.prepend_items(&[
+                    &reload,
+                    &PredefinedMenuItem::separator(app)?,
+                ])?;
             }
         }
         if let MenuItemKind::Submenu(file) = item {
