@@ -765,12 +765,14 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
     setTtsModel(localStorage.getItem("tts") ?? "");
     loadMarket().then(setSpeech, () => {});
   }, [section]);
-  // The choice in use stays as one item also when it is not ready, such as an OpenRouter model with no key.
+  // The choice in use stays as one item also when it is not ready, such as an OpenRouter model with no key. yonder.so
+  // lists each speech model of OpenRouter by itself (owner "openrouter"), so one key would make a long dropdown: such
+  // an entry is an item only while it is the choice, and the Marketplace is where a person finds and uses it.
   const slotOptions = (slot: string, now: string) =>
     (speech?.entries ?? []).flatMap((e) =>
       e.kind === "speech" && e.speech.slot === slot
         ? e.speech.sources
-            .filter((x) => speech?.speech?.[e.id]?.[x.id] === "" || choiceOf(e.id, x.id) === now)
+            .filter((x) => (speech?.speech?.[e.id]?.[x.id] === "" && !e.id.startsWith("openrouter/")) || choiceOf(e.id, x.id) === now)
             .map((x) => ({ value: choiceOf(e.id, x.id) ?? "", label: x.id === "openrouter" || x.id === "deepgram" ? `${e.name} · ${SOURCES[x.id]}` : e.name }))
         : [],
     );

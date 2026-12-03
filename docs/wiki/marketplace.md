@@ -213,6 +213,16 @@ speech in `src/Settings.tsx`, and `bridge/speech-e2e.ts` (#117).
   `live` of the list tells only the first source. The model id of Deepgram goes into the query of the socket, so only
   `^nova-[a-z0-9-]{1,30}$` passes. The choice of before, `deepgram`, uses the same socket code (`STT` in
   `bridge/dictate.ts`), and its row shows only while it is the pick, else Deepgram is in the dropdown two times.
+- **yonder.so lists each speech to text model of OpenRouter by itself (`sync_speech` of the site), with the owner
+  `openrouter`.** OpenRouter adds models often, and the app needs no change for one: the bridge takes any model id of
+  the form. The site tests each new model once with the recording of the samples, and only a model whose text is the
+  sentence, with no mark such as `<|speaker:0|>`, gets an entry, because a dictation puts each character into the
+  prompt box. The cost of that test gives the price, because OpenRouter gives some prices for each second and others
+  for each hour. An official entry, such as Whisper large v3, keeps its model, so its page with more sources stays.
+- **Settings › Voice lists an entry of OpenRouter only while it is the choice.** One key of OpenRouter makes more than
+  20 of them ready, and the dropdown would be long. The Marketplace is where a person finds one and uses it.
+- Limit: a model that fails its test, such as GPT Transcribe while the OpenAI key of the OpenRouter account of
+  yonder.so fails, stays out of the list, also when it works with the key of a user.
 - **Each request to OpenRouter names Yonder (`OPENROUTER_APP`).** OpenRouter lists an app in openrouter.ai/apps only
   by its attribution headers: the referer `https://yonder.so` makes the page, and the title names it. The headers tell
   only the app, not the user.
