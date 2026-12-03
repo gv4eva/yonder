@@ -4,7 +4,7 @@
 // The app (src-tauri/src/main.rs) runs it during a call of the window, and while the wake word is on or a key opens
 // the notch. With `--wake` it listens for "Hey Yonder" all the time. Without it, it opens the microphone only while the
 // notch is open. The app writes lines to its stdin: "open" for the key of the notch (a tap opens the notch, and a
-// second tap sends the words), "call <ms>" and "end" for a call, which shows a small notch with the orb and the time
+// second tap sends the words), "show" for an agent that opens the notch (it never sends), "call <ms>" and "end" for a call, which shows a small notch with the orb and the time
 // of the call, "level" for the loudness of the call, which moves that orb, "note" for the press of the key of the voice
 // note (Note.swift), "note-up" for its release after a hold and "note-cut" for another key while it was down, and
 // "escape" for the Escape key, which closes an open notch as the X does.
@@ -901,6 +901,7 @@ if CommandLine.arguments.contains("--demo-note") {
             DispatchQueue.main.async {
                 switch words.first ?? "" {
                 case "open": notch.toggle()
+                case "show": notch.wake()
                 case "note": notch.toggleNote()
                 case "note-up": notch.releaseNote()
                 case "note-cut": notch.cutNote()

@@ -427,6 +427,18 @@ try {
   const phoneTool = (await client.listTools()).tools.find((t) => t.name === "phone");
   assert(!/confirm:|sheet:|location:/.test(phoneTool?.description ?? ""), "the phone tool has no confirm, sheet or location");
   assert(/call: \{ action: "start" \| "end" \}/.test(phoneTool?.description ?? ""), "the phone tool can start and end a call");
+  // open_notch: the ask goes to the Mac window on its /show poll, and the answer of the window comes back.
+  const macPoll = (abilities: string) => fetch(`http://127.0.0.1:${PORT}/show?after=0&abilities=${abilities}`, { headers: { "x-yonder-device": "mac" } }).then((r) => r.json());
+  await macPoll("location");
+  const oldMac = await client.callTool({ name: "open_notch", arguments: {} });
+  assert(oldMac.isError && /too old/.test(JSON.stringify(oldMac.content)), "open_notch refuses a Mac app with no notch ability");
+  await macPoll("notch");
+  const opening = call("open_notch", {});
+  let notchAsk: { id: number; ability?: string } | undefined;
+  for (let i = 0; i < 50 && !notchAsk; i++) (notchAsk = (await macPoll("notch")).find((s: { ability?: string }) => s.ability === "notch")) || (await Bun.sleep(50));
+  assert(!!notchAsk, "/show gives the notch ask to the Mac window");
+  await fetch(`http://127.0.0.1:${PORT}/answer?id=${notchAsk?.id}`, { method: "POST", headers: { "x-yonder-device": "mac" }, body: JSON.stringify({ ok: true }) });
+  assert((await opening).ok === true, "open_notch gives the answer of the Mac window");
   // ask_user of a voice agent: no agent number, and the phone answers in its native sheet.
   const sheets = (after = 0) =>
     fetch(`http://127.0.0.1:${PORT}/show?after=${after}&abilities=location,haptic,sheet`, { headers: { "x-yonder-device": "pin" } }).then((r) => r.json());

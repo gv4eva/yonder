@@ -37,6 +37,10 @@ The code: `src-tauri/src/main.rs`, `src-tauri/wake/`, `src-tauri/dictate/`, `src
 - **A kill of the helper waits for its end.** So its microphone is closed before a call or a dictation opens one.
 - **`NSSpeechRecognitionUsageDescription` stays in `src-tauri/Info.plist`.** Yonder starts the helper, so macOS asks
   for the permission of Yonder. Without the key, macOS kills the helper (a TCC crash).
+- **An agent can open the notch with `open_notch`, but it only opens (`show` of the helper).** A second ask must not
+  send half a sentence, as a second tap of the key does. It goes to the window on its `/show` poll, then to
+  `open_notch` of `main.rs`. It refuses during a call, and when no key runs the helper. The close after 8 s of
+  silence stays, so a notch that nobody uses does not listen to the room.
 - **The notch is a `nonactivatingPanel`.** A click does not activate Yonder, so the app of the user keeps the keyboard.
 - **The notch of a call is a panel of its own (`callPanel`).** A panel that once ignored the mouse keeps the clicks
   on its clear parts after it stops ignoring it.

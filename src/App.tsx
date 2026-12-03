@@ -2253,11 +2253,11 @@ export function App() {
   openLocalRef.current = openLocal;
   useEffect(() => {
     // The phone names its abilities (src/abilities.ts) and does the asks of the bridge. `locate` is for a
-    // bridge from before the abilities, which asks only for the location.
-    let abilities = "location";
-    if (phone) void abilityNames().then((names) => (abilities = names));
+    // bridge from before the abilities, which asks only for the location. The Mac app names its own (the notch).
+    let abilities = phone ? "location" : "";
+    void abilityNames().then((names) => (abilities = names));
     const poll = () =>
-      yonder.show.poll(showAfter.current, phone ? abilities : undefined, screenOf())
+      yonder.show.poll(showAfter.current, phone || abilities ? abilities : undefined, screenOf())
         .then((list: { id: number; url: string; title?: string; frame?: false; artifact?: { path: string; title: string }; ability?: string; args?: Record<string, unknown>; locate?: boolean; attach?: string }[]) => {
           for (const s of list.filter((s) => s.id > showAfter.current)) {
             showAfter.current = s.id;

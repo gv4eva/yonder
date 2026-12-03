@@ -38,6 +38,7 @@ and on the phone, also in its voice mode. Try:
 - "Start an agent in the shop workspace that fixes the checkout button."
 - "What did agent 4 find?"
 - "Start a call with Yonder on my phone." An agent can also end the call.
+- "Open the notch." Yonder listens on the Mac, and your words start a new agent, with no call.
 
 To disconnect, tell an agent: "disconnect Claude from Yonder".
 
@@ -76,7 +77,7 @@ For another client:
 | Workspaces | `list_workspaces`, `add_workspace`, `edit_workspace`, `remove_workspace` |
 | Files and links | `send_file`, `read_file`, `open_link`, `copy_to_clipboard` |
 | Canvas and Preview | `show_app`, `build_app`, `preview`, `browser` |
-| You and your phone | `ask_user`, `notify`, `remind`, `get_location`, `phone` |
+| You and your phone | `ask_user`, `notify`, `remind`, `get_location`, `phone`, `open_notch` |
 | Automation | `schedule` |
 | Look and settings | `set_theme`, `customize`, `marketplace`, `get_usage`, `export_config`, `import_config` |
 | Other computers | `other_computer` |
