@@ -18,7 +18,7 @@ export type Sounds = Common & { kind: "sounds"; sounds: { builtin: string; files
 export type Orb = Common & { kind: "orb"; orb: { builtin: string; files: File[] } };
 // A speech model: its slot, its maker with a logo, whether it gives the words while the user talks, the sources that
 // this app knows, and a sample (src/speech.ts).
-export type Source = { id: SourceId; gb?: number; model?: string };
+export type Source = { id: SourceId; gb?: number; model?: string; voice?: string; format?: "mp3" };
 export type Speech = Common & { kind: "speech"; speech: { slot: "stt" | "tts"; maker: string; logo: string; live: boolean; sources: Source[]; sample: string } };
 export type Entry = Theme | Sounds | Orb | Speech;
 type Common = {
@@ -104,6 +104,7 @@ export function clean(doc: unknown): Entry[] {
 // at a service passes only with a model id of the form, and a local source only for an entry whose program this app
 // knows (LOCAL), so the list names no address, no key and no command. A logo or a sample that is not on yonder.so drops,
 // and the entry stays.
+const VOICE = /^[A-Za-z0-9_.:-]{1,80}$/;
 function speechOf(common: Common, part: Record<string, unknown>): Speech[] {
   const slot = part.slot === "stt" || part.slot === "tts" ? part.slot : undefined;
   const sources = (Array.isArray(part.sources) ? part.sources : []).flatMap((x: Record<string, unknown> | null): Source[] => {
@@ -111,7 +112,11 @@ function speechOf(common: Common, part: Record<string, unknown>): Speech[] {
     const model = id === "openrouter" || id === "deepgram";
     if (!Object.hasOwn(SOURCES, id) || (id === "local" && !LOCAL[common.id]) || (model && !modelOk(id, x?.model))) return [];
     const gb = typeof x?.gb === "number" && x.gb > 0 && x.gb < 100 ? x.gb : undefined;
-    return [{ id, ...(gb && { gb }), ...(model && { model: text(x?.model) }) }];
+    // The voice of a model of OpenRouter goes in the JSON of the request, never in an address.
+    const voice = id === "openrouter" && VOICE.test(text(x?.voice)) ? text(x?.voice) : undefined;
+    // A voice whose provider makes no WAV gives an MP3.
+    const mp3 = id === "openrouter" && x?.format === "mp3";
+    return [{ id, ...(gb && { gb }), ...(model && { model: text(x?.model) }), ...(voice && { voice }), ...(mp3 && { format: "mp3" as const }) }];
   });
   const ids = sources.map((x) => x.id);
   if (!slot || !sources.length || new Set(ids).size !== ids.length) return [];

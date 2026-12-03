@@ -494,7 +494,7 @@ const modelOf: voices.Model = async (choice) => {
   const s = serviceOf(choice);
   if (!s) return undefined;
   const e = (await market.list()).find((x) => x.id === s.id);
-  return e?.kind === "speech" ? e.speech.sources.find((x) => x.id === s.source)?.model : undefined;
+  return e?.kind === "speech" ? e.speech.sources.find((x) => x.id === s.source) : undefined;
 };
 const soundValue = (key: string): string | null => {
   try {
