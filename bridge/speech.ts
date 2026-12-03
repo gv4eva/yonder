@@ -13,7 +13,11 @@ import { locate } from "./runtimes/common";
 export const SERVICES = {
   openrouter: { url: "https://openrouter.ai/api/v1", key: "OPENROUTER_API_KEY" },
   xai: { url: "https://api.x.ai/v1", key: "XAI_API_KEY" },
+  deepgram: { url: "https://api.deepgram.com/v1", key: "DEEPGRAM_API_KEY" },
 } as const;
+// The app attribution of OpenRouter (openrouter.ai/docs/app-attribution): the referer makes the page of Yonder in the
+// rankings of openrouter.ai/apps, and the title names it. X-Title is the name of before. They tell only the app.
+export const OPENROUTER_APP = { "HTTP-Referer": "https://yonder.so", "X-OpenRouter-Title": "Yonder", "X-Title": "Yonder" };
 type Key = (name: string) => string | undefined;
 // The model id of a choice at a service, from the list of the bridge. Nothing: the list has no such entry or source.
 export type Model = (choice: string) => Promise<string | undefined>;
@@ -24,7 +28,7 @@ const need = (name: string) => new Error(`Put ${name}=... in ~/.config/yonder/.e
 export async function openrouterText(wav: Uint8Array, model: string, key: string): Promise<string> {
   const r = await fetch(`${SERVICES.openrouter.url}/audio/transcriptions`, {
     method: "POST",
-    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    headers: { ...OPENROUTER_APP, authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify({ model, input_audio: { data: Buffer.from(wav).toString("base64"), format: "wav" } }),
     signal: AbortSignal.timeout(120_000),
   });
@@ -40,6 +44,7 @@ export async function openrouterText(wav: Uint8Array, model: string, key: string
 export async function speak(choice: string, text: string, voice: string, key: Key, model: Model, kokoro: string): Promise<Response> {
   if (choice === "kokoro") return new Response(await kokoroMp3(text, kokoro), { headers: { "content-type": "audio/mpeg" } });
   const service = serviceOf(choice);
+  if (service?.source === "deepgram") throw new Error("Deepgram is speech to text only.");
   if (service) {
     const m = await model(choice);
     if (!m) throw new Error("The Marketplace has no such voice.");
@@ -47,7 +52,7 @@ export async function speak(choice: string, text: string, voice: string, key: Ke
     if (!k) throw need(SERVICES.openrouter.key);
     const r = await fetch(`${SERVICES.openrouter.url}/audio/speech`, {
       method: "POST",
-      headers: { authorization: `Bearer ${k}`, "content-type": "application/json" },
+      headers: { ...OPENROUTER_APP, authorization: `Bearer ${k}`, "content-type": "application/json" },
       body: JSON.stringify({ model: m, input: text, voice: "Kore", response_format: "wav" }),
       signal: AbortSignal.timeout(120_000),
     });

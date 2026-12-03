@@ -341,6 +341,10 @@ try {
   // A model id of another form drops its source: the list cannot name an address, a path or a query.
   for (const model of ["https://evil.example/v1", "openai/whisper large", "../../v1/keys", "openai/whisper?key=1", "Openai/whisper", "openai", "", 7])
     assert.equal(speechOf({ sources: [{ id: "openrouter", model }] }), undefined, `the model id ${JSON.stringify(model)} stays out`);
+  // A model of Deepgram goes into the query of its WebSocket, so only a nova model id passes.
+  assert.deepEqual(speechOf({ sources: [{ id: "deepgram", model: "nova-3" }] })?.speech.sources, [{ id: "deepgram", model: "nova-3" }]);
+  for (const model of ["nova-3&keyterm=x", "nova-3?a", "wss://evil.example", "nova/3", "deepgram/nova-3", "nova-", "", undefined])
+    assert.equal(speechOf({ sources: [{ id: "deepgram", model }] }), undefined, `the Deepgram model ${JSON.stringify(model)} stays out`);
   // The list gives no address and no key name: keys of a source other than the model id do not pass.
   assert.deepEqual(speechOf({ sources: [{ id: "openrouter", model: "openai/whisper-large-v3", url: "https://evil.example", key: "XAI_API_KEY" }] })?.speech.sources, [{ id: "openrouter", model: "openai/whisper-large-v3" }]);
   // A local source passes only for an entry whose program the app knows, so a list cannot name a program.
@@ -365,7 +369,7 @@ try {
     voices.flatMap((e) => e.speech.sources.map((x) => choiceOf(e.id, x.id))),
     ["", "whisper", "heyyonder/whisper-large-v3@openrouter", "parakeet-v3", "heyyonder/parakeet-v3@openrouter", "heyyonder/gpt-4o-transcribe@openrouter", "", "kokoro", "heyyonder/gemini-flash-tts@openrouter"],
   );
-  assert.deepEqual([serviceOf("heyyonder/kokoro@openrouter"), serviceOf("openai/whisper-large-v3"), serviceOf("a/b@xai"), serviceOf(null)], [{ id: "heyyonder/kokoro", source: "openrouter" }, undefined, undefined, undefined]);
+  assert.deepEqual([serviceOf("heyyonder/kokoro@openrouter"), serviceOf("openai/whisper-large-v3"), serviceOf("a/b@xai"), serviceOf(null), serviceOf("heyyonder/deepgram-nova-3@deepgram")], [{ id: "heyyonder/kokoro", source: "openrouter" }, undefined, undefined, undefined, { id: "heyyonder/deepgram-nova-3", source: "deepgram" }]);
   // The state of each source: a service with no key needs one, a tool that is not here installs, and Parakeet is only
   // on a Mac with its helper.
   const keyOf = (keys: string[]) => (name: string) => (keys.includes(name) ? "k" : undefined);

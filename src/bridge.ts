@@ -621,8 +621,8 @@ export const stt = (talk = false, choice?: string) => {
   if (talk && walkie() && choice === undefined) return "&stt=whisper";
   const s = choice ?? localStorage.getItem("stt");
   // A call needs the words while the user talks, and whisper and OpenRouter give them only at the end, so a call keeps
-  // the default.
-  if ((s === "whisper" || serviceOf(s)) && !talk) return "";
+  // the default. Deepgram streams, so a call uses it.
+  if ((s === "whisper" || serviceOf(s)?.source === "openrouter") && !talk) return "";
   return s && (s in STT || serviceOf(s)) ? `&stt=${encodeURIComponent(s)}` : "";
 };
 // The text of a whole sound in one part (bridge/dictate.ts). An answer of the bridge that is not OK is `final`: the same

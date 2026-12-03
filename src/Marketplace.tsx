@@ -21,7 +21,7 @@ import { Orb } from "./Orb";
 import { BUILTIN as ORBS, orbFor, type OrbValues } from "./orbs";
 import { syncPhoneConfig } from "./phone-config";
 import { BUILTIN, EVENTS, fileFor, packInUse, usePack } from "./sounds";
-import { choiceOf, LOCAL, SERVICE, SOURCES } from "./speech";
+import { choiceOf, LOCAL, SERVICE, SOURCES, STREAMS } from "./speech";
 import { saved } from "./account";
 
 const own = (e: Entry) =>
@@ -471,7 +471,7 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
                           <button key={x.id} role="radio" aria-checked={sourceOf(one) === x} onClick={() => (setPicked((p) => ({ ...p, [one.id]: x.id })), setDraft(""))}>
                             <i />
                             {x.id === "local" && LOCAL[one.id]?.mac ? "This Mac" : SOURCES[x.id]}
-                            <span>{st === "key" ? "Needs a key" : st === "install" && x.gb ? `${x.gb} GB` : st === "busy" ? "…" : st === "none" ? "Not available" : ""}</span>
+                            <span>{st === "key" ? "Needs a key" : st === "install" && x.gb ? `${x.gb} GB` : st === "busy" ? "…" : st === "none" ? "Not available" : STREAMS.includes(x.id) ? "Live" : ""}</span>
                           </button>
                         );
                       })}

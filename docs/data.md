@@ -38,8 +38,9 @@ this document in the same commit.
 | Requests for the pictures and the files of a theme, a pack of sounds or an orb, with no user data | GitHub, yonder.so | when the Marketplace shows a picture, plays a sound of a pack that is not installed, shows an orb that is not installed, or installs a theme, a pack or an orb that the app does not have | user choice |
 | Requests for the logo and the sample of a speech model, with no user data | yonder.so | when the Marketplace shows a speech model, or plays its sample | user choice |
 | The sound of each dictation and voice note, as one WAV file | OpenRouter, with the key of the computer | when a speech to text model of the Marketplace from OpenRouter is picked | user choice |
+| The sound of each dictation, voice note and call, as it comes | Deepgram, with the key of the computer | when Deepgram Nova-3 of the Marketplace with a Deepgram key is picked | user choice |
 | The text of each brief for "Listen", and the text of Try it | OpenRouter, with the key of the computer | when a voice of the Marketplace from OpenRouter is picked | user choice |
-| A key of OpenRouter or xAI | the `.env` of the computer only | when the user types it on the page of a speech model | user choice |
+| A key of OpenRouter, xAI or Deepgram | the `.env` of the computer only | when the user types it on the page of a speech model | user choice |
 | Feedback, screenshot, call transcript | yonder.so | when the user sends feedback | user choice |
 | Feedback, screenshot, call transcript, once | OpenRouter, then Google or Amazon (Claude Haiku), with zero data retention | when the user sends feedback | user choice |
 | An issue with no personal data, written from feedback | GitHub, public | after the triage of the feedback | user choice |
@@ -155,6 +156,11 @@ this document in the same commit.
   `openrouter.ai`, as one WAV file at the end, with `OPENROUTER_API_KEY`.
   OpenRouter sends it on to the provider of the model. A phone sends the
   sound to the computer first, through the relay.
+- **Deepgram Nova-3 with a key of Deepgram**: the bridge sends the sound
+  of each dictation, voice note and call to `api.deepgram.com` while the
+  user talks, with `DEEPGRAM_API_KEY`, and gets the words back as they come.
+- Each request to OpenRouter names Yonder and `https://yonder.so`, so
+  OpenRouter lists Yonder in its apps. It names no user.
 - **A voice from OpenRouter**, such as Gemini 2.5 Flash TTS: the bridge
   sends the text of each brief of "Listen", and the text of Try it, to
   `openrouter.ai`, with `OPENROUTER_API_KEY`.
