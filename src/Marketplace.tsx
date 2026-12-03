@@ -21,6 +21,7 @@ import { Orb } from "./Orb";
 import { BUILTIN as ORBS, orbFor, type OrbValues } from "./orbs";
 import { syncPhoneConfig } from "./phone-config";
 import { BUILTIN, EVENTS, fileFor, packInUse, usePack } from "./sounds";
+import { DITHER_SIZE, ditherPath } from "./dither";
 import { choiceOf, LOCAL, SERVICE, SOURCES, STREAMS } from "./speech";
 import { saved } from "./account";
 
@@ -61,9 +62,9 @@ const bothLooks = (e: Entry) => e.pictures.some(isDark) && e.pictures.some((p) =
 // bar, the Dynamic Island and the home bar go over it, each sized as a part of the width of the picture (src/app.css).
 // An entry with no picture, as in the demo, shows the swatch of its built-in theme.
 // A pack with no picture shows a speaker, and an orb shows itself, with a soft voice on its page (`live`).
-// A speech model shows the logo of its maker, or a microphone.
+// A speech model shows the logo of its maker, or the dithered orb of its name.
 function Shot({ e, src, orb, live }: { e: Entry; src?: string; orb?: OrbValues; live?: boolean }) {
-  if (e.kind === "speech") return e.speech.logo ? <Logo url={e.speech.logo} className="market-model" /> : <Icon name="mic" size={phone ? 24 : 40} />;
+  if (e.kind === "speech") return e.speech.logo ? <Logo url={e.speech.logo} className="market-model" /> : <Face seed={e.speech.maker} className="market-model" />;
   if (!src && e.kind === "sounds") return <Icon name="volume" size={phone ? 24 : 40} />;
   if (!src && e.kind === "orb") return orb ? <span className="market-orb"><Orb listening={!!live} levels={soft} values={orb} /></span> : null;
   if (!src) return e.kind === "theme" && own(e) ? <Swatch colors={colorsOf(SAMPLES[e.theme.builtin])} dark={appLook() === "dark"} /> : null;
@@ -90,13 +91,19 @@ const soft = () => ({ mic: 0.015 + 0.012 * Math.sin(performance.now() / 450) });
 
 // The logo of a maker is a mask, so it takes the color of the text in both looks, as on yonder.so.
 const Logo = ({ url, className }: { url: string; className: string }) => <i className={className} style={{ ["--src" as string]: `url("${url}")` }} />;
+// The picture of a maker with no logo: a dithered orb in the color of the text (src/dither.ts).
+const Face = ({ seed, className }: { seed: string; className: string }) => (
+  <svg className={`${className} market-face`} viewBox={`0 0 ${DITHER_SIZE} ${DITHER_SIZE}`} shapeRendering="crispEdges" aria-hidden="true">
+    <path d={ditherPath(seed)} fill="currentColor" />
+  </svg>
+);
 
 // The author of an entry, or the maker of a speech model with its logo.
 function Author({ e }: { e: Entry }) {
   if (e.kind === "speech")
     return (
       <span className="market-by">
-        {e.speech.logo && <Logo url={e.speech.logo} className="market-maker" />}
+        {e.speech.logo ? <Logo url={e.speech.logo} className="market-maker" /> : <Face seed={e.speech.maker} className="market-maker" />}
         {e.speech.maker}
       </span>
     );

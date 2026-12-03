@@ -243,6 +243,9 @@ speech in `src/Settings.tsx`, and `bridge/speech-e2e.ts` (#117).
   another address drops, and the entry stays, because Kokoro has no logo. The logo is a mask, so it takes the color of
   the text in both looks. The sample plays through the bridge (`/marketplace?sample=`), with 1 MB at most, so the screen
   asks no other server.
+- **A maker with no logo gets a dithered orb of its name (`src/dither.ts`).** One of six forms, in the color of the text,
+  with an ordered dither. So it fits both looks as a logo does, each maker keeps its own picture, and no file is stored.
+  The site yonder.so has a copy of the same code, so the site and the app show the same picture.
 - **Try it uses the code of the slot.** Speech to text records with the dictation of the app and the picked source, so
   Try it tests the same path as a voice note. A source that is not ready shows the sample of the list.
 - **A voice answers in a form that fits one frame of the relay (1 MiB).** A WAV has 48 KB for each second, so a brief of
