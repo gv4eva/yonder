@@ -426,6 +426,7 @@ try {
   assert(gone.every((n) => !names.includes(n)) && ["preview", "close_worker", "cli", "star_workspace", "add_workspace", "edit_workspace", "ask_user"].every((n) => names.includes(n)), "the merged tools replace the old ones in the list");
   const phoneTool = (await client.listTools()).tools.find((t) => t.name === "phone");
   assert(!/confirm:|sheet:|location:/.test(phoneTool?.description ?? ""), "the phone tool has no confirm, sheet or location");
+  assert(/call: \{ action: "start" \| "end" \}/.test(phoneTool?.description ?? ""), "the phone tool can start and end a call");
   // ask_user of a voice agent: no agent number, and the phone answers in its native sheet.
   const sheets = (after = 0) =>
     fetch(`http://127.0.0.1:${PORT}/show?after=${after}&abilities=location,haptic,sheet`, { headers: { "x-yonder-device": "pin" } }).then((r) => r.json());

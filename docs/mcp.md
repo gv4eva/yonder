@@ -37,6 +37,7 @@ and on the phone, also in its voice mode. Try:
 - "What are my agents doing?"
 - "Start an agent in the shop workspace that fixes the checkout button."
 - "What did agent 4 find?"
+- "Start a call with Yonder on my phone." An agent can also end the call.
 
 To disconnect, tell an agent: "disconnect Claude from Yonder".
 
