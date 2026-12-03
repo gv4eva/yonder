@@ -4454,21 +4454,33 @@ async function useAbility(ability: string, args: Record<string, unknown>, from: 
       );
     if (!seen.abilities.has(ability))
       throw new Error(`The Yonder app on ${phoneName(device)} cannot do "${ability}" yet. It can do: ${[...seen.abilities].join(", ")}. A newer phone app adds more.`);
-    const id = nextShowId();
-    const answer = await new Promise<Record<string, unknown>>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        phoneAsks.delete(id);
-        reject(new Error(`${phoneName(device)} gave no answer in ${wait / 1000} seconds. Ask the user to unlock the phone with Yonder open, then try again.`));
-      }, wait);
-      phoneAsks.set(id, { device, ability, args, done: (a) => (clearTimeout(timer), phoneAsks.delete(id), resolve(a)) });
-    });
-    if (answer.error) throw new Error(String(answer.error));
+    const answer = await askScreen(device, ability, args, wait, `${phoneName(device)} gave no answer in ${wait / 1000} seconds. Ask the user to unlock the phone with Yonder open, then try again.`);
     audit(who, device, ability, told ? "given after a push" : "given");
     return answer;
   } catch (e) {
     audit(who, device, ability, `failed: ${(e as Error).message}`);
     throw e;
   }
+}
+// Puts an ask on the /show poll of a device, and gives its answer, or throws its error.
+async function askScreen(device: string, ability: string, args: Record<string, unknown>, wait: number, late: string) {
+  const id = nextShowId();
+  const answer = await new Promise<Record<string, unknown>>((resolve, reject) => {
+    const timer = setTimeout(() => (phoneAsks.delete(id), reject(new Error(late))), wait);
+    phoneAsks.set(id, { device, ability, args, done: (a) => (clearTimeout(timer), phoneAsks.delete(id), resolve(a)) });
+  });
+  if (answer.error) throw new Error(String(answer.error));
+  return answer;
+}
+// The Mac window and the abilities that it named in its last /show poll, such as the notch (src/abilities.ts).
+let macPolled = { at: 0, abilities: new Set<string>() };
+// open_notch: the notch of a new agent on the Mac. The window polls each second, so 15 seconds with no poll means that
+// it is closed.
+async function openNotch() {
+  if (Date.now() - macPolled.at > 15_000) throw new Error("The Yonder window on the Mac is not open. Ask the user to open Yonder on the Mac, then try again.");
+  if (!macPolled.abilities.has("notch")) throw new Error("The Mac app of Yonder is too old for this. Ask the user to update it in Settings.");
+  await askScreen("mac", "notch", {}, 10_000, "The Yonder window on the Mac gave no answer in 10 seconds.");
+  return { ok: true };
 }
 // get_location: the pin of the phone, with its place name.
 const locatePhone = async (from: string, brain: string, person?: People.Person) => placed(await useAbility("location", {}, from, brain, undefined, person));
@@ -6918,6 +6930,20 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
       ({ ability, args }) =>
         reply(() => useAbility(ability, args ?? {}, device, brain, SCREEN.has(ability) ? 120_000 : 30_000, me)),
     );
+  // The notch of a new agent on the Mac: speech to text for a new agent, with no call.
+  if (!isPhone(device))
+    mcp.registerTool(
+      "open_notch",
+      {
+        description:
+          "Opens the New agent notch at the top of the screen of the Mac. Yonder listens to the microphone of the Mac and shows the words. " +
+          'A click on the notch, a tap of the New agent key or "send it" at the end starts a new agent with the words; the X or Escape drops them. ' +
+          "It closes by itself when nobody speaks for 8 seconds. It is no call: no voice answers. Use it only when the user asks. " +
+          "It fails during a call, when the Yonder window is closed, and when no key of Yonder is on.",
+        inputSchema: {},
+      },
+      () => reply(openNotch),
+    );
   // The install and the sign-in of the CLIs from the phone (runtimes/logins.ts), so that a
   // voice agent can say "Claude Code is signed out, do you want to sign in?" and walk the user through it.
   mcp.registerTool(
@@ -8116,9 +8142,10 @@ Bun.serve({
       const names = url.searchParams.get("abilities")?.split(",").filter(Boolean) ?? (url.searchParams.has("locate") ? ["location"] : undefined);
       const asking = !!names && isPhone(device);
       if (asking) polled.set(device, { at: Date.now(), abilities: new Set(names) });
+      else if (names && device === "mac") macPolled = { at: Date.now(), abilities: new Set(names) };
       const screen = parseScreen(url.searchParams.get("screen") ?? "");
       if (screen) keepScreen(device, screen);
-      const mine = asking ? [...phoneAsks].filter(([id, a]) => a.device === device && id > after).map(([id, a]) => ({ id, ability: a.ability, args: a.args, locate: a.ability === "location" || undefined })) : [];
+      const mine = names ? [...phoneAsks].filter(([id, a]) => a.device === device && id > after).map(([id, a]) => ({ id, ability: a.ability, args: a.args, locate: a.ability === "location" || undefined })) : [];
       const shows = toShow.filter((s) => s.device === device || (s.device === "phone" && asking));
       toShow = toShow.filter((s) => s.attach === undefined || !shows.includes(s));
       res = Response.json([...shows, ...mine].sort((a, b) => a.id - b.id));
@@ -8127,7 +8154,7 @@ Bun.serve({
       // at /location.
       const body = await req.json().catch(() => ({}));
       const ask = phoneAsks.get(Number(url.searchParams.get("id")));
-      const mine = ask?.device === deviceOf(req);
+      const mine = ask?.device === (deviceOf(req) || "mac");
       if (mine) ask!.done(body);
       res = new Response(null, { status: mine ? 204 : 404 });
     } else if (url.pathname === "/location" && req.method === "POST") {

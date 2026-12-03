@@ -59,7 +59,7 @@ fn main() {
     #[cfg(debug_assertions)]
     let builder = builder.plugin(tauri_plugin_mcp_bridge::init_with_config(tauri_plugin_mcp_bridge::Config::localhost_only()));
     builder
-        .invoke_handler(tauri::generate_handler![set_call_live, set_mic, set_audio, call_level, set_wake, set_keys, set_sounds, set_menu_keys, auth_sheet, check_update, install_update, opened, owner_check, bridge_port])
+        .invoke_handler(tauri::generate_handler![set_call_live, set_mic, set_audio, call_level, set_wake, set_keys, open_notch, set_sounds, set_menu_keys, auth_sheet, check_update, install_update, opened, owner_check, bridge_port])
         .setup(|app| {
             start_bridge();
             if std::env::args().any(|a| a == "--hidden") {
@@ -551,6 +551,22 @@ fn set_keys(notch: String, call: String, note: Option<String>) {
         wake.note = key(note.unwrap_or_default());
         sync_wake(&mut wake);
     }
+}
+
+/// Opens the notch of a new agent for an agent of the user (the `notch` ability, src/abilities.ts). It only opens: a
+/// second ask must not send half a sentence, as a second tap of the key does. It refuses during a call, because the
+/// call owns the microphone, and with no helper, which runs only while a key or "Hey Yonder" is on.
+#[tauri::command]
+fn open_notch() -> Result<(), String> {
+    let mut wake = WAKE.lock().map_err(|_| "The notch is busy.".to_string())?;
+    if wake.live {
+        return Err("A call is live. End the call first.".into());
+    }
+    if !(wake.on || wake.notch.is_some() || wake.note.is_some()) {
+        return Err("Turn on the New agent key in Settings › Keys first.".into());
+    }
+    tell_helper(&mut wake, b"show\n");
+    Ok(())
 }
 
 /// The sounds of the notch from the choice of the window (nativeSounds in src/bridge.ts): "start=<path> call-start=<path>

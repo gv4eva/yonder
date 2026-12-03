@@ -156,6 +156,7 @@ list again there.
 | `face_id` | `{ reason }` | Asks for Face ID: `{ ok }`. |
 | `photo` | | Takes a photo with the camera. |
 | `save_photo` | `{ url, name }` | Saves a picture in Photos. |
+| `call` | `{ action }`: `start` or `end` | Starts or ends the call. |
 
 The native app of the phone adds these, when its version has them:
 
@@ -171,6 +172,9 @@ The native app of the phone adds these, when its version has them:
 | `awake` | `{ on }` | Keeps the screen on. |
 | `confirm` | `{ title, message, buttons }` | A native dialog. Each button is `{ id, title }`. |
 | `sheet` | | A native sheet of the kit of the phone. |
+
+The Mac app has one ability: `notch`, with no args. It opens the notch of a
+new agent, as the New agent key does.
 
 A name that the phone does not have gives an error. So catch it, and
 hide the part that needs it.

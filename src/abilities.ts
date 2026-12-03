@@ -123,6 +123,17 @@ const ABILITIES: Record<string, { ok: () => boolean; run: (args: Args) => Promis
     },
   },
   call: { ok: () => phone, run: ({ action }) => callAbility(text(action)) },
+  // The notch of a new agent on the Mac (open_notch in src-tauri/src/main.rs). An older Mac app has no such command.
+  notch: {
+    ok: () => !phone && /Macintosh/.test(navigator.userAgent) && "__TAURI_INTERNALS__" in window,
+    run: () =>
+      invoke("open_notch").then(
+        () => ({ ok: true }),
+        (e: unknown) => {
+          throw new Error(/not found|not allowed/i.test(String(e)) ? "The Mac app of Yonder is too old for this. Update it in Settings." : String(e));
+        },
+      ),
+  },
   ...Object.fromEntries(["share", "copy", "paste", "contact", "event", "device", "badge", "awake", "confirm", "sheet"].map((n) => [n, { ok: has(n), run: (args: Args) => native(n, args) }])),
 };
 
