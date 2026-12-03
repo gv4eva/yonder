@@ -1,6 +1,7 @@
-// An Android phone with an old System WebView (Chrome 90, Sentry YONDER-3, YONDER-4, YONDER-5) has no
-// crypto.randomUUID and no Array.prototype.at, and the build does not add them. main.tsx imports this first.
-// shortcut: only these two, add the next one when Sentry names it.
+// An Android phone with an old System WebView (Chrome 90, Sentry YONDER-3, YONDER-4, YONDER-5, YONDER-1P) has no
+// crypto.randomUUID, no Array.prototype.at and no Object.hasOwn, and the build does not add them. main.tsx imports
+// this first.
+// shortcut: only these three, add the next one when Sentry names it.
 if (!Array.prototype.at)
   Object.defineProperty(Array.prototype, "at", {
     configurable: true,
@@ -9,6 +10,12 @@ if (!Array.prototype.at)
       i = Math.trunc(i) || 0;
       return this[i < 0 ? this.length + i : i];
     },
+  });
+if (!Object.hasOwn)
+  Object.defineProperty(Object, "hasOwn", {
+    configurable: true,
+    writable: true,
+    value: (o: object, k: PropertyKey) => Object.prototype.hasOwnProperty.call(o, k),
   });
 if (!crypto.randomUUID)
   crypto.randomUUID = () => {
