@@ -6,6 +6,7 @@
   "settings": [
     {"key": "steer", "type": "boolean", "default": false, "label": "Steer", "store": "config", "control": "toggle", "help": "A message to a working agent goes at once. Off: it can wait until the agent finishes.", "words": "steer queue message interrupt working agent", "sync": true},
     {"key": "outsideSessions", "type": "boolean", "default": true, "label": "Outside sessions", "store": "config", "control": "toggle", "help": "Show the Claude Code sessions that you started outside Yonder, such as in Ghostty.", "words": "outside sessions terminal ghostty background other chats hide show"},
+    {"key": "startedAgents", "type": "boolean", "default": true, "label": "Agents of agents", "store": "phone", "control": "toggle", "help": "Show the agents that another agent started. An agent that needs you always shows.", "words": "agents started by other agents subagents children hide show badge", "sync": true},
     {"key": "terminal", "type": "enum", "default": "auto", "label": "Terminal", "store": "config", "control": "dropdown", "only": "mac", "options": [{"value": "auto", "label": "Default"}], "help": "The terminal that opens an agent and a sign-in. Default uses the terminal of the system.", "words": "terminal ghostty iterm warp kitty wezterm alacritty console default open in"},
     {"key": "push", "control": "custom", "component": "push", "label": "Notifications"},
     {"key": "lock", "control": "custom", "component": "lock", "label": "Face ID"},

@@ -31,6 +31,8 @@ another computer, read [Back up and move](backup.md).
   stops its turn, and the agent continues at once with the message.
 - **General › Outside sessions** (on by default): off hides the Claude
   Code sessions that you started outside Yonder, and the agents in herdr.
+- **General › Agents of agents** (on by default): off hides the agents
+  that another agent started. An agent that needs you still shows.
 - **General › Terminal** (Default by default): the terminal that opens
   an agent and a sign-in. Default uses the default terminal of the
   computer. The list shows the terminals that the computer has.

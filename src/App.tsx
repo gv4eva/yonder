@@ -260,6 +260,7 @@ export function App() {
   const applySettings = () => {
     setTheme(localStorage.getItem("theme") ?? systemTheme());
     setUsageBar(localStorage.getItem("usageBar") !== "off");
+    setStartedAgents(localStorage.getItem("startedAgents") !== "off");
     setAppsGrid(localStorage.getItem("appsView") === "grid");
     applyAccent();
     applyFonts();
@@ -298,6 +299,8 @@ export function App() {
   }, [keys]);
   // The weekly usage of the active profile in the title bar. It is on by default. Each device keeps its own choice.
   const [usageBar, setUsageBar] = useState(() => localStorage.getItem("usageBar") !== "off");
+  // Agents of agents (General in the Settings): off hides the agents that another agent started, unless one needs the user.
+  const [startedAgents, setStartedAgents] = useState(() => localStorage.getItem("startedAgents") !== "off");
   // The Canvas tab as a list or as a grid of icons, as the home screen of the iPhone. Each device keeps its own choice
   // (appsView in phone.json, with the sync of the account).
   const [appsGrid, setAppsGrid] = useState(() => localStorage.getItem("appsView") === "grid");
@@ -2521,7 +2524,7 @@ export function App() {
     !playground &&
     !localStorage.getItem("demoDone") &&
     (unpaired || (listed && !workers.length && !others.length && clis.clis.length > 0 && !cliReady(clis.clis.find((c) => c.id === clis.cli))));
-  const agents = [...(groups.get(selected) ?? [])].sort((a, b) => (a.num || 1e9) - (b.num || 1e9) || b.updatedAt - a.updatedAt);
+  const agents = [...(groups.get(selected) ?? [])].filter((w) => startedAgents || w.startedBy === undefined || needsYou(w)).sort((a, b) => (a.num || 1e9) - (b.num || 1e9) || b.updatedAt - a.updatedAt);
   // The agents of each tab (tabOf).
   // The agent that slides out of a tab after a message stays in that tab until the slide ends.
   const byTab = (t: string) => agents.filter((w) => (w.id === leaving?.id ? leaving.tab : tabOf(w)) === t);
