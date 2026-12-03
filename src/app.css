@@ -1178,6 +1178,19 @@ img.glyph {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* The badge of an agent that another agent started: the number of that agent, before the model text. */
+.what > .by {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 5px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+  font-variant-numeric: tabular-nums;
+  vertical-align: 1px;
+  line-height: 15px;
+}
 /* A row with no model keeps an empty second line, so it has the same height as the other rows. */
 .what:empty::after {
   content: "\00a0";

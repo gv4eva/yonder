@@ -98,13 +98,13 @@ export const AGENTS: PlayAgent[] = [
     live: [tool("Bash bun run check", ["✓ No errors"]), say("The check passes. Now I take the pictures of each tab.")],
   },
   {
-    num: 5, name: "Draw a hero image", project: "yonder", status: "waiting", minutes: 3, task: "Draw a hero image for the landing page", attention: true,
+    num: 5, name: "Draw a hero image", project: "yonder", status: "waiting", minutes: 3, task: "Draw a hero image for the landing page", attention: true, startedBy: 4,
     model: "claude-sonnet-5-5", effort: "medium", context: { used: 23_000, window: 1_000_000 }, next: "Pick a hero image",
     summary: "- A first draft of the hero image.\n- Warmer, or more people?",
     turns: [user("Draw a hero image for the landing page. Someone looks out over yonder."), tool("Bash vsb run image/nano-banana --aspect_ratio 16:9"), say("Here is a first draft. Do you want it warmer, or with more people in it?")],
   },
   {
-    num: 3, name: "Pick the iPhone frame", project: "yonder", status: "waiting", minutes: 6, task: "Show the demo in an iPhone too", attention: true,
+    num: 3, name: "Pick the iPhone frame", project: "yonder", status: "waiting", minutes: 6, task: "Show the demo in an iPhone too", attention: true, startedBy: 4,
     model: "claude-opus-5-5", effort: "high", context: { used: 41_000, window: 1_000_000 }, next: "Pick a frame",
     turns: [user("Show the demo in an iPhone too."), tool("Read src/styles.css"), say("Which frame do you want?\n\n1. A plain rounded rectangle.\n2. An iPhone with the Dynamic Island.")],
     subagents: [
@@ -135,7 +135,7 @@ export const AGENTS: PlayAgent[] = [
     turns: [user("Fix the failing test in billing."), tool("Bash bun test", ["83 pass", "1 fail"]), edit("src/invoice.ts", 41, [" const subtotal = items", "-  .map((i) => Math.round(i.price * i.qty))", "+  .map((i) => i.price * i.qty)", "   .reduce((a, b) => a + b, 0);"]), say("Fixed. `subtotal` rounded each line item before the sum. All 84 tests pass now.")],
   },
   {
-    num: 22, name: "Add a CSV export", project: "billing", status: "running", minutes: 25, task: "Add a CSV export of the invoices of one month",
+    num: 22, name: "Add a CSV export", project: "billing", status: "running", minutes: 25, task: "Add a CSV export of the invoices of one month", startedBy: 4,
     model: "claude-opus-5-5", effort: "high", mode: "auto", context: { used: 742_000, window: 1_000_000 }, activity: "Compacting", compacting: Date.now() - 20_000,
     turns: [user("Add a CSV export of the invoices of one month."), tool("Read src/routes/invoices.ts"), say("I add `GET /invoices.csv?month=2026-10`. It uses the same query as the list."), tool("Write src/routes/export.ts")],
   },

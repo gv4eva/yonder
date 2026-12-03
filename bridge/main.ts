@@ -335,6 +335,7 @@ type Worker = {
   // The device of the call that started the agent with build_app: its artifact opens there.
   showOn?: string;
   schedule?: string; // The ID of the schedule that started the agent (Schedule).
+  startedBy?: number; // The number of the agent that started this one with start_worker: its row shows a badge.
   tries?: number; // The retries of a run of a schedule so far (settle).
 };
 type Ask = {
@@ -3929,8 +3930,8 @@ function startOf(s: Pick<Worker, "sessionId" | "profile">) {
 }
 
 // Starts a worker: the start_worker tool, and each start of a schedule (Schedule). It returns when the session runs.
-type Start = { project: string; task: string; name?: string; cli?: string; profile?: string; effort?: Worker["effort"]; model?: string; mode?: Worker["mode"]; agent?: string; schedule?: string; closeWhenDone?: boolean; owner?: string };
-async function startWorker({ project, task, name, cli, profile, effort, model, mode, agent, schedule, closeWhenDone, owner }: Start, prompt = task) {
+type Start = { project: string; task: string; name?: string; cli?: string; profile?: string; effort?: Worker["effort"]; model?: string; mode?: Worker["mode"]; agent?: string; schedule?: string; startedBy?: number; closeWhenDone?: boolean; owner?: string };
+async function startWorker({ project, task, name, cli, profile, effort, model, mode, agent, schedule, startedBy, closeWhenDone, owner }: Start, prompt = task) {
   // The defaults of the person who starts it (`people` in config.json): a workspace when the start names none, and a profile
   // when it names no CLI and no profile. A default that does not resolve is left out, so it never stops a start.
   const person = owner ? People.ownerOf(people(), owner) : undefined;
@@ -3970,6 +3971,7 @@ async function startWorker({ project, task, name, cli, profile, effort, model, m
     mode,
     agent: agent?.trim() || undefined,
     schedule,
+    startedBy,
     closeWhenDone: closeWhenDone || undefined,
     ownName: !!name?.trim() || undefined,
     owner: person?.id,
@@ -4989,7 +4991,8 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
     ({ workspace: project = "", task, name, cli, effort, model, mode, agent, closeWhenDone, context, files, call, key }) =>
       replyOnce(key, async () => {
         const prompt = withContext(task, context, files);
-        const w = await startWorker({ project, task, name, cli, effort, model, mode, agent, closeWhenDone, owner: me?.id }, prompt);
+        // An agent calls from the address in its --mcp-config (callerOf), so its number marks the new agent.
+        const w = await startWorker({ project, task, name, cli, effort, model, mode, agent, closeWhenDone, owner: me?.id, startedBy: byCaller(caller)?.num }, prompt);
         logSent(call, w.num, prompt);
         return brief(w);
       }),
@@ -5932,7 +5935,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
           `Make the result an app for the phone of the user: one HTML file of 1 MB or less, with its CSS and scripts inside. ${screenNote()} ` +
           "When it is ready, call show_app of Yonder with your agent number, a title, the page and an icon: a small square SVG with a subtle CSS animation that shows what the app is. Then say in one sentence what it shows.";
         const prompt = withContext(`${task}\n\n${rules}`, context, files);
-        const w = await startWorker({ project, task, name, owner: me?.id }, prompt);
+        const w = await startWorker({ project, task, name, owner: me?.id, startedBy: byCaller(caller)?.num }, prompt);
         w.showOn = Date.now() < callUntil && callDevice ? callDevice : device || lastDeviceOf(me);
         save();
         logSent(call, w.num, prompt);

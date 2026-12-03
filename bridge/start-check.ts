@@ -457,6 +457,19 @@ try {
   assert(set.profile === "Second" && longProject?.profile === "Second", `set_project_profile sets a profile by its name, and list_projects shows it: ${JSON.stringify(longProject)}`);
   assert(/sign-in of Second/.test(await start({ project: LONG })), "a new agent in the project starts on the profile of the project");
   assert(/sign-in of Second/.test(await start({ workspace: LONG })), "start_worker takes the workspace as `workspace` too");
+  // startedBy: an agent that agent 9 starts carries its number, so its row shows a badge. A start from this client has none. Both wait for the sign-in of Second (hold).
+  const asNine = async (name: string, args: Record<string, unknown>) => {
+    const res = await nine.callTool({ name, arguments: args });
+    const text = (res.content as { text: string }[]).map((c) => c.text).join("");
+    if (res.isError) throw new Error(`${name}: ${text}`);
+    return JSON.parse(text);
+  };
+  const child = await asNine("start_worker", { workspace: LONG, name: "Started by nine", task: "Say hi", model: "haiku", effort: "low" });
+  const own = await call("start_worker", { workspace: LONG, name: "Started by me", task: "Say hi", model: "haiku", effort: "low" });
+  const startedList = await byId();
+  assert(startedList[child.id]?.startedBy === 9 && startedList[own.id]?.startedBy === undefined, `a start from agent 9 sets startedBy to 9, and a start from the user sets none: ${startedList[child.id]?.startedBy}, ${startedList[own.id]?.startedBy}`);
+  await call("remove_worker", { worker: child.id });
+  await call("remove_worker", { worker: own.id });
   const viaNew = (await call("list_workspaces", { query: "long" })) as { path: string; profile?: string; id?: string }[];
   assert(viaNew.find((p) => p.path === LONG)?.profile === "Second" && viaNew.every((p) => p.id), `list_workspaces gives the id and the profile: ${JSON.stringify(viaNew)}`);
   const unknownProject = await client.callTool({ name: "set_project_profile", arguments: { project: LONG, profile: "no such profile" } });

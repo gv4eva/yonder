@@ -449,6 +449,7 @@ export type Worker = {
   closedItself?: boolean; // The bridge closed the agent for closeWhenDone: its row says "Closed itself".
   closedBy?: "you" | "voice" | "mcp" | number; // Who closed the agent with close_worker. A number is the agent that closed it.
   schedule?: string; // The ID of the schedule that started the agent: its row says "Scheduled".
+  startedBy?: number; // The number of the agent that started this one: its row shows a small badge with the number.
 };
 // A CLI that runs agents, from /clis of the bridge (bridge/runtimes/): Claude Code first, then the others on this Mac.
 // `on`: Grok and the New agent view offer it. `model`, `effort` and `mode` are those of its new agents ("" is the default
