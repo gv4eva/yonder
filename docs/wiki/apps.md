@@ -54,6 +54,11 @@ approvals. The code: `src/Canvas.tsx`, `bridge/canvas.ts`, `bridge/shot.ts`, and
 - **A yes to an ask with Face ID counts only from a paired phone (`fromPhone`), or on the Mac after Touch ID.** The
   bridge asks for Touch ID itself (`ownerCheck`). Only terms and 1Password ask for Face ID.
 - **`approvals.jsonl` has each answer, but never a code, a password or a card.**
+- **The sheet waits while the user types a message** (`typingNow` in `src/App.tsx`): a text field has the focus and
+  holds text. A sheet that opens then takes the focus, the keys of the phone close, and the next tap lands on Allow or
+  Deny. The sheet comes when the field empties or loses the focus. Limit: while the sheet waits, only the sound and
+  "Needs you" of the Canvas tab show the ask, so an ask can expire under a long draft. A text field of an own screen
+  (a frame) does not hold the sheet.
 - **An ask waits 10 minutes at most, and 5 for a payment.** So the agents get the yonder server with a timeout of 30
   minutes, and `/mcp` has no idle timeout. Else Bun ends a request with no answer after 10 seconds.
 - **Not built:** computer use for native apps.
