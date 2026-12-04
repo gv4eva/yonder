@@ -197,7 +197,8 @@ export async function playTool(name: string, args: Record<string, unknown> = {})
       if (args.action === "list") return out({ schedules });
       if (args.action === "remove") schedules = schedules.filter((s) => s.id !== args.id);
       if (args.action === "save") {
-        const s = { ...schedules.find((x) => x.id === args.id), ...(args as object), id: String(args.id ?? `play-${Date.now()}`) } as (typeof schedules)[number];
+        // A new schedule has no runs yet, as on the bridge: the page reads `runs` of each schedule.
+        const s = { runs: [], ...schedules.find((x) => x.id === args.id), ...(args as object), id: String(args.id ?? `play-${Date.now()}`) } as (typeof schedules)[number];
         schedules = [...schedules.filter((x) => x.id !== s.id), s];
         return out(s);
       }

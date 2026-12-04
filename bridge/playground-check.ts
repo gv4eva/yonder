@@ -110,6 +110,23 @@ try {
       }, num);
       assert(done, `${n}: a new agent of the demo runs, then answers`);
     });
+    // A new schedule saves when its task loses the focus, and its page then shows the schedule that the save returns.
+    // It runs in a new context, because the page keeps the open chat.
+    const fresh = await browser.newContext({ ...size.options, deviceScaleFactor: 2 });
+    const sched = await fresh.newPage();
+    sched.on("pageerror", (e) => errors.push(e.message));
+    await step(sched, `${n}-new-schedule`, async () => {
+      await sched.goto(`${ORIGIN}/?playground`);
+      await sched.getByRole("button", { name: "Settings", exact: true }).first().click({ timeout: 20_000 });
+      await sched.locator(".group .row.nav", { hasText: "Automations" }).first().click({ timeout: 5000 });
+      await sched.locator("button.row", { hasText: "New schedule" }).first().click({ timeout: 5000 });
+      const task = sched.getByRole("textbox", { name: "Task" });
+      await task.fill("Check the demo", { timeout: 5000 });
+      await task.blur();
+      await sched.waitForTimeout(500);
+      assert(await task.isVisible(), `${n}: a new schedule saves, and its page stays open`);
+    });
+    await fresh.close();
     const misses = await page.evaluate(() => [...((window as { playgroundMisses?: Set<string> }).playgroundMisses ?? [])]);
     assert(!misses.length, `${n}: the playground answers each request of the screen${misses.length ? `, but not: ${misses.join(", ")}` : ""}`);
     assert(!errors.length, `${n}: the page throws no error${errors.length ? `, but: ${errors.slice(0, 3).join(" | ")}` : ""}`);
