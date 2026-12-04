@@ -120,6 +120,11 @@ function textControl(target: EventTarget | null): HTMLInputElement | HTMLTextAre
   if (!(target instanceof HTMLInputElement) || target.readOnly || target.disabled) return null;
   return /^(text|search|url|email|password|tel)?$/.test(target.type) ? target : null;
 }
+// The user types a message: a text field of the window has the focus and holds text (the hold of the approval sheet).
+const typingNow = () => {
+  const el = textControl(document.activeElement);
+  return !!el?.value.trim() && document.hasFocus() && !el.closest(".approval");
+};
 // The screen on top that the keys move in: an open sheet (an approval, a picker, the attach sheet), else the page on top (the Settings, a
 // section, a profile, the sign-in), else the setup. The lists and an open agent have keys of their own. Base UI keeps a
 // closed popup in the page with data-closed.
@@ -2871,7 +2876,21 @@ export function App() {
   const [front, setFront] = useState("");
   const needs = workers.filter((w) => w.ask && w.status !== "closed" && !replied.includes(w.ask.id));
   const asker = needs.find((w) => w.ask!.id === front && !later.includes(front)) ?? needs.find((w) => !later.includes(w.ask!.id));
-  const review = (id: string) => (setFront(id), setLater((l) => l.filter((x) => x !== id)));
+  // Review blurs the field, because a tap on a button of iOS leaves the focus in the field, and `typing` holds the sheet.
+  const review = (id: string) => ((document.activeElement as HTMLElement | null)?.blur(), setFront(id), setLater((l) => l.filter((x) => x !== id)));
+  // The sheet waits while the user types a message: a text field of the window has the focus and holds text. Else the
+  // sheet takes the focus, the keys of the phone close, and the next tap of a key lands on Allow or Deny. The sheet
+  // comes when the user sends the message or leaves the field. The check runs each 500 ms, because a send empties the
+  // field with no event.
+  // The render reads the focus too, so that an ask that comes while the user types never mounts the sheet.
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    if (!needs.length) return setTyping(false);
+    const check = () => setTyping(typingNow());
+    check();
+    const t = setInterval(check, 500);
+    return () => clearInterval(t);
+  }, [needs.length > 0]);
   // A yes that the bridge refuses, such as a payment that the Mac cannot approve, shows the ask again with the reason.
   const reply = (id: string, allow: boolean, more?: { value?: string; choice?: string }) => {
     setReplied((r) => [...r, id]);
@@ -3934,7 +3953,7 @@ export function App() {
           </Dialog.Portal>
         </Dialog.Root>
       )}
-      {asker?.ask && (
+      {asker?.ask && !typing && !typingNow() && (
         <Approval
           key={asker.ask.id}
           w={asker}
