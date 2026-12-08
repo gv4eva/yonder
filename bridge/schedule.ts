@@ -595,9 +595,9 @@ export function schedules<W extends Run>(bridge: Bridge<W>) {
     const s: Schedule = found ?? { id: Math.random().toString(36).slice(2, 8), name: "", project: "", task: "", next: 0, createdAt: Date.now(), owner };
     const trigger = !timed && !!(timing || event?.trim() || isTrigger(s));
     if (trigger && mode === "bypassPermissions") throw new Error("A trigger runs on text that anyone can write, such as the message of an error, so it cannot run in Bypass. Use auto, acceptEdits or plan.");
-    // An agent can read text that anyone wrote, so a trigger that an agent saves, with its script, its webhook or its
-    // task, stays off until the user turns it on in the app or by voice.
-    if (caller && trigger && paused === false) throw new Error("Only the user can turn a trigger on, in Settings, Automations, or by voice. A trigger that an agent saves stays off.");
+    // The user approves each automation: a schedule or a trigger that an agent saves, with its timing, its script, its
+    // webhook or its task, stays off until the user turns it on in the app or by voice.
+    if (caller && paused === false) throw new Error("Only the user can turn a schedule or a trigger on, in Settings, Automations, or by voice. One that an agent saves stays off.");
     // Each check throws for a value that cannot start, so the schedule never fails at each start.
     const key = project?.trim() ? bridge.workspace(project) : undefined;
     // A trigger checks its run mode (runMode), so a CLI with no Auto mode fails at the save, not at the first event.
@@ -645,13 +645,13 @@ export function schedules<W extends Run>(bridge: Bridge<W>) {
     // A script that starts again after a pause notes its lines again, as a schedule counts from now.
     if (paused === false && s.paused && s.script) delete s.seen;
     if (paused !== undefined) s.paused = paused || undefined;
-    if (caller && trigger) s.paused = true;
+    if (caller) s.paused = true;
     if (retries !== undefined) s.retries = retries;
     // A new timing, or a schedule that starts again after a pause, counts from now, so it does not start at once. A trigger has no next start.
     if (timing || event?.trim() || !found || (paused === false && s.next < Date.now())) s.next = nextRun(s, Date.now()) ?? 0;
     if (!found) state.schedules.push(s);
     save();
-    return scheduleInfo(s);
+    return caller ? { ...scheduleInfo(s), note: "It stays off until the user turns it on in Settings, Automations, or by voice. Tell the user." } : scheduleInfo(s);
   }
 
   // The remind tool. `owner` is the person of the call.
