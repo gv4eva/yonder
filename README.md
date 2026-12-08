@@ -200,8 +200,7 @@ Install Yonder on a computer, then pair your phone with it.
 | **Android** | [Download the APK](https://download.yonder.so/Yonder.apk) | [Android setup](docs/setup/android.md) |
 
 On Omarchy, the Linux app also puts Yonder in the bar. The
-[Omarchy plugin](https://github.com/heyyonder/omarchy-yonder) is that bar widget, and another way to install the same
-app.
+[Omarchy plugin](https://github.com/heyyonder/omarchy-yonder) is that bar widget. It needs the app.
 
 Yonder is free and open source under the MIT license, with no paid plans.
 You bring your own agents, such as Claude Code or Codex, with your own

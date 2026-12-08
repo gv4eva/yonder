@@ -27,13 +27,12 @@ The installer also adds the Yonder widget to the bar:
 - Middle click shows the QR code that pairs a phone.
 
 The widget is an Omarchy plugin. It is only the bar part of the app, and
-an easy way to install the app. You can also start from the widget:
+it does not install the app. Without the app, a click on the widget opens
+the download page. To add the widget again:
 
 ```sh
 omarchy plugin add https://github.com/heyyonder/omarchy-yonder --enable
 ```
-
-Then click the widget, and press Enter to install Yonder.
 
 On a server, the installer installs no agent. After the pairing, install
 Claude Code, Hermes or another CLI from the Agents tab of the phone.
