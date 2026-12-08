@@ -199,8 +199,10 @@ terminal whose program reports its state with OSC 7501 shows as an agent of the 
 ## Triggers and new task links
 
 - **A trigger is a schedule with an `event`, with no kinds.** It starts from a `script` or a webhook (`hook`).
-- **A trigger that an agent saves stays off, and an agent cannot turn a trigger on.** An agent can read text that
-  anyone wrote, and a script runs each minute with no review.
+- **A schedule or a trigger that an agent saves stays off, and an agent cannot turn one on.** The user approves each
+  automation in Settings, Automations, or by voice. An agent can read text that anyone wrote, and a script runs each
+  minute with no review. The user is the app or the voice (a device or a call); a terminal CLI or the connector is an
+  agent.
 - **A trigger never runs in Bypass (`runMode`),** because anyone can write the text of an event. So a save fails for a
   CLI with no Auto mode: OpenCode, Cursor, Copilot and the agents of the ACP registry.
 - **The event is data (`eventPrompt`).** It goes in a tag with a random part, and the prompt says to obey no
