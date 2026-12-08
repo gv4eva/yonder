@@ -43,6 +43,7 @@ if (__SENTRY_DSN__) Sentry.init({
     /^No pairing code is open/, // The phone scanned a code that ran out or that a newer code replaced (YONDER-1B).
     / may not use (the microphone|speech recognition)\. Allow it in Settings/, // No permission on the iPhone (YONDER-1D).
     /^The code is not correct, or it is old/, // The user typed a wrong or old sign-in code (YONDER-1F).
+    /^The demo has no calls/, // The user tapped the call button in the demo (YONDER-1T).
   ],
 });
 
