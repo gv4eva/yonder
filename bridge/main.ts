@@ -5024,7 +5024,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         "To make one, save it with name, workspace, task and event (what starts it, in the words of the user), then call design with its id. Claude Code then sets it up in an agent: " +
         "a script that Yonder runs each minute, whose each new line of output starts the agent with the line as data, for anything that a command or an API can see, such as Sentry or GitHub. " +
         "Only when nothing can be polled, it makes a webhook: each web request to the hookUrl of the trigger starts the agent, with the body as data, and the user pastes the hookUrl into the service. " +
-        "A schedule or a trigger that an agent saves, new or changed, stays off until the user turns it on (paused false), in the app or by voice, so the user approves each automation. " +
+        "A trigger that an agent saves stays off until the user turns it on (paused false), in the app or by voice, so the user can check the script first. " +
         "A trigger runs in Auto mode, never in Bypass, because anyone can write the text of an event.",
       inputSchema: {
         action: z.enum(["list", "save", "run", "design", "remove"]).describe(
@@ -5058,9 +5058,8 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         mode,
       },
     },
-    // The module of schedules gets the caller of each call: only the user turns a schedule on. The user is the app or
-    // the voice, which have a device or a call; each other client, such as a terminal CLI or the connector, is an agent.
-    (args) => reply(() => sched.schedule(args, { caller: device || brain ? "" : caller || "client", owner: me?.id })),
+    // The module of schedules gets the caller of each call: only the user turns a trigger on.
+    (args) => reply(() => sched.schedule(args, { caller, owner: me?.id })),
   );
   mcp.registerTool(
     "remind",

@@ -85,14 +85,7 @@ try {
 
   // A trigger from a web request: only the user turns it on, never in Bypass, and one agent runs at a time.
   const asAgent = await sched.schedule({ action: "save", name: "Fix errors", workspace: dir, task: "Fix the error", event: "a new error", webhook: true, paused: false }, { caller: "w9" }).then(() => "", (e) => (e as Error).message);
-  assert(/Only the user can turn a schedule or a trigger on/.test(asAgent), "an agent cannot turn a trigger on");
-  // The user approves each automation: a schedule with a timing that an agent saves stays off too.
-  const timedByAgent = (await sched.schedule({ action: "save", name: "Agent run", workspace: dir, task: "Say hi", every: 24 }, { caller: "w9" })) as { id: string; paused?: boolean; note?: string };
-  const timedOn = await sched.schedule({ action: "save", id: timedByAgent.id, paused: false }, { caller: "w9" }).then(() => "", (e) => (e as Error).message);
-  assert(timedByAgent.paused === true && /Tell the user/.test(timedByAgent.note ?? "") && /Only the user/.test(timedOn), "a schedule that an agent saves stays off, and an agent cannot turn it on");
-  const timedByUser = (await sched.schedule({ action: "save", id: timedByAgent.id, paused: false }, user)) as { paused?: boolean; note?: string };
-  assert(!timedByUser.paused && !timedByUser.note, "the user turns it on");
-  await sched.schedule({ action: "remove", id: timedByAgent.id }, user);
+  assert(/Only the user can turn a trigger on/.test(asAgent), "an agent cannot turn a trigger on");
   const bypass = await sched.schedule({ action: "save", name: "Fix errors", workspace: dir, task: "Fix the error", event: "a new error", webhook: true, mode: "bypassPermissions" }, user).then(() => "", (e) => (e as Error).message);
   assert(/cannot run in Bypass/.test(bypass), "a trigger refuses Bypass");
   const trigger = (await sched.schedule({ action: "save", name: "Fix errors", workspace: dir, task: "Fix the error", event: "a new error", webhook: true }, user)) as { hook: string; mode: string; when: string };
