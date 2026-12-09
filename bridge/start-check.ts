@@ -122,15 +122,6 @@ try {
     if (res.isError) throw new Error(`${name}: ${text}`);
     return JSON.parse(text);
   };
-  // The app sends its device, so the bridge knows that the user calls. Each schedule call of this check is the user's.
-  const app = new Client({ name: "yonder-start-check-app", version: "0.1.0" });
-  await app.connect(new StreamableHTTPClientTransport(new URL(MCP), { requestInit: { headers: { "x-yonder-device": "mac" } } }));
-  const appCall = async (name: string, args: Record<string, unknown> = {}) => {
-    const res = await app.callTool({ name, arguments: args });
-    const text = (res.content as { text: string }[]).map((c) => c.text).join("");
-    if (res.isError) throw new Error(`${name}: ${text}`);
-    return JSON.parse(text);
-  };
   const tools = (await client.listTools()).tools.map((t) => t.name);
   assert(["start_worker", "message_worker", "list_workers", "get_worker", "close_worker", "list_workspaces", "get_usage"].every((t) => tools.includes(t)), `lists ${tools.length} tools`);
   // about_yonder gives a page of the user manual (bridge/manual.ts), and names the topics for a topic that it does not have.
@@ -539,61 +530,56 @@ try {
   assert(pinged.sent === 0 && pinged.note && empty.isError, "notify sends a push, and refuses an empty text");
 
   // A schedule: add, change, list and remove. It does not run, so it starts no worker.
-  const added = await appCall("schedule", { action: "save", name: "Daily video", project: home, task: "/daily-video", at: "9:05", weekdays: true });
+  const added = await call("schedule", { action: "save", name: "Daily video", project: home, task: "/daily-video", at: "9:05", weekdays: true });
   assert(added.when === "Weekdays at 9:05 AM" && added.next > Date.now() && [1, 2, 3, 4, 5].includes(new Date(added.next).getDay()), "schedule adds a schedule on weekdays at 9:05");
-  const paused = await appCall("schedule", { action: "save", id: "daily video", paused: true, every: 24 });
+  const paused = await call("schedule", { action: "save", id: "daily video", paused: true, every: 24 });
   assert(paused.id === added.id && paused.paused && paused.when === "Every 24 hours" && paused.cron === undefined, "schedule changes a schedule found by its name");
-  assert(added.retries === 2 && (await appCall("schedule", { action: "save", id: added.id, retries: 0 })).retries === 0, "a schedule has 2 retries by default, and a save changes them");
-  const bad = await app.callTool({ name: "schedule", arguments: { action: "save", id: added.id, cron: "0 0 30 2 *" } });
+  assert(added.retries === 2 && (await call("schedule", { action: "save", id: added.id, retries: 0 })).retries === 0, "a schedule has 2 retries by default, and a save changes them");
+  const bad = await client.callTool({ name: "schedule", arguments: { action: "save", id: added.id, cron: "0 0 30 2 *" } });
   assert(bad.isError, "schedule refuses a cron line that never runs");
-  const runs = (await appCall("schedule", { action: "list" })).schedules;
+  const runs = (await call("schedule", { action: "list" })).schedules;
   assert(runs.length === 2, "schedule lists the schedules");
   const s5 = runs.find((x: { id: string }) => x.id === "s5");
   assert(s5.ok.length === 1 && s5.ok[0].result === "Posted.", "a schedule lists its runs that ended well, from the log");
-  await appCall("schedule", { action: "remove", id: added.id });
-  assert((await appCall("schedule", { action: "list" })).schedules.length === 1, "schedule removes a schedule");
+  await call("schedule", { action: "remove", id: added.id });
+  assert((await call("schedule", { action: "list" })).schedules.length === 1, "schedule removes a schedule");
 
   // A profile on a schedule. The run uses that profile. A removed profile does not start, and it does not fall back.
   const made = (await fetch(`http://127.0.0.1:${PORT}/profiles`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ profile: { name: "Work", cli: "claude" } }) }).then((r) => r.json())) as { id?: string; error?: string };
   assert(made.id, `a profile is added (${made.error ?? ""})`);
-  const bound = await appCall("schedule", { action: "save", name: "Work run", project: home, task: "Say hi", every: 24, profile: "Work" });
+  const bound = await call("schedule", { action: "save", name: "Work run", project: home, task: "Say hi", every: 24, profile: "Work" });
   assert(bound.profile === made.id && bound.profileName === "Work" && !bound.profileMissing, "a schedule stores a profile by its name");
-  const byCli = await appCall("schedule", { action: "save", name: "Also work", project: home, task: "Say hi", every: 24, cli: "Work" });
+  const byCli = await call("schedule", { action: "save", name: "Also work", project: home, task: "Say hi", every: 24, cli: "Work" });
   assert(byCli.profile === made.id, "a profile name in cli binds that profile");
   let unknown = "";
   try {
-    await appCall("schedule", { action: "save", id: bound.id, profile: "no such profile" });
+    await call("schedule", { action: "save", id: bound.id, profile: "no such profile" });
   } catch (e) {
     unknown = (e as Error).message;
   }
   assert(/no profile/.test(unknown), "schedule refuses a profile that does not exist");
-  const cleared = await appCall("schedule", { action: "save", id: bound.id, profile: "default" });
+  const cleared = await call("schedule", { action: "save", id: bound.id, profile: "default" });
   assert(!cleared.profile && !cleared.profileName, "default clears the profile of a schedule");
-  await appCall("schedule", { action: "save", id: bound.id, profile: made.id });
+  await call("schedule", { action: "save", id: bound.id, profile: made.id });
   // A trigger: a schedule that a web request to /hook/<hook> starts, with no timing.
-  const trigger = await appCall("schedule", { action: "save", name: "Fix errors", project: home, task: "Fix the error", event: "a test request", webhook: true, profile: made.id });
+  const trigger = await call("schedule", { action: "save", name: "Fix errors", project: home, task: "Fix the error", event: "a test request", webhook: true, profile: made.id });
   assert(/^[0-9a-f]{32}$/.test(trigger.hook) && trigger.when === "Webhook" && trigger.event === "a test request" && trigger.next === 0 && !trigger.nextAt && !trigger.hookUrl, "a trigger has a secret hook, no next start, and no public address with no relay");
   // A script trigger. It is off until the profile is gone, so the run of each minute cannot start a real agent.
-  const lines = await appCall("schedule", { action: "save", name: "Watch lines", project: home, task: "Do it", event: "a new line in lines.txt", script: "cat lines.txt", profile: made.id, paused: true });
+  const lines = await call("schedule", { action: "save", name: "Watch lines", project: home, task: "Do it", event: "a new line in lines.txt", script: "cat lines.txt", profile: made.id, paused: true });
   assert(lines.when === "Script" && lines.script === "cat lines.txt" && lines.next === 0 && lines.mode === "auto" && trigger.mode === "auto", "a script trigger has no next start, and each trigger runs in Auto mode");
   // A trigger with only its event: Claude Code sets it up later (design).
-  const pending = await appCall("schedule", { action: "save", name: "Sort downloads", project: home, task: "Sort it", event: "a new file in Downloads", profile: made.id });
+  const pending = await call("schedule", { action: "save", name: "Sort downloads", project: home, task: "Sort it", event: "a new file in Downloads", profile: made.id });
   assert(pending.when === "Not set up" && pending.event === "a new file in Downloads" && pending.next === 0, "a trigger with only its event is not set up");
-  const both = await app.callTool({ name: "schedule", arguments: { action: "save", id: pending.id, every: 24, event: "x" } });
+  const both = await client.callTool({ name: "schedule", arguments: { action: "save", id: pending.id, every: 24, event: "x" } });
   assert(both.isError, "a save gives a timing or an event, not both");
   // An agent can write a trigger, but the trigger stays off until the user turns it on.
   const byAgent = await nine.callTool({ name: "schedule", arguments: { action: "save", id: trigger.id, task: "Fix the error now" } });
   const onByAgent = await nine.callTool({ name: "schedule", arguments: { action: "save", id: trigger.id, paused: false } });
-  const agentSaved = (await appCall("schedule", { action: "list" })).schedules.find((s: { id: string }) => s.id === trigger.id);
+  const agentSaved = (await call("schedule", { action: "list" })).schedules.find((s: { id: string }) => s.id === trigger.id);
   assert(!byAgent.isError && agentSaved.paused && agentSaved.task === "Fix the error now" && onByAgent.isError, "a trigger that an agent saves stays off, and an agent cannot turn it on");
-  // A client with no device and no call, such as a terminal CLI or the connector, is an agent too, also for a schedule with a timing.
-  const byClient = await call("schedule", { action: "save", name: "Client run", project: home, task: "Say hi", every: 24 });
-  const onByClient = await client.callTool({ name: "schedule", arguments: { action: "save", id: byClient.id, paused: false } });
-  assert(byClient.paused && /stays off until the user turns it on/.test(byClient.note) && onByClient.isError, "a schedule that a client with no device saves stays off, and it cannot turn it on");
-  await appCall("schedule", { action: "remove", id: byClient.id });
   const afterRemove = (await fetch(`http://127.0.0.1:${PORT}/profiles`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ remove: made.id }) }).then((r) => r.json())) as { clis: { id: string }[] };
   assert(!afterRemove.clis.some((c) => c.id === made.id), "the profile is removed");
-  const left = (await appCall("schedule", { action: "list" })).schedules.find((s: { id: string }) => s.id === bound.id);
+  const left = (await call("schedule", { action: "list" })).schedules.find((s: { id: string }) => s.id === bound.id);
   assert(left.profileMissing && /removed/.test(left.missed?.why ?? ""), "a removed profile stays on the schedule, and the page can say so");
 
   // The trigger lost its profile too, so a request goes as far as the start of the agent, and starts no worker. The text
@@ -602,20 +588,20 @@ try {
   // The reason of the last start that did not happen at `at` or later, or "" after 2 seconds.
   const missedAfter = async (id: string, at: number) => {
     for (let i = 0; i < 20; i++, await Bun.sleep(100)) {
-      const m = (await appCall("schedule", { action: "list" })).schedules.find((s: { id: string }) => s.id === id).missed;
+      const m = (await call("schedule", { action: "list" })).schedules.find((s: { id: string }) => s.id === id).missed;
       if (m?.at >= at) return m.why as string;
     }
     return "";
   };
   assert((await hook("0".repeat(32), { method: "POST" })).status === 404 && (await hook("")).status === 404 && (await hook(trigger.hook)).status === 405, "a wrong hook is a 404, and a GET starts nothing");
-  await appCall("schedule", { action: "save", id: trigger.id, paused: true });
+  await call("schedule", { action: "save", id: trigger.id, paused: true });
   assert((await hook(trigger.hook, { method: "POST", body: "{}" })).status === 200, "a trigger that is off starts nothing");
-  await appCall("schedule", { action: "save", id: trigger.id, paused: false });
+  await call("schedule", { action: "save", id: trigger.id, paused: false });
   const firedAt = Date.now();
   const fired = await hook(trigger.hook, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "triggered", data: { event: { title: "TypeError" } } }) });
   assert(fired.status === 202 && /Settings, Automations, Fix errors/.test(await missedAfter(trigger.id, firedAt)), "a POST to the hook answers at once and goes to the start, which refuses the removed profile");
   // A signing secret: only a request with the signature of its service goes to the start. The secret never comes back.
-  const withSecret = await appCall("schedule", { action: "save", id: trigger.id, secret: "s3cret" });
+  const withSecret = await call("schedule", { action: "save", id: trigger.id, secret: "s3cret" });
   assert(withSecret.signed && !("secret" in withSecret), "a trigger keeps its signing secret, and says only that it has one");
   const body = JSON.stringify({ action: "created" });
   const github = (secret: string) => ({ "x-hub-signature-256": `sha256=${createHmac("sha256", secret).update(body).digest("hex")}` });
@@ -623,39 +609,39 @@ try {
   const signedAt = Date.now();
   const signedPost = await hook(trigger.hook, { method: "POST", body, headers: github("s3cret") });
   assert(signedPost.status === 202 && /Settings, Automations, Fix errors/.test(await missedAfter(trigger.id, signedAt)), "a request with the right signature goes to the start");
-  const bypass = await app.callTool({ name: "schedule", arguments: { action: "save", id: trigger.id, mode: "bypassPermissions" } });
+  const bypass = await client.callTool({ name: "schedule", arguments: { action: "save", id: trigger.id, mode: "bypassPermissions" } });
   assert(bypass.isError, "a trigger refuses the Bypass mode");
-  const timed = await appCall("schedule", { action: "save", id: trigger.id, every: 24 });
+  const timed = await call("schedule", { action: "save", id: trigger.id, every: 24 });
   assert(!timed.hook && !timed.signed && timed.when === "Every 24 hours" && timed.next > Date.now() && (await hook(trigger.hook, { method: "POST" })).status === 404, "a timing in place of the webhook ends the address and the secret");
-  await appCall("schedule", { action: "remove", id: trigger.id });
+  await call("schedule", { action: "remove", id: trigger.id });
 
   // The script trigger: its first run notes the lines, and a new line goes to the start, which refuses the removed
   // profile, so the line waits for the next run.
   writeFileSync(join(home, "lines.txt"), "a\nb\n");
-  await appCall("schedule", { action: "save", id: lines.id, paused: false });
-  const noted = await appCall("schedule", { action: "run", id: lines.id });
+  await call("schedule", { action: "save", id: lines.id, paused: false });
+  const noted = await call("schedule", { action: "run", id: lines.id });
   assert(/No new line/.test(noted.note), "the first run of a script notes its lines and starts no agent");
   writeFileSync(join(home, "lines.txt"), "a\nb\nc\n");
-  const runLines = () => appCall("schedule", { action: "run", id: lines.id }).then(() => "", (e) => (e as Error).message);
+  const runLines = () => call("schedule", { action: "run", id: lines.id }).then(() => "", (e) => (e as Error).message);
   assert(/Settings, Automations, Watch lines/.test(await runLines()) && /Settings, Automations, Watch lines/.test(await runLines()), "a new line goes to the start, and waits for the next run when its agent did not start");
-  await appCall("schedule", { action: "save", id: lines.id, script: "echo boom >&2; exit 3" });
+  await call("schedule", { action: "save", id: lines.id, script: "echo boom >&2; exit 3" });
   assert(/ended with 3: boom/.test(await runLines()), "a script that fails says why");
-  await appCall("schedule", { action: "remove", id: lines.id });
+  await call("schedule", { action: "remove", id: lines.id });
 
   // A trigger that is not set up does not run, and design goes as far as the start of the setup agent, which refuses the
   // removed profile, so it starts no agent.
-  const failure = (args: Record<string, unknown>) => appCall("schedule", args).then(() => "", (e) => (e as Error).message);
+  const failure = (args: Record<string, unknown>) => call("schedule", args).then(() => "", (e) => (e as Error).message);
   assert(/not set up/.test(await failure({ action: "run", id: pending.id })) && /no profile/.test(await failure({ action: "design", id: pending.id })), "a trigger that is not set up does not run, and design starts the setup agent with the profile of the trigger");
-  await appCall("schedule", { action: "remove", id: pending.id });
+  await call("schedule", { action: "remove", id: pending.id });
   let noStart = "";
   try {
-    await appCall("schedule", { action: "run", id: bound.id });
+    await call("schedule", { action: "run", id: bound.id });
   } catch (e) {
     noStart = (e as Error).message;
   }
   assert(/removed/.test(noStart), "a schedule does not start when its profile was removed");
-  await appCall("schedule", { action: "remove", id: bound.id });
-  await appCall("schedule", { action: "remove", id: byCli.id });
+  await call("schedule", { action: "remove", id: bound.id });
+  await call("schedule", { action: "remove", id: byCli.id });
 
   // The screen of the phones (bridge/ui.ts): a sample, a fork into a screen of the user's own, and the default again.
   const phoneJson = () => JSON.parse(readFileSync(join(home, ".config", `yonder-${PORT}`, "phone.json"), "utf8"));
