@@ -31,6 +31,9 @@ Tauri wraps a React web app with Base UI. The phone app shows the same front end
   its text, and cuts the first letter: "Wireframe" shows as "Nireframe".
 - **A video needs `#t=0.1` and Range headers.** WebKit draws no frame with `preload="metadata"`, and it plays a video
   only with ranges (`/media`).
+- **A closed video in the viewer drops its file (`Player`).** WebKit keeps a removed video while a script holds it.
+  When its media process restarts, as after the display sleeps, WebKit loads each video again, and `autoPlay` started
+  the closed ones. Two hidden copies of one video played at once, with no control to stop them.
 - **The pinch of two fingers reads the touch events.** The pointer events zoom in Chrome but not on the iPhone. The
   "Phone pinch" trace in `call.log` stays until the pinch works on the iPhone.
 - **Only a mouse shows the hover fill** (`@media (hover: hover)`). A touch screen keeps `:hover` on the touched row.

@@ -7120,6 +7120,12 @@ function PdfCard({ src, name }: { src: string; name: string }) {
 function Player({ src, url, onClose, onSave }: { src: string; url?: string; onClose: () => void; onSave: () => void }) {
   const link = useContext(LinkOf);
   const video = useRef<HTMLVideoElement>(null);
+  // A closed video lets go of its file. WebKit keeps a removed video while a script holds it, and loads each video again
+  // when its media process restarts, so `autoPlay` played a closed video again, unseen and with no control to stop it.
+  useEffect(() => {
+    const v = video.current;
+    return () => void (v && (v.pause(), v.removeAttribute("src"), v.load()));
+  }, []);
   const [state, setState] = useState({ paused: true, muted: false, at: 0, of: 0 });
   const sync = () => {
     const v = video.current;
