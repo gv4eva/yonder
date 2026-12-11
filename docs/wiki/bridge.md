@@ -30,7 +30,19 @@ screen and each agent are its MCP clients. The code: `bridge/main.ts` (each `reg
 - **Only an agent can reach its sub-agent, with the SendMessage tool.** So a message to a sub-agent asks its agent to
   pass the text on. A copy of a session cannot reach the sub-agents of the old session.
 - **A stop of a session drops what Claude Code holds.** That is each typed message (`untaken`), and the prompt of a
-  turn that started a moment ago (`resumed`, `unsaid`). The bridge puts them back in its queue.
+  turn that started a moment ago (`resumed`, `unsaid`). The bridge puts them back in its queue. A notice of Claude Code
+  about a background task is in the same queue, and it does not go back: else the next prompt carried its XML, and the
+  chat showed it in the bubble of the user.
+- **A message to a session with background work goes in with `typeIn`, also with Steer (`keepsWork`).** A stop and a
+  resume killed each Monitor and the foreground command, and a background command that outlived the stop reported
+  "exit code -1" to the next session, also when it worked. With Steer on, each message did this. Only a failed
+  `typeIn` stops the session now. A session that waits on a question does not count, because Enter picks a menu item.
+- **The text of a turn that ends while background work runs is a progress report.** The status stays running, so it
+  sent no push before, and the user had to ask for news. It now becomes the result, with a push at most every 15
+  minutes. The prompt of the agents asks for a Monitor that reports each step on a long job.
+- **Limits of Claude Code for background work.** A Monitor stops after 30 minutes at most, and only the agent can arm
+  it again. The service of Claude Code retires a session that is idle for 60 minutes. A command with
+  `run_in_background` tells only its end. A stop writes "No response requested." as the reply of the stopped turn.
 - **A slash command runs only when it starts the prompt.** So a message that starts with "/" goes alone as one turn.
   Else the blocks that the bridge adds become the arguments of the command.
 

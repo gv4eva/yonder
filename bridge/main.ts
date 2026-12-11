@@ -200,6 +200,12 @@ const SPOKEN =
   (SOURCE ? `The one exception: when you change the bridge of Yonder (${join(ROOT, "bridge")}), call restart_bridge yourself when the work is committed. ` : "") +
   "When you start a dev server for the user to see, start it in a new session, so it keeps running after you stop. The Mac has no setsid command: use Python os.setsid. Name its URL, such as http://localhost:5173, in your final message. " +
   "Yonder then shows it to the user on any device. " +
+  // A long job reports only its end, and a Monitor stops after 30 minutes: the user got no news for a night, and had to
+  // ask. Yonder sends the text of each turn that ends while background work runs to the phones (settle).
+  "When you wait on long work in the background, such as a job of more than 30 minutes, report its progress. " +
+  "Watch its log with a Monitor that prints a line for each finished step and each failure, with timeout_ms 1800000, and arm it again at each expiry. " +
+  "End each turn of the wait with one short line on the progress: Yonder sends that line to the user. " +
+  "A background command that ran across a restart of your session can report exit code -1: read its output, not its exit code. " +
   "Ask a question only if you cannot go on without an answer, and then end with that question. " +
   // Else an agent takes a word that speech to text wrote wrong, and says that it cannot do a task that it can do.
   "The user speaks, and speech to text can write a word wrong, such as `ancient` for `agent` or `effort`. " +
@@ -1066,7 +1072,8 @@ async function untaken(w: Worker) {
     if (e.operation !== "enqueue") taken.set(text, n + 1);
     else if (n) taken.set(text, n - 1);
     else if (taken.get("")) taken.set("", taken.get("")! - 1);
-    else if (text) out.unshift(text);
+    // A notice of Claude Code about a background task is no message of the user. Else the next prompt carries its XML.
+    else if (text && !text.trimStart().startsWith("<task-notification>")) out.unshift(text);
   }
   return out;
 }
@@ -1747,8 +1754,9 @@ const typed = (text: string) => {
   if (out !== undefined) return out;
   text = text.replace(/<pasted-text>([\s\S]*?)<\/pasted-text>/g, (block, inner) => located(inner) || block);
   // Each block that the bridge adds goes (see message_worker): the pictures, videos and recordings show as media, not
-  // as their paths, not as text in the bubble of the user.
-  text = text.replace(/<(voice-call|device|images|pasted-text|files|screen-recording|videos|from|guide)>[\s\S]*?<\/\1>/g, "").replace(/\n{3,}/g, "\n\n").replace(RELAYED, "$1").replace(PEER, "$1").replace(FROM_USER, "");
+  // as their paths, not as text in the bubble of the user. Claude Code can join its notices about background tasks to a
+  // prompt of the user, and they go too.
+  text = text.replace(/<(voice-call|device|images|pasted-text|files|screen-recording|videos|from|guide|task-notification)>[\s\S]*?<\/\1>/g, "").replace(/\n{3,}/g, "\n\n").replace(RELAYED, "$1").replace(PEER, "$1").replace(FROM_USER, "");
   const name = text.match(/<command-name>(.*?)<\/command-name>/)?.[1];
   return name ? `${name} ${text.match(/<command-args>([\s\S]*?)<\/command-args>/)?.[1] ?? ""}` : text;
 };
@@ -2090,6 +2098,8 @@ async function workedIn(w: Worker): Promise<Project | undefined> {
   return best && n! >= 3 && n! > 2 * own ? best : undefined;
 }
 
+// The time of the last progress push of each agent (settle).
+const progressAt = new Map<string, number>();
 // The end of a follow: the new status and result, the dots, a push to the phones, and the next turn of the queue.
 // `failure` is the result of a failed turn.
 async function settle(w: Worker, status: Status, last: { text: string; activity: string; used: number; model: string; cwd: string; prompt: string; apiError?: boolean; monitoring?: Worker["monitoring"]; compactedAt?: number }, failure = "") {
@@ -2148,7 +2158,16 @@ async function settle(w: Worker, status: Status, last: { text: string; activity:
   // Claude Code can say that a turn ended before the transcript has the text of its answer. Else the agent is done with
   // no result for good, and Grok knows nothing of its answer. The next read gets the text.
   // shortcut: a worker with no text at all reads its transcript every 2 seconds.
-  else if (status === w.status) w.result ||= last.text;
+  // A turn that ended while background work runs ("Monitoring") is a progress report: an event of a watch woke the agent.
+  // The status stays running, so else its text never reaches the user, and the user must ask for news. It becomes the
+  // result, and the phones get a push, at most one every 15 minutes for each agent.
+  else if (status === "running" && w.status === "running" && last.monitoring === "only" && last.text && last.text !== w.result) {
+    w.result = last.text;
+    if (Date.now() - (progressAt.get(w.id) ?? 0) > 15 * 60_000) {
+      progressAt.set(w.id, Date.now());
+      push(pushTitle(w), endOf(last.text), w);
+    }
+  } else if (status === w.status) w.result ||= last.text;
   else {
     const judged = status === "done" ? await worthTelling(last.prompt || w.task, last.text || w.result) : undefined;
     Object.assign(w, {
@@ -2292,7 +2311,11 @@ async function sendQueue(w: Worker, queue: string[], change: Pick<Worker, "model
   const [text, rest] = nextTurn(queue);
   w.queue = rest.length ? rest : undefined;
   try {
-    await resume(w, text, change);
+    const plain = !change.model && !change.effort && !change.mode && change.profile === undefined;
+    if (plain && (await keepsWork(w)) && (await typeIn(w, text))) {
+      if (w.status !== "running")
+        Object.assign(w, { status: "running", monitoring: undefined, activity: "", unread: false, attention: false, answered: false, closable: undefined, startedAt: Date.now(), updatedAt: Date.now() });
+    } else await resume(w, text, change);
   } catch (e) {
     w.queue = old;
     throw e;
@@ -2351,6 +2374,15 @@ async function typeIn(w: Worker, text: string) {
     proc.kill();
     screen.end();
   }
+}
+
+// A live session that still runs background work: a command with run_in_background, or a Monitor. A stop of the session
+// (resume) kills each Monitor and the foreground command, and a background command that outlives the stop reports
+// "exit code -1" to the next session. So a message to such a session goes in with typeIn, also with Steer, and only a
+// failed typeIn stops it. A session that waits on a question does not count: Enter would pick an item of its menu.
+async function keepsWork(w: Worker) {
+  if (w.cli || (w.status !== "running" && w.status !== "done") || !w.sessionId || !inRoster(w.sessionId)) return false;
+  return !!w.monitoring || (await lastTurn(w.path, w.sessionId)).watching > 0;
 }
 
 // A slash command runs only at the start of a prompt, so it goes alone as one turn.
@@ -2469,7 +2501,8 @@ async function lastTurn(cwd: string, sessionId: string) {
   if (turn.ended) turn.endedAt = Date.parse(latest!.timestamp) || 0;
   // The background tasks that still run: a command with run_in_background, or a Monitor. The events come newest first,
   // so the end of a task comes before its start: a task-notification with a status (an event of a Monitor has none), or
-  // a TaskStop. A notice that the session did not take before it stopped is only in the queue (queue-operation).
+  // a TaskStop. The event of a Monitor that expired ends it too. A notice that the session did not take before it stopped
+  // is only in the queue (queue-operation).
   // shortcut: only the last 512 KB of the transcript counts, and a task that died with its process stays open in it.
   const ends = new Set<string>();
   for (const e of events) {
@@ -2477,7 +2510,7 @@ async function lastTurn(cwd: string, sessionId: string) {
     for (const b of typeof content === "string" ? [{ type: "text", text: content }] : Array.isArray(content) ? content : []) {
       if (b.type === "tool_use" && (b.name === "TaskStop" || b.name === "KillShell")) ends.add(b.input?.task_id ?? b.input?.shell_id);
       if (b.type === "text" && e.type !== "assistant")
-        for (const n of (b.text ?? "").split("<task-notification>").slice(1)) if (n.includes("<status>")) ends.add(n.match(/<task-id>(\w+)/)?.[1] ?? "");
+        for (const n of (b.text ?? "").split("<task-notification>").slice(1)) if (n.includes("<status>") || n.includes("[Monitor expired")) ends.add(n.match(/<task-id>(\w+)/)?.[1] ?? "");
       const start = b.type === "tool_result" && resultText(b).match(/^(?:Command running in background with ID: |Monitor started \(task )(\w+)/)?.[1];
       if (start && !ends.has(start)) turn.watching++;
     }
