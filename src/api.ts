@@ -60,7 +60,9 @@ const slim = (w: Worker) => ({
   id: w.id, num: w.num, label: shown(w, host.workers()), name: w.name, project: w.project, task: w.task, status: w.status, activity: w.activity, summary: w.summary, next: w.next,
   model: w.model, effort: w.effort, context: w.context?.window ? Math.round((100 * w.context.used) / w.context.window) : undefined,
   startedAt: w.startedAt, createdAt: w.createdAt, updatedAt: w.updatedAt, unread: w.unread, attention: w.attention, avatar: w.avatar,
-  owner: w.owner,
+  owner: w.owner, saved: !!w.saved,
+  // The sub-agents that this agent started with the Agent tool, such as 21B, so a page can show them at work.
+  subs: host.workers().filter((s) => s.parent === w.id).map((s) => ({ id: s.id, label: `${w.num}${s.letter ?? ""}`, name: s.name, status: s.status, activity: s.activity })),
 });
 export type Mouse = ReturnType<typeof slim>;
 const mice = () => host.workers().filter((w) => w.status !== "closed" && !w.parent).map(slim);
