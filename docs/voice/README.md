@@ -53,8 +53,9 @@ the text of a message, and you send it as a chat:
 - On the phone, the speech recognizer of iOS or Android, or a model of
   the computer (Settings › Voice › Speech to text).
 - On a Mac, the speech model of Apple.
-- On a Mac, the notch: tap the right ⌘ key, say the task, and tap again
-  to send.
+- On a Mac, the right ⌘ key: tap it, talk, and tap again. In Yonder, the
+  words go to the open agent, or to a new agent. In another app, they go
+  where you were.
 - On Linux, Voxtype. On Windows, Windows + H.
 - More models, on the computer or from OpenRouter, in Settings ›
   Marketplace › Speech ([Speech models](../manual/themes.md#speech-models)).

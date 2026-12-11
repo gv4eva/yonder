@@ -32,17 +32,19 @@ were. Later, open the demo from
 
 ## 3. Start your first agent
 
-1. Tap the **+** button, or say the task in the notch of the Mac (tap the
-   right ⌘ key).
-2. Type what you want, such as "Fix the typo in the README title".
-3. Send it.
+1. Tap the **+** button. On the Mac, you can also tap the right ⌘ key
+   while the window of Yonder is in front.
+2. Say or type what you want, such as "Fix the typo in the README title".
+3. Send it. With the right ⌘ key, tap it again.
 
 Yonder picks the workspace from your words, starts the agent, and shows it
 in the list at once. When the agent is done, its result shows in the chat,
 and the phone tells you.
 
-In the notch, say "send it" at the end, or click the notch, to send your
-words. Escape closes the notch and drops the words.
+In another app, the right ⌘ key writes what you say: tap it, talk, and
+tap it again. Your words go where you were, such as a text field. Hold the
+key to talk, and let go to send. The first time, macOS asks for
+Accessibility.
 
 ## The window of the Mac
 

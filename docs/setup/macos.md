@@ -34,7 +34,7 @@ to get each new build again.
 
 macOS asks for these permissions:
 
-- **Input Monitoring**, for the keys, such as right ⌘ for the notch. Turn
+- **Input Monitoring**, for the keys, such as right ⌘. Turn
   on Yonder in **System Settings › Privacy & Security › Input
   Monitoring**, then quit Yonder and open it again. If the key does
   nothing, read `~/.config/yonder/app.log`. It says "listening for the
@@ -42,9 +42,9 @@ macOS asks for these permissions:
 - **Microphone**, at the first dictation.
 - **Screen & System Audio Recording**, at the first click on the record
   button of the prompt box.
-- **Accessibility**, when you choose a key for **Voice note** in
-  **Settings › Keys**. The voice note is off by default. It listens in
-  each app, and a second tap pastes your words where you were.
+- **Accessibility**, at the first tap of the right ⌘ key in another app.
+  The key listens in each app, and a second tap pastes your words where
+  you were. Change the key in **Settings › Keys › Voice note**.
 - **Full Disk Access** is optional. When a Claude Code agent cannot read
   a protected folder, add `~/.local/share/claude/ClaudeCode.app` in
   **System Settings › Privacy & Security › Full Disk Access**.

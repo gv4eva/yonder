@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         Mutex,
     },
     thread,
@@ -457,6 +457,12 @@ const HOLD: Duration = Duration::from_millis(500);
 
 /// The press of the key of the voice note went to the window (talk-key), not to the helper, so its release goes there too.
 static NOTE_TO_WINDOW: AtomicBool = AtomicBool::new(false);
+/// A modifier key alone of the voice note starts after this long with no other key (note_key).
+const WAIT: Duration = Duration::from_millis(250);
+/// Counts each edge of the key of the voice note, so the timer of a press knows that nothing came after it.
+static NOTE_EDGE: AtomicU64 = AtomicU64::new(0);
+/// True when the press that is down already acted, by its timer or by its tap.
+static NOTE_ACTED: AtomicBool = AtomicBool::new(false);
 
 /// The keys that a tap alone can bind (Settings, Keys): the name, the key code (kVK_RightCommand and the others in
 /// Events.h of Carbon), and the bit of the key in the flags (NX_DEVICERCMDKEYMASK and the others in IOLLEvent.h).
@@ -585,8 +591,8 @@ fn set_sounds(line: String) {
 
 /// A tap of a key of KEYS, a shortcut of the settings, or Escape. The key of the notch opens the notch, and a second tap
 /// sends its words. During a call it ends the call first, as the + button of the window does, and the helper that starts
-/// after the call opens the notch. The key of the voice note acts at its press, and a release after a hold ends what
-/// that press started (note_key).
+/// after the call opens the notch. The key of the voice note acts at its press, or after WAIT for a modifier key alone,
+/// and a release after a hold ends what that press started (note_key).
 fn tap_key(app: &AppHandle, key: Key, edge: Edge) {
     // Each press of a modifier key and each shortcut while it is down come here, so they never wait for the lock:
     // sync_wake can hold it while the helper starts again, and macOS turns off a slow tap.
@@ -624,33 +630,45 @@ fn tap_key(app: &AppHandle, key: Key, edge: Edge) {
 }
 
 /// The key of the voice note. During a call the microphone belongs to the call, so it does nothing (tap_key). With the
-/// window in front, the key is the talk bar of the open agent (talk-key in src/App.tsx), as ⌘D, and a second press sends.
-/// A voice note or a notch that listens still gets the key.
-/// The press acts at once, not at the release of a tap, and a release after a hold sends what the press started
-/// (talk-key-up, "note-up"): press, talk, let go. Another key while it is down drops what it started (talk-key-cut,
-/// "note-cut"), because then it was a shortcut such as ⌥E. A tap still starts, and the next press sends.
+/// window in front, the key is the talk bar of the open agent, or of a new agent (talk-key in src/App.tsx), as ⌘D, and
+/// a second press sends. A voice note or a notch that listens still gets the key.
+/// A shortcut acts at its press. A modifier key alone acts after WAIT with no other key, or at its tap, whichever comes
+/// first, so a shortcut such as right ⌘C opens no microphone. A release after a hold sends what the press started
+/// (talk-key-up, "note-up"): press, talk, let go. Another key after the start drops it (talk-key-cut, "note-cut"),
+/// because then it was a shortcut such as ⌥E. A tap still starts, and the next press sends.
 fn note_key(app: &AppHandle, key: Key, edge: Edge) {
+    let this = NOTE_EDGE.fetch_add(1, Ordering::SeqCst) + 1;
     // A shortcut has no Down: its Tap is the press.
-    let press = edge == Edge::Down || (edge == Edge::Tap && !KEYS.iter().any(|k| k.1 == key.code));
-    if press {
-        let mic = HELPER_MIC.load(Ordering::SeqCst);
-        // The window answers on the main thread, where a command such as set_keys can wait for this lock.
-        let front = app.get_webview_window("main").is_some_and(|w| w.is_focused().unwrap_or(false));
-        // The log tells which way the press went, so a press that does nothing can be explained.
-        log(&format!("the key of the voice note: window in front {front}, microphone of the helper on {mic}"));
-        let window = !mic && front;
-        NOTE_TO_WINDOW.store(window, Ordering::SeqCst);
-        if window {
-            let _ = app.emit("talk-key", ());
-        } else if let Ok(mut wake) = WAKE.lock() {
-            tell_helper(&mut wake, b"note\n");
+    if !KEYS.iter().any(|k| k.1 == key.code) {
+        if edge == Edge::Tap {
+            note_press(app);
         }
         return;
     }
+    // Only one of the timer and the tap acts for a press.
+    let act = || NOTE_ACTED.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_ok();
     let (event, line): (&str, &[u8]) = match edge {
+        Edge::Down => {
+            NOTE_ACTED.store(false, Ordering::SeqCst);
+            let app = app.clone();
+            thread::spawn(move || {
+                thread::sleep(WAIT);
+                if NOTE_EDGE.load(Ordering::SeqCst) == this && NOTE_ACTED.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
+                    note_press(&app);
+                }
+            });
+            return;
+        }
+        Edge::Tap => {
+            if act() {
+                note_press(app);
+            }
+            return;
+        }
+        // A cut before WAIT started nothing, so nothing goes.
+        _ if !NOTE_ACTED.load(Ordering::SeqCst) => return,
         Edge::Hold => ("talk-key-up", b"note-up\n"),
         Edge::Cut => ("talk-key-cut", b"note-cut\n"),
-        _ => return,
     };
     if NOTE_TO_WINDOW.load(Ordering::SeqCst) {
         let _ = app.emit(event, ());
@@ -659,6 +677,22 @@ fn note_key(app: &AppHandle, key: Key, edge: Edge) {
         if let Some(stdin) = wake.stdin.as_mut() {
             let _ = stdin.write_all(line);
         }
+    }
+}
+
+/// The press of the key of the voice note: to the window when it is in front, else to the helper.
+fn note_press(app: &AppHandle) {
+    let mic = HELPER_MIC.load(Ordering::SeqCst);
+    // The window answers on the main thread, where a command such as set_keys can wait for this lock.
+    let front = app.get_webview_window("main").is_some_and(|w| w.is_focused().unwrap_or(false));
+    // The log tells which way the press went, so a press that does nothing can be explained.
+    log(&format!("the key of the voice note: window in front {front}, microphone of the helper on {mic}"));
+    let window = !mic && front;
+    NOTE_TO_WINDOW.store(window, Ordering::SeqCst);
+    if window {
+        let _ = app.emit("talk-key", ());
+    } else if let Ok(mut wake) = WAKE.lock() {
+        tell_helper(&mut wake, b"note\n");
     }
 }
 

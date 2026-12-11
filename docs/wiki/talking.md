@@ -18,7 +18,17 @@ The code: `src-tauri/src/main.rs`, `src-tauri/wake/`, `src-tauri/dictate/`, `src
 - **⌘Z undoes the last close or complete at once, with no question.** The shake of the phone asks first, because a
   shake can come by accident. ⌘Z keeps the other limits of the shake: only on the lists and the Canvas tab, and only
   for agents that moved to another tab. A focused text field keeps ⌘Z for its own text, also when it is empty.
-- **The key of the voice note acts at its press.** Another key during a hold drops the note: it was a shortcut.
+- **One key, the voice note, and no key for the notch of a new agent.** In another app it writes the words there.
+  In Yonder it talks to the open agent, or to a new one. Two keys for two kinds of talk were hard to remember. The
+  cost: a key no longer starts an agent from another app. The helper keeps the notch for `open_notch` and the wake
+  word. The screen gives the shell `"off"` for the notch, so an older Mac app gets one key too.
+- **A Mac with no voice note key took the key of the notch once (`oneKey`).** The old `keybindings.json` holds
+  `"off"` for a voice note that nobody chose, so the screen writes the new key over it at the first start.
+- **The voice note is on by default, so macOS asks for Accessibility at the first tap in another app.** In Yonder
+  the key needs no Accessibility.
+- **A modifier key alone of the voice note acts after 250 ms (`WAIT`) or at its tap.** At the press, each right ⌘
+  shortcut, such as ⌘C, would open the microphone and the notch for a moment. A shortcut key acts at its press.
+  Another key after the start drops the note: it was a shortcut.
 
 ## Notch, voice note and wake word
 
