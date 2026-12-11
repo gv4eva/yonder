@@ -44,7 +44,7 @@ const SDK = `<script>(() => {
     ready: () => ask("ready"),
     mice,
     people: { list: () => ask("people.list"), scope: () => ask("people.scope"), setScope: (scope) => ask("people.setScope", { scope }) },
-    chat: { get: (id) => ask("chat.get", { id }) },
+    chat: { get: (id) => ask("chat.get", { id }), subs: (id) => ask("chat.subs", { id }) },
     call: { state: () => ask("call.state"), on: (f) => on("call", f), start: () => ask("call.start"), end: () => ask("call.end"), mute: () => ask("call.mute") },
     dictation: { start: () => ask("dictation.start"), stop: () => ask("dictation.stop"), cancel: () => ask("dictation.cancel"), on: (f) => on("dictation", f) },
     level: (f) => on("level", f),
@@ -196,6 +196,9 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   "mice.rename": (a) => yonder.mice.rename(String(a.id), String(a.name)),
   // The bridge checks the shape and the color.
   "mice.avatar": (a) => yonder.mice.avatar(String(a.id), { shape: String(a.avatar?.shape ?? ""), color: String(a.avatar?.color ?? "") }),
+  // The sub-agents of an agent, such as 21B: the bridge gives them for one agent at a time, not in the list of agents.
+  "chat.subs": async (a) =>
+    ((await yonder.chat.subagents(String(a.id))) as { id: string; num: number; letter?: string; name: string; status: string; activity?: string }[]).map((s) => ({ id: s.id, label: `${s.num}${s.letter ?? ""}`, name: s.name, status: s.status, activity: s.activity })),
   "chat.get": async (a) =>
     (await yonder.chat.get(String(a.id))).filter((t) => ["user", "assistant", "tool"].includes(t.who)).map((t) => ({ who: t.who, text: String(t.text ?? "").slice(0, 4000) })),
   "call.state": () => yonder.call.state(),
