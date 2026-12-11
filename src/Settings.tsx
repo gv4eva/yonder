@@ -346,19 +346,15 @@ export function applyFonts() {
   }
 }
 
-// The keys of the Mac (the Keys section): a tap of the key alone, in any app (src-tauri/src/main.rs). New agent opens the
-// notch at the top of the screen, and a second tap sends the words. Voice note listens in
-// any app, and a second tap pastes the words where the user was (src-tauri/wake/Note.swift). It is off by default,
-// because it needs the Accessibility permission, and macOS asks for a permission only when the user chose a key that
-// needs it.
+// The key of the Mac (the Keys section): one key in any app (src-tauri/src/main.rs). In another app it listens, and a
+// second tap pastes the words where the user was (src-tauri/wake/Note.swift). With the window of Yonder in front, it is
+// the talk bar of the open agent, or of a new agent. The notch key of a new agent is gone: one key does both, so the
+// native shell gets "off" for it. macOS asks for Accessibility at the first paste.
 export type Keys = { notch: string; call: string; note: string };
-export const DEFAULT_KEYS: Keys = { notch: "right-command", call: "off", note: "off" };
-const KEY_ACTIONS = [
-  ["notch", "New agent"],
-  ["note", "Voice note"],
-] as const;
+export const DEFAULT_KEYS: Keys = { notch: "off", call: "off", note: "right-command" };
+const KEY_ACTIONS = [["note", "Voice note"]] as const;
 // config.json holds the keys, so the user can write any key there by hand.
-export const KEY_SETTINGS = { notch: "newAgentKey", note: "voiceNoteKey" } as const;
+export const KEY_SETTINGS = { note: "voiceNoteKey" } as const;
 // A key is a modifier key alone, such as "right-command" or "left-control", a shortcut, such as "f13" or
 // "ctrl+option+k", or "off". The button of an action records it, or the user writes it in config.json. A key that types
 // needs a modifier, and only F1 to F20 go alone. parse_key of src-tauri/src/main.rs reads the names. One
@@ -448,8 +444,7 @@ const INDEX: Entry[] = [
   { section: "voice", name: "Call history", words: "calls transcripts past log history" },
   { section: "voice", name: "Voice model", words: "grok openai elevenlabs claude realtime provider speech key" },
   { section: "voice", name: "Speech to text", words: "stt soniox deepgram apple parakeet whisper mac computer dictation dictate transcribe hear words" },
-  { section: "keys", get name() { return swap("New agent"); }, words: "key keys shortcut hotkey keyboard right left command option shift control tap custom record any notch", mac: true },
-  { section: "keys", name: "Voice note", words: "key keys shortcut hotkey keyboard right left command option shift control tap custom record any dictate dictation type paste text field", mac: true },
+  { section: "keys", name: "Voice note", words: "key keys shortcut hotkey keyboard right left command option shift control tap custom record any notch new agent voice note dictate dictation type paste text field", mac: true },
   { section: "agents", name: "Default profile", words: "default profile new tasks cli runtime codex gemini cursor" },
   { section: "agents", name: "Auto update", words: "harness version update grok claude install" },
   { section: "agents", name: "Find runtimes", words: "look again check install sign in login cli find" },
@@ -922,12 +917,12 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
     applyShortcuts(next);
   };
   // The button of an action records the next key: a modifier key that goes up alone (only for a key of any app), or a
-  // shortcut. Delete alone turns the action off. Escape, a click or another section stops it. `recording` is "notch",
-  // "note" or the setting of a shortcut of the window.
+  // shortcut. Delete alone turns the action off. Escape, a click or another section stops it. `recording` is "note" or
+  // the setting of a shortcut of the window.
   const [recording, setRecording] = useState("");
   useEffect(() => {
     if (!recording) return;
-    const anywhere = recording === "notch" || recording === "note";
+    const anywhere = recording === "note";
     let alone = "";
     const done = (key?: string) => (key && (anywhere ? chooseKey(recording, key) : chooseShortcut(recording, key)), setRecording(""));
     const down = (e: KeyboardEvent) => {

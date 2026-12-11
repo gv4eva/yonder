@@ -277,21 +277,13 @@ export function App() {
   // the effect below turns it off on each Mac and Android app. The Mac keeps the microphone of dictation open after a
   // dictation (MAC_LINGER_MS in src/dictate.ts), and "Hey Yonder" would hear "Yonder" in the words.
   const [wake] = useState(false);
-  // The keys of the Mac (Settings, Keys): the key of the notch of a new agent, the key of the call and the key of the
-  // voice note.
+  // The keys of the Mac (Settings, Keys): one key, the voice note. The notch key of a new agent is always off.
   const [keys, setKeys] = useState<Keys>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("keys") ?? "{}");
-      const keys = { ...DEFAULT_KEYS, ...saved };
-      // Keys from before the voice note can already give its key, right ⌥, to another action.
-      if (!saved.note && (keys.notch === keys.note || keys.call === keys.note)) keys.note = "off";
-      // Older versions had the voice note on by default, and the app saves all the keys at each start. So the
-      // voice note goes off once for each Mac, and macOS asks for Accessibility only after the user chooses its key.
-      if (localStorage.getItem("noteDefaultOff") !== "1") {
-        keys.note = "off";
-        localStorage.setItem("noteDefaultOff", "1");
-      }
-      return keys;
+      // The first start with one key: a Mac with no voice note key takes the key of the old notch key, often right ⌘.
+      const note = localStorage.getItem("oneKey") === "1" || (saved.note && saved.note !== "off") ? saved.note : saved.notch;
+      return { ...DEFAULT_KEYS, ...saved, notch: "off", note: note ?? DEFAULT_KEYS.note };
     } catch {
       return DEFAULT_KEYS;
     }
@@ -1705,7 +1697,7 @@ export function App() {
     openNext.current = "new";
     setTab("agents");
   }
-  // The key of the voice note (right ⌥, talk-key of the Mac app) with no agent open starts a new agent in the talk view,
+  // The key of the voice note (talk-key of the Mac app) with no agent open starts a new agent in the talk view,
   // as the + button does. A hold sends at the release (keyPress).
   const newAgentRef = useRef(newAgent);
   newAgentRef.current = newAgent;
@@ -1897,7 +1889,7 @@ export function App() {
   const [settings, setSettings] = useState<boolean | string>(false);
   // A Marketplace link opens the Settings again from the start, also when they are open on another page.
   const [settingsKey, setSettingsKey] = useState(0);
-  // The new agent of the key of the voice note waits here for `settings`: the settings record keys, also right ⌥.
+  // The new agent of the key of the voice note waits here for `settings`: the settings record keys, also right ⌘.
   useEffect(() => {
     if (!inTauri || opened || !online || settings) return;
     const stop = listen("talk-key", () => ((keyPress.started = true), newAgentRef.current()));
@@ -1964,15 +1956,13 @@ export function App() {
       setWalkie(v.walkieTalkie);
       // The shortcuts of the window and of the menu (Settings, Keys), also after a change by hand.
       applyShortcuts(v);
-      // The keys of config.json (Settings, Keys), also after a change by hand. A Mac with keys of an older version,
-      // when localStorage held them, gives them to config.json once.
+      // The key of keybindings.json (Settings, Keys), also after a change by hand. The first start with one key
+      // writes the key of the state there once, because the old file holds "off" for a voice note that nobody chose.
       if (inTauri && !phone) {
-        if (v[KEY_SETTINGS.notch] === undefined && v[KEY_SETTINGS.note] === undefined)
-          for (const a of ["notch", "note"] as const) void yonder.settings.set(KEY_SETTINGS[a], keys[a]).catch(() => {});
-        else {
-          const saved = { notch: v[KEY_SETTINGS.notch] ?? DEFAULT_KEYS.notch, note: v[KEY_SETTINGS.note] ?? DEFAULT_KEYS.note };
-          setKeys((k) => (k.notch === saved.notch && k.note === saved.note ? k : { ...k, ...saved }));
-        }
+        const saved = v[KEY_SETTINGS.note];
+        if (localStorage.getItem("oneKey") !== "1")
+          void yonder.settings.set(KEY_SETTINGS.note, keys.note).then(() => localStorage.setItem("oneKey", "1"), () => {});
+        else setKeys((k) => (k.note === saved ? k : { ...k, note: saved }));
       }
       // The accent of config.json, unless the user picked a color during the load. A phone with a color of phone.json
       // of an older version gives it to config.json once.
@@ -5692,7 +5682,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [open, calling, talking]);
-  // The key of the voice note (right ⌥) opens the talk bar too while the window is in front: the Mac app sends talk-key
+  // The key of the voice note opens the talk bar too while the window is in front: the Mac app sends talk-key
   // in place of the voice note (tap_key of src-tauri/src/main.rs).
   useEffect(() => {
     if (!inTauri || open || calling || talking) return;
@@ -6548,7 +6538,7 @@ function NewAgent({ typed, onTalk, project, far, onBack, onFail, images, attache
   };
   const [draft, setDraft] = useState("");
   const send = () => (draft.trim() || images.waits) && start(Promise.resolve(draft));
-  // The key of the voice note (right ⌥, talk-key of the Mac app) turns the view with the text box into the talk view,
+  // The key of the voice note (talk-key of the Mac app) turns the view with the text box into the talk view,
   // as the microphone of the box does. Then a second tap sends (Talk).
   useEffect(() => {
     if (!inTauri || !typed) return;

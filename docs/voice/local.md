@@ -10,7 +10,7 @@ cloud service:
 | Device | Speech to text |
 |---|---|
 | iPhone and Android | The speech recognizer of the phone. The sound stays on the phone. |
-| Mac | The speech model of Apple, on the Mac. The notch: tap the right ⌘ key, talk, and tap again to send. |
+| Mac | The speech model of Apple, on the Mac. Tap the right ⌘ key, talk, and tap again. |
 | Linux | Voxtype. The installer adds it. |
 | Windows | Windows + H in the prompt box. |
 
