@@ -46,6 +46,8 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
   slides the whole frame up, header and all. An update of the front end waits while the user types in the frame.
 - **On the Mac, an own screen starts under the title bar of 36 px.** So no page goes under the traffic lights.
 - **The sound of a dictation while the computer is offline is lost in a page.** The default prompt box keeps it.
+- **The loudness of a dictation reaches a page as `dictation` events, 15 times a second.** The page has no microphone of
+  its own, so the bridge reads the level of the dictation and sends it (`src/OwnScreen.tsx`).
 - **A page keeps its SVG gradients and filters in one block that is always drawn, as Muse and Dots do.** Chromium
   paints no gradient or filter whose element is in a hidden part, such as the list behind a chat, so a picture in the
   chat or a sheet lost its fill.

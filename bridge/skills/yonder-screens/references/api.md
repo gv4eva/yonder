@@ -84,7 +84,7 @@ screen.json. A call stops it.
 | Call | What it does |
 |---|---|
 | `yonder.dictation.start()` | Opens the microphone. |
-| `yonder.dictation.on(fn)` | `fn({ text })` with the words so far, or `fn({ error })`. `yonder.on("dictation", fn)` is the same. |
+| `yonder.dictation.on(fn)` | `fn({ text })` with the words so far, `fn({ level })` with the loudness from 0 to 1, or `fn({ error })`. `yonder.on("dictation", fn)` is the same. |
 | `yonder.dictation.stop()` | Closes the microphone, and gives the whole text. |
 | `yonder.dictation.cancel()` | Closes the microphone, and drops the words. |
 

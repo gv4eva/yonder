@@ -148,7 +148,14 @@ const TOKENS = ["bg", "page", "panel", "hover", "text", "muted", "line", "accent
 type Ctx = { look: Look; id: string; emit: (event: string, value: unknown) => void };
 // The dictation of the page in front, as a promise, so a stop that comes before the microphone opens waits for it.
 let heard: Promise<Dictation> | undefined;
+// The loudness of the dictation goes to the page as `dictation` events: a page has no microphone of its own.
+let meter: ReturnType<typeof setInterval> | undefined;
+const stopMeter = () => {
+  if (meter) clearInterval(meter);
+  meter = undefined;
+};
 const dropDictation = () => {
+  stopMeter();
   heard?.then((d) => d.cancel(), () => {});
   heard = undefined;
 };
@@ -188,12 +195,19 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   // Speech to text: the words so far come as `dictation` events, and the stop gives the whole text.
   "dictation.start": async (_, c) => {
     dropDictation();
-    await (heard = gate(c, "dictation").then(() => yonder.dictation.start((text) => c.emit("dictation", { text }), (error) => c.emit("dictation", { error }))));
+    const p = (heard = gate(c, "dictation").then(() => yonder.dictation.start((text) => c.emit("dictation", { text }), (error) => c.emit("dictation", { error }))));
+    // 15 Hz is enough for the smoothing of a page's orb, and less traffic than a frame. A page has no other way to know
+    // that the microphone hears something.
+    p.then((d) => {
+      if (heard !== p) return;
+      meter = setInterval(() => c.emit("dictation", { level: d.meter() }), 66);
+    }, () => {});
     return null;
   },
   "dictation.stop": async () => {
     const d = heard;
     heard = undefined;
+    stopMeter();
     const text = d ? await (await d).stop() : "";
     // shortcut: the sound of an offline computer is lost here; give it to the outbox (src/bridge.ts), as the prompt box
     // of the default screen does, when a page needs it.
