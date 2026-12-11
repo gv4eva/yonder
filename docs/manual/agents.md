@@ -61,10 +61,6 @@ before it goes.
 - `/mcp` shows the MCP servers of a Claude Code agent in a card, also
   while the agent runs. Tap a server to see its tools, to reconnect it,
   to sign in, or to turn it off. No terminal opens.
-- When you tap **Authenticate**, Yonder clicks Allow on the sign-in page
-  in Chrome on the computer, also when you are on the phone. When the
-  page asks for a login, the card tells you. Sign in there, and Yonder
-  does the rest. This needs browser-harness (Settings › Plugins).
 - These commands of Claude Code show in a card in the same way: `/usage`,
   `/status`, `/config`, `/permissions`, `/plugin`, `/skills`, `/hooks`,
   `/tasks`, `/add-dir`, `/export`, `/release-notes`, `/stats` and
