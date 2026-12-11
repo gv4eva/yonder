@@ -382,6 +382,10 @@ export function App() {
       else if (listed) born.set(w.id, Date.now());
     }
     listed ||= !!given;
+    // The open chat of a new agent follows the change of its short ID, by its number as `grown`, so it stays open.
+    const gone = rawWorkers.current.find((w) => w.id === openedRef.current && /^new\d+$/.test(w.id) && !list.some((x) => x.id === w.id));
+    const renamed = gone && list.find((w) => w.num === gone.num);
+    if (renamed) setOpened(renamed.id);
     rawWorkers.current = list;
     forgetMedia(new Set(list.flatMap((w) => (w.status === "closed" ? [] : [w.id]))));
     setWorkers(withPending(list));
@@ -1702,8 +1706,8 @@ export function App() {
   const newAgentRef = useRef(newAgent);
   newAgentRef.current = newAgent;
 
-  // The New agent view goes back to the screen of the + button when it closes, also after the send. The new agent does
-  // not open.
+  // The New agent view goes back to the screen of the + button when it closes. After the send, the chat of the new agent
+  // opens, unless "Open new agents" (General in the Settings) is off.
   const back = useRef({ tab: "agents", selected: ALL.path, opened: "" });
   // ⌘↩ (closeKey of Settings › Keys) leaves the New agent view, as its back button does. An open agent handles the key itself (see Conversation).
   const closeNewRef = useRef(closeNew);
@@ -1730,6 +1734,14 @@ export function App() {
     openNext.current = o;
     setSelected(s);
     setTab(t);
+  }
+
+  // The new agent of the New agent view, first with its short ID (`was`), then with its session ID. A user who opened
+  // something else in the meantime stays there.
+  function openStarted(w: Worker, was = "") {
+    if (localStorage.getItem("openNewAgent") === "off") return;
+    if (openedRef.current !== back.current.opened && openedRef.current !== was && openedRef.current !== w.id) return;
+    openWorker(w);
   }
 
   // An open agent on the Done or Closed tab that runs again, as after a message, moves to the Agents tab. The back
@@ -3704,6 +3716,7 @@ export function App() {
                       project={current}
                       far={farPickLink && { link: farPickLink, name: envs.find((c) => c.mac === farPick)?.name ?? farPick, project: farProject }}
                       onBack={closeNew}
+                      onStarted={openStarted}
                       onFail={setError}
                       // The paper clip gives files of this Mac, so an agent of another computer gets only a pasted or dropped image, as in its chat.
                       images={{ paths: attachments, sent: detach, waits }}
@@ -6475,7 +6488,7 @@ const modeName = (mode: string) => MODES.find((m) => m.mode === mode)?.name ?? m
 // to the orb.
 // `far` is the computer that the environment dropdown of the Mac picks: the agent starts there, in its open project, or
 // else that computer picks the project from the task.
-function NewAgent({ typed, onTalk, project, far, onBack, onFail, images, attached, clip, promptClip, calling, model: initial, mode: initialMode, clis }: { typed: boolean; onTalk: () => void; project: Project; far?: { link: Link; name: string; project?: Project }; attached: ReactNode; clip: ReactNode; promptClip: ReactNode; onBack: () => void; calling: boolean; model: string; mode: string; clis: Clis; onFail: (message: string) => void; images: { paths(): Promise<string[]>; sent(paths: string[]): () => void; waits?: boolean } }) {
+function NewAgent({ typed, onTalk, project, far, onBack, onStarted, onFail, images, attached, clip, promptClip, calling, model: initial, mode: initialMode, clis }: { typed: boolean; onTalk: () => void; project: Project; far?: { link: Link; name: string; project?: Project }; attached: ReactNode; clip: ReactNode; promptClip: ReactNode; onBack: () => void; onStarted: (w: Worker, was?: string) => void; calling: boolean; model: string; mode: string; clis: Clis; onFail: (message: string) => void; images: { paths(): Promise<string[]>; sent(paths: string[]): () => void; waits?: boolean } }) {
   const edge = useSwipeBack(onBack);
   const [sendError, setSendError] = useState("");
   useReport(sendError);
@@ -6531,14 +6544,38 @@ function NewAgent({ typed, onTalk, project, far, onBack, onFail, images, attache
         ...(paths.length ? { files: paths } : {}),
       };
       // The link of the other computer loads its agents again when the start ends.
+      // shortcut: the chat of a new agent of another computer does not open; open it as `@mac id` if users ask.
       if (far) return await far.link.act("start_worker", [], args, undefined, false);
-      const started = yonder.mice.act("start_worker", args);
+      const known = new Set(openAgents.map((w) => w.id));
+      const sent = Date.now();
+      let was = "";
+      let end = false;
+      const started = yonder.mice.act("start_worker", args).finally(() => (end = true));
       // The bridge lists the agent as "Starting" at once (showStarting in bridge/main.ts), so its row shows before the
-      // start ends, not after the whole start or the next poll.
-      setTimeout(() => void yonder.mice.all().then(showWorkers, () => {}), 300);
+      // start ends, not after the whole start or the next poll. Its chat opens then too. Through the relay, the start can
+      // reach the bridge after the first poll, so the poll tries again.
+      void (async () => {
+        for (let i = 0; i < 6 && !end && !was; i++) {
+          await new Promise((r) => setTimeout(r, 300));
+          const list = await yonder.mice.all().catch(() => undefined);
+          if (!list || end) return;
+          showWorkers(list);
+          const w = list.find((w) => /^new\d+$/.test(w.id) && !known.has(w.id) && (typeof task !== "string" || w.task === task));
+          if (w) onStarted(w, (was = w.id));
+        }
+      })();
       const res = await started;
       if (res === OFFLINE) return onFail(`The Mac is offline. The ${word.one} starts when the Mac is back.`);
-      await yonder.mice.all().then(showWorkers, () => {});
+      let id = "";
+      try {
+        id = (JSON.parse(String(res)) as { id?: string }).id ?? "";
+      } catch {}
+      await yonder.mice.all().then((list) => {
+        showWorkers(list);
+        const w = list.find((w) => w.id === id);
+        // A start that ended much later, as the first turn of some CLIs, does not pull the user into the chat.
+        if (w && (was || Date.now() - sent < 10_000)) onStarted(w, was);
+      }, () => {});
     } catch (e) {
       back?.();
       onFail(`The ${word.one} did not start: ${(e as Error).message}`);

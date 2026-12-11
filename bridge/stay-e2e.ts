@@ -160,7 +160,7 @@ try {
     mac.events.push((d) => d.method === "Fetch.requestPaused" && void mac.cdp("Fetch.continueRequest", { requestId: d.params.requestId, url: d.params.request.url.replace(":7787", `:${PORT}`) }).catch(() => {}));
     await mac.cdp("Page.navigate", { url: `http://localhost:${vitePort}/` });
     await mac.until("document.readyState === 'complete'", "the Mac page loads");
-    for (const b of ["Skip", "Later", "Skip"]) await Bun.sleep(800), await mac.click("button", b);
+    for (const b of ["Continue without a phone", "Skip", "Later", "Skip", "Skip"]) await Bun.sleep(800), await mac.click("button", b);
   }
   await mac.until(`[...document.querySelectorAll('[role=tab]')].some((t) => t.textContent.includes('${TAB}'))`, "tabs");
   await mac.click("[role=tab]", TAB);
