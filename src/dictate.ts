@@ -16,7 +16,7 @@ import { addMic, chime, frameOf, log, micInCall } from "./voice";
 // shows its steps. The steps hold no words of the user.
 const trail = (step: string) => (Sentry.addBreadcrumb({ category: "dictation", message: step }), log(step));
 
-export type Dictation = { stop(): Promise<string | Recorded>; cancel(): void; level(): number };
+export type Dictation = { stop(): Promise<string | Recorded>; cancel(): void; level(): number; meter(): number };
 
 // Each answer holds the text of the part before it, so a part each 150 ms shows a word sooner than one each 300 ms.
 const PART_MS = 150;
@@ -95,6 +95,8 @@ function watchOrb(mark: (step: string) => void, t0: number, get: () => number) {
       if (!voice && v >= loud(VOICE) && now - t0 > CHIME_MS) (voice = true), mark("the orb gets the voice");
       return v;
     },
+    // A page reads the level from the events of the bridge, not in each frame of an orb, so it does not count as a frame.
+    meter: get,
     report: () => mark(`the orb drew ${reads} frames, longest gap ${Math.round(gap)} ms`),
   };
 }
@@ -362,6 +364,7 @@ export async function dictate(onText: (text: string) => void, onError: (message:
     stop: () => (close(), sending.then((text) => (heard < 3 ? (mark("no voice; no text"), "") : text))),
     cancel: () => ((cancelled = true), close()),
     level: orb.level,
+    meter: orb.meter,
   };
 }
 
@@ -474,5 +477,6 @@ async function dictateOnPhone(run: Native, onText: (text: string) => void, onErr
       void run("cancel").finally(end);
     },
     level: orb.level,
+    meter: orb.meter,
   };
 }

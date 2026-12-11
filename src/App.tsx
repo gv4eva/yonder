@@ -3114,6 +3114,7 @@ export function App() {
     startCall: () => void toggleCall(),
     endCall: () => void toggleCall(),
     mute: toggleMute,
+    levels: () => callRef.current?.levels() ?? { mic: 0, out: 0 },
     openSettings: () => setSettings(true),
     applySettings,
     project: () => ({ name: current?.name ?? ALL.name, path: current?.path ?? ALL.path }),

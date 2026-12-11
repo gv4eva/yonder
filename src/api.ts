@@ -33,6 +33,8 @@ type Host = {
   startCall: () => void;
   endCall: () => void;
   mute: () => void;
+  // The loudness of the microphone and of the voice of the call, from 0 to 1, or zeros with no call.
+  levels: () => { mic: number; out: number };
   openSettings: () => void;
   applySettings: () => void;
   // The project of the screen: All projects (path "*") or one project, and a pick of another one.
@@ -41,7 +43,7 @@ type Host = {
   // An action of the attach sheet; the answer is the path of the new file on the computer, or null.
   attach: (kind: "camera" | "photos" | "file" | "paste" | "location" | "version") => Promise<{ path: string } | null>;
 };
-let host: Host = { workers: () => [], call: () => ({ phase: "idle", muted: false }), startCall() {}, endCall() {}, mute() {}, openSettings() {}, applySettings() {}, project: () => ({ name: "All workspaces", path: "*" }), selectProject() {}, attach: async () => null };
+let host: Host = { workers: () => [], call: () => ({ phase: "idle", muted: false }), startCall() {}, endCall() {}, mute() {}, levels: () => ({ mic: 0, out: 0 }), openSettings() {}, applySettings() {}, project: () => ({ name: "All workspaces", path: "*" }), selectProject() {}, attach: async () => null };
 export const attach = (h: Host) => void (host = h);
 
 // The listeners of `on`. The app calls `changed` after each change of the list or the call.
@@ -260,6 +262,7 @@ export const yonder = {
     start: async () => (host.call().phase === "idle" && host.startCall(), host.call()),
     end: async () => (host.call().phase !== "idle" && host.endCall(), host.call()),
     mute: async () => (host.mute(), host.call()),
+    levels: () => host.levels(),
   },
   projects: {
     list: () => call<Project[]>("list_projects"),

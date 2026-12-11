@@ -7,7 +7,7 @@
 // (`failed` in src/look.ts).
 import { useEffect, useMemo, useRef } from "react";
 import { ask as nativeAsk } from "./ask";
-import { yonder } from "./api";
+import { yonder, type CallState } from "./api";
 import type { Dictation } from "./dictate";
 import { KEYS } from "./phone-config";
 import { ICONS, KIT_CSS, KIT_NAMED } from "./kit/kit";
@@ -47,6 +47,7 @@ const SDK = `<script>(() => {
     chat: { get: (id) => ask("chat.get", { id }) },
     call: { state: () => ask("call.state"), on: (f) => on("call", f), start: () => ask("call.start"), end: () => ask("call.end"), mute: () => ask("call.mute") },
     dictation: { start: () => ask("dictation.start"), stop: () => ask("dictation.stop"), cancel: () => ask("dictation.cancel"), on: (f) => on("dictation", f) },
+    level: (f) => on("level", f),
     projects: {
       list: () => ask("projects.list"), current: () => ask("projects.current"), select: (path) => ask("projects.select", { path }), on: (f) => on("project", f),
       star: (path, starred) => ask("projects.star", { path, starred }), icon: (path) => ask("projects.icon", { path }),
@@ -148,7 +149,23 @@ const TOKENS = ["bg", "page", "panel", "hover", "text", "muted", "line", "accent
 type Ctx = { look: Look; id: string; emit: (event: string, value: unknown) => void };
 // The dictation of the page in front, as a promise, so a stop that comes before the microphone opens waits for it.
 let heard: Promise<Dictation> | undefined;
+// The loudness of a dictation or a call goes to the page as `level` events, 15 times a second, because a page has no
+// microphone of its own. 15 Hz is enough for the smoothing of an orb, and less traffic than a frame. It is not a
+// `dictation` event: a page such as the Dashboard writes each `dictation` event without an error as text. At the end
+// the page gets zeros once, so its orb comes to rest.
+let open: Dictation | undefined;
+let calling = false;
+let meter: ReturnType<typeof setInterval> | undefined;
+const stopMeter = () => (clearInterval(meter), (meter = undefined));
+const watchLevel = (emit: Ctx["emit"]) => {
+  meter ??= setInterval(() => {
+    const live = open || calling;
+    emit("level", open ? { mic: open.meter(), out: 0 } : calling ? yonder.call.levels() : { mic: 0, out: 0 });
+    if (!live) stopMeter();
+  }, 66);
+};
 const dropDictation = () => {
+  open = undefined;
   heard?.then((d) => d.cancel(), () => {});
   heard = undefined;
 };
@@ -188,12 +205,16 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   // Speech to text: the words so far come as `dictation` events, and the stop gives the whole text.
   "dictation.start": async (_, c) => {
     dropDictation();
-    await (heard = gate(c, "dictation").then(() => yonder.dictation.start((text) => c.emit("dictation", { text }), (error) => c.emit("dictation", { error }))));
+    // A failed dictation stops its level too.
+    const fail = (error: string) => (heard === p && (open = undefined), c.emit("dictation", { error }));
+    const p = (heard = gate(c, "dictation").then(() => yonder.dictation.start((text) => c.emit("dictation", { text }), fail)));
+    p.then((d) => heard === p && ((open = d), watchLevel(c.emit)), () => {});
     return null;
   },
   "dictation.stop": async () => {
     const d = heard;
     heard = undefined;
+    open = undefined;
     const text = d ? await (await d).stop() : "";
     // shortcut: the sound of an offline computer is lost here; give it to the outbox (src/bridge.ts), as the prompt box
     // of the default screen does, when a page needs it.
@@ -306,12 +327,15 @@ export function OwnScreen({ id, look, mode }: { id: string; look: Look; mode: st
     addEventListener("message", onMessage);
     // The changes of the agents (`mice`) and the call go to the page as events.
     const offMice = yonder.mice.on((value) => post({ event: "mice", value }));
-    // A call takes the microphone from a dictation.
-    const offCall = yonder.call.on((value) => (post({ event: "call", value }), value.phase !== "idle" && dropDictation()));
+    // A call takes the microphone from a dictation, and its loudness goes to the page, also for a call that was on
+    // before the page opened.
+    const hear = (call: CallState) => void ((calling = call.phase !== "idle") && watchLevel(ctx.current.emit));
+    const offCall = yonder.call.on((value) => (post({ event: "call", value }), hear(value), calling && dropDictation()));
+    void yonder.call.state().then(hear);
     const offProject = yonder.projects.on((value) => post({ event: "project", value }));
     const timer = setTimeout(() => ready.current || void failed(id, "The page did not call yonder.ready() in 5 seconds."), 5000);
     // A page that goes away with the keyboard open leaves no typing behind for the default screen.
-    return () => (removeEventListener("message", onMessage), offMice(), offCall(), offProject(), clearTimeout(timer), dropDictation(), typing(false));
+    return () => (removeEventListener("message", onMessage), offMice(), offCall(), offProject(), clearTimeout(timer), dropDictation(), stopMeter(), typing(false));
   }, [id, doc]);
 
   // A switch of light and dark, and a new accent of the Color row (applyAccent in src/Settings.tsx), reach the page with
