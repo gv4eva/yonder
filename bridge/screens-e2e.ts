@@ -283,6 +283,7 @@ try {
   // CDP reads the frame in a world of its own, which sees the page but not its `yonder`, so the SDK shows in srcdoc.
   await expect("document.querySelector('iframe.own-screen').srcdoc.includes('dictation: { start: () => ask(\"dictation.start\")')", "a page gets yonder.dictation");
   await expect(() => frame("document.getElementById('go').getAttribute('aria-label') === 'Dictate'"), "the Dashboard has the dictation, on the button of its text box");
+  await expect("document.querySelector('iframe.own-screen').srcdoc.includes('level: (f) => on(\"level\", f)')", "a page gets yonder.level, the loudness of a dictation or a call");
   await expect(() => frame("!document.getElementById('call')"), "the Dashboard has no Call button");
   await shot("sample-dashboard.png");
   for (const style of ["terminal", "omarchy", "big"]) {

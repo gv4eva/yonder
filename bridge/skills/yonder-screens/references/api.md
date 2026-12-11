@@ -88,6 +88,14 @@ theme.json. A call stops it.
 | `yonder.dictation.stop()` | Closes the microphone, and gives the whole text. |
 | `yonder.dictation.cancel()` | Closes the microphone, and drops the words. |
 
+## The loudness
+
+The page has no microphone of its own. Use this event to move an orb or bars with the voice.
+
+| Call | What it does |
+|---|---|
+| `yonder.level(fn)` | `fn({ mic, out })` 15 times a second while a dictation or a call runs. `mic` is the voice of the user and `out` is the voice of the call, each from 0 to 1. `out` is 0 in a dictation. At the end `fn` gets zeros once. `yonder.on("level", fn)` is the same. |
+
 ## The workspaces
 
 A workspace is a named group of agents, with one home folder or none.
