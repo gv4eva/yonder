@@ -66,6 +66,10 @@ screen and each agent are its MCP clients. The code: `bridge/main.ts` (each `reg
   user.
 - **A voice update ends the call when the voice agent stops talking.** So xAI does not bill the build time. When
   nothing is new, `rebuild_app` returns `upToDate` and the call stays on.
+- **bridge.log names a hang of the bridge.** A bridge that stops answering leaves no crash report, because the watchdog
+  kills it. So each line has the time, a sync command of more than 1 second writes its time and its command, and a
+  timer that runs more than 3 seconds late writes the gap. Before a kill, the watchdog log names the children of the
+  bridge, such as a `git fetch` that blocks it. Limit: a busy loop in JavaScript shows only as the gap, with no cause.
 - **The watchdog opens Yonder when the app does not run, and never rebuilds the app.** So stop the watchdog before a
   quit for a longer time. A failed build keeps the old app, and the same source fails again.
 
