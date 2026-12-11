@@ -34,6 +34,12 @@ ok(box2.input, "a box takes text");
 ok(box2.lines.map((l) => l.text).join("|") === "Directory path|../other", "the frame of a box goes, and its text stays as a line");
 const config = read([rule("▔"), "  Settings  Status   Config", "  ❯ Auto-compact      on", "  ↓ to navigate · ↑ to switch tabs · Esc to go back"]);
 ok(config.hints.map((h) => h.label).join() === "↓,↑,Go back" && config.hints[0].keys === "\x1b[B", "one arrow is its own label");
+// /mcp › Authenticate: the address of the sign-in page wraps over full rows, and joins into one line.
+const parts = ["https://example.com/oauth/authorize?response_type=code&client_id=clientid0123456789&code_challenge=", "challenge0123456789abcdefghijklmnopqrstuvw&code_challenge_method=S256&redirect_uri=http%3A%2F%2Floc", "alhost%3A63431%2Fcallback&state=abcd"];
+const auth = read([rule("▔"), "  Authenticate with example", "  · Waiting for you to sign in with your browser…", "  Browser didn't open? Use the URL below to sign in (c to copy)", ...parts, "  If the redirect page shows a connection error, paste the URL from your browser's address bar", "  >", "  Enter to submit · Esc to go back"]);
+ok(auth.lines.map((l) => l.text).includes(parts.join("")), "a wrapped address is one line");
+ok(auth.lines.at(-1)!.text === ">", "the line after a short last part of an address stays its own line");
+
 // The prompt box, for a typed message (typeIn in main.ts): the line under it changes with the number of other agents.
 const idle = (under: string) => ["❯ Reply with the single word: ok", "⏺ ok", "✻ Cooked for 4s · done 9:20 AM", `${"─".repeat(100)} Bench 0 ─`, "❯ ", rule("─"), "  Haiku 5.5 | low", under];
 ok(promptBox(idle("  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents")), "the prompt box shows with no other agent");
