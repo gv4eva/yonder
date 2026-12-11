@@ -44,6 +44,7 @@ if (__SENTRY_DSN__) Sentry.init({
     / may not use (the microphone|speech recognition)\. Allow it in Settings/, // No permission on the iPhone (YONDER-1D).
     /^The code is not correct, or it is old/, // The user typed a wrong or old sign-in code (YONDER-1F).
     /^The demo has no calls/, // The user tapped the call button in the demo (YONDER-1T).
+    /^This is not a pairing code of Yonder/, // The user pasted or scanned another link or code (YONDER-1Q).
   ],
 });
 
