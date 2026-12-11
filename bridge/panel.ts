@@ -8,6 +8,7 @@ export type PanelHint = { label: string; keys: string };
 export type PanelView = { open: boolean; lines: PanelLine[]; hints: PanelHint[]; input?: boolean };
 
 const CLOSED: PanelView = { open: false, lines: [], hints: [] };
+const COLS = 100; // The width of the screen of a panel.
 const ESC = "\x1b";
 const UP = "\x1b[A";
 const DOWN = "\x1b[B";
@@ -58,7 +59,15 @@ export function read(rows: string[]): PanelView {
   // A box for text, or a request to type or paste, also in the line of the keys: the app then shows a field.
   const input = under.some((l) => /^\s*[╭│]|\bpaste\b|Type to /i.test(l));
   // The frame of a box goes, because the app has its own field. The text in the box stays, as a line.
-  const body = under.filter((l) => !/^\s*[╭╰][─╮╯]*$/.test(l)).map((l) => l.replace(/^(\s*)│\s?(.*?)\s*│?$/, "$1$2")).filter((l) => l.trim());
+  const framed = under.filter((l) => !/^\s*[╭╰][─╮╯]*$/.test(l)).map((l) => l.replace(/^(\s*)│\s?(.*?)\s*│?$/, "$1$2")).filter((l) => l.trim());
+  // A long address, such as the sign-in page of /mcp › Authenticate, wraps over full rows of the screen. Its parts have
+  // no space, so they join into one line again, and a tap opens the whole address.
+  const body: string[] = [];
+  for (let i = 0, wraps = false; i < framed.length; i++) {
+    if (wraps && /^\S+$/.test(framed[i].trim())) body[body.length - 1] += framed[i].trim();
+    else body.push(framed[i]);
+    wraps = framed[i].length >= COLS - 4 && /^\s*https?:\/\/\S+$/.test(body.at(-1)!);
+  }
   const hints = hintsOf(body.at(-1)!);
   if (hints) body.pop();
   return {
@@ -179,8 +188,8 @@ async function done(id: string, live: Live) {
 // A session that shows something other than its prompt box, such as a panel that stayed open, gives that view.
 export async function openPanel(id: string, argv: string[], cwd: string, env: Record<string, string>, command: string): Promise<PanelView> {
   await closePanel(id);
-  const term = new Terminal({ cols: 100, rows: 50, scrollback: 0, allowProposedApi: true });
-  const proc = Bun.spawn(argv, { cwd, env: { ...env, TERM: "xterm-256color" }, terminal: { cols: 100, rows: 50, data: (_t, d) => term.write(d) } });
+  const term = new Terminal({ cols: COLS, rows: 50, scrollback: 0, allowProposedApi: true });
+  const proc = Bun.spawn(argv, { cwd, env: { ...env, TERM: "xterm-256color" }, terminal: { cols: COLS, rows: 50, data: (_t, d) => term.write(d) } });
   const live: Live = { proc, term, queue: Promise.resolve(), command };
   lives.set(id, live);
   return step(id, async () => {

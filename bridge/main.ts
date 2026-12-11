@@ -16,7 +16,7 @@ import { basename, delimiter, dirname, extname, isAbsolute, join, normalize, res
 import { pathToFileURL } from "node:url";
 import { dlopen } from "bun:ffi";
 import { clipboardFiles } from "./clipboard";
-import { closePanel, closePanels, openPanel, panelStep, watchScreen } from "./panel";
+import { closePanel, closePanels, openPanel, panelStep, watchScreen, type PanelView } from "./panel";
 import { findMedia, keepPages, keepShown, type Media, serve, shown, uncut } from "./media";
 import { signed as signedRelease } from "./signed";
 import { logApproval, MAX_BYTES, openCanvas, parseElapsed } from "./canvas";
@@ -196,6 +196,66 @@ except Exception as e:
     out = {"error": str(e)}
 print(json.dumps(out))
 `;
+// The sign-in of an MCP server from /mcp › Authenticate (mcpSignIn). It finds the tab of the flow by its state, or opens
+// one, and clicks the one Allow button of the page. It never types: a page with a field for a login waits for the user.
+// It works with js and target_id, so it does not move the tab that browser-harness controls for an agent.
+const SIGN_IN = `
+import json, os, time
+a = json.loads(os.environ["YONDER_SIGN_IN"])
+PAGE = """(() => {
+  if (document.readyState !== "complete") return "{}";
+  const seen = (e) => e.getClientRects().length > 0;
+  if ([...document.querySelectorAll("input[type=password], input[type=email]")].some(seen)) return JSON.stringify({ login: location.host });
+  const name = /^(allow|authorize|approve|accept|grant|continue|confirm)( access)?$/i;
+  const b = [...document.querySelectorAll("button, input[type=submit], [role=button]")].filter((e) => seen(e) && !e.disabled && name.test((e.innerText || e.value || "").trim()));
+  if (b.length !== 1) return "{}";
+  b[0].click();
+  return JSON.stringify({ clicked: (b[0].innerText || b[0].value).trim() });
+})()"""
+try:
+    t = next((t for t in list_tabs(False) if a["state"] in t["url"]), None)
+    tid = t["targetId"] if t else cdp("Target.createTarget", url=a["url"], background=True)["targetId"]
+    out, clicked = {}, set()
+    for _ in range(10):
+        url = js("location.href", target_id=tid) or ""
+        if url.startswith(a["redirect"]):
+            cdp("Target.closeTarget", targetId=tid)
+            out = {"done": True}
+            break
+        if url not in clicked:
+            r = json.loads(js(PAGE, target_id=tid) or "{}")
+            if "login" in r:
+                out = r
+                break
+            if "clicked" in r: clicked.add(url)
+        time.sleep(1)
+except Exception as e:
+    out = {"error": str(e)}
+print(json.dumps(out))
+`;
+// /mcp › Authenticate in the app: Claude Code opens the sign-in page in the browser of this computer and waits for its
+// redirect to localhost. The user is often on the phone, so the bridge clicks Allow in Chrome while the card shows the
+// page, at most every 4 seconds for each flow (docs/wiki/workers.md). Only a redirect to localhost counts: that is
+// the flow of Claude Code. A page that needs a login gets a line in the card.
+const signIns = new Map<string, { at: number; busy?: boolean; note?: string }>();
+function mcpSignIn(view: PanelView): PanelView {
+  const url = view.open && /^Authenticate with /.test(view.lines[0]?.text ?? "") ? view.lines.find((l) => /^https?:\/\/\S+$/.test(l.text))?.text : undefined;
+  const q = URL.canParse(url ?? "") ? new URL(url!).searchParams : undefined;
+  const [state, redirect] = [q?.get("state"), q?.get("redirect_uri")];
+  const harness = locate("browser-harness") ?? locate("browser-harness.exe");
+  if (!state || !redirect || !/^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(redirect) || !harness) return view;
+  for (const [k, s] of signIns) if (Date.now() - s.at > 600_000) signIns.delete(k);
+  const s = signIns.get(state) ?? signIns.set(state, { at: 0 }).get(state)!;
+  if (!s.busy && Date.now() - s.at > 4000) {
+    s.busy = true;
+    const run = Bun.spawn([harness], { stdin: new TextEncoder().encode(SIGN_IN), stderr: "ignore", env: { ...env, YONDER_SIGN_IN: JSON.stringify({ url, state, redirect }) }, timeout: 20_000 });
+    void new Response(run.stdout).text()
+      .then((out) => JSON.parse(out.trim().split("\n").pop() || "{}"))
+      .then((r) => void (s.note = r.login ? `Sign in to ${r.login} in Chrome. Yonder then clicks Allow.` : undefined), () => {})
+      .finally(() => ((s.busy = false), (s.at = Date.now())));
+  }
+  return s.note ? { ...view, lines: [...view.lines, { text: s.note }] } : view;
+}
 // The app window in production and in development. A request from any other
 // web page is refused, so that a web site cannot start workers on this Mac.
 // YONDER_TEST_ORIGIN: the page of a check on another port (bridge/vault-e2e.ts), only on a test bridge. The dev server
@@ -242,6 +302,11 @@ const SPOKEN =
   // 1Password for the agents (docs/wiki/workers.md): `op` asks for Touch ID on the Mac, and the user is often away.
   "For a login, a password or a key from 1Password, call use_secret of Yonder, not `op`: the user approves it on the phone or in Yonder on the Mac, " +
   "and `op` waits for the user at the Mac. " +
+  // MCP sign-in (docs/wiki/workers.md): the authenticate tool of Claude Code gives a URL and opens no browser. Chrome on
+  // this computer has the logins of the user, and its redirect to localhost reaches the session.
+  "When a task needs an MCP server that offers an authenticate tool, call it, open its URL with browser-harness, and click Allow or Authorize. " +
+  "Do it only for a URL whose redirect_uri is on localhost. For a login page, use use_secret with fill. " +
+  "Ask the user only for a code, a choice of account or a login that you do not have. Without browser-harness, give the user the URL. " +
   // Payments (docs/wiki/apps.md): the sheet opens the page of Stripe or Link, and the user pays there, so an agent never pays.
   "To pay, call ask_user of Yonder with kind pay and the link of the payment page. Never pay yourself. " +
   // Screens (docs/wiki/screens.md): a change of the default screen does not reach an own screen, and the user sees the
@@ -8324,7 +8389,7 @@ Bun.serve({
           if (!live && w.status === "running") throw new Error(`Agent ${w.num} still runs. Wait until it finishes.`);
           return openPanel(w.id, [CLAUDE, ...(live ? ["attach", w.sessionId.slice(0, 8)] : ["--resume", w.sessionId, ...options(w)])], w.path, envOf(profileOf(w.profile)), `/${command.name}`);
         })
-        .then((view) => Response.json(view), (e) => new Response((e as Error).message, { status: 400 }));
+        .then((view) => Response.json(mcpSignIn(view)), (e) => new Response((e as Error).message, { status: 400 }));
     } else if (url.pathname === "/commands") {
       // The slash commands for the prompt box, with the skills of the project at `path`.
       res = Response.json(commands(url.searchParams.get("path"), url.searchParams.get("cli")));
