@@ -65,8 +65,9 @@ stop() {
     for i in {1..10}; do [[ -z $(listener) ]] && break; sleep 0.5; done
     pid=$(listener)
     if [[ -n $pid ]]; then
+      # A bridge that waits on a sync command has that command as a child, so the log names the cause of the hang.
+      log "The old bridge did not stop, so the watchdog killed it. Its children: $(ps -o etime=,command= -p "$(pgrep -P $pid | paste -sd, -)" 2>/dev/null | cut -c1-160 | head -10 | paste -sd ';' -)"
       kill -9 $pid
-      log "The old bridge did not stop, so the watchdog killed it."
       for i in {1..10}; do [[ -z $(listener) ]] && break; sleep 0.5; done
     fi
   fi

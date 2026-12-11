@@ -76,6 +76,31 @@ import { commitOf, version } from "../version";
 import UPDATES from "../channel.json";
 import { accept } from "../updates/pick";
 
+// A bridge that stops answering leaves no other trace: the watchdog kills it (bridge/watchdog.sh). So each line of
+// bridge.log gets the local time, a sync command of more than a second writes its time, and a timer that comes more
+// than 3 seconds late writes how long the bridge did not run.
+for (const k of ["log", "warn", "error"] as const) {
+  const write = console[k].bind(console);
+  console[k] = (...args: unknown[]) => write(new Date().toLocaleString("sv"), ...args);
+}
+const spawnSync = Bun.spawnSync;
+(Bun as { spawnSync: unknown }).spawnSync = (...args: Parameters<typeof spawnSync>) => {
+  const at = performance.now();
+  try {
+    return spawnSync(...args);
+  } finally {
+    const ms = performance.now() - at;
+    const cmd = Array.isArray(args[0]) ? args[0] : ((args[0] as { cmd?: string[] }).cmd ?? []);
+    if (ms > 1000) console.error(`A sync command stopped the bridge for ${Math.round(ms)} ms: ${cmd.join(" ").slice(0, 200)}`);
+  }
+};
+let ticked = performance.now();
+setInterval(() => {
+  const late = performance.now() - ticked - 1000;
+  if (late > 3000) console.error(`The bridge did not run for ${(late / 1000).toFixed(1)} s: a block, or the computer slept.`);
+  ticked = performance.now();
+}, 1000);
+
 const HOME = homedir();
 // A check bridge: YONDER_PORT names another port. It gets its own folder, so it has no state, .env, relay token or
 // preview of the live bridge. Else a check bridge uses the live folder, takes the phone relay, and the live bridge stops.
