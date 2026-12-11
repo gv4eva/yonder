@@ -2078,7 +2078,8 @@ async function followRun(w: Worker) {
   const step = lastOf(list, (s) => s.text?.trim() || s.tool);
   const model = lastOf(list, (s) => s.model)?.model ?? "";
   const activity = step?.tool ? describe(w.path, step.tool) : (step?.text?.trim().split("\n")[0].slice(0, 120) ?? "");
-  const last = { text, activity, used: 0, model, cwd: "", prompt: textOf(`${base}.txt`) };
+  const usage = lastOf(list, (s) => s.used != null);
+  const last = { text, activity, used: usage?.used ?? 0, window: usage?.window, model, cwd: "", prompt: textOf(`${base}.txt`) };
   if (live) return settle(w, "running", last);
   // Each CLI ends a good turn with an end event, so a turn with no end failed, also with some text, and so did a turn
   // with no text. The result is the error of the CLI, else the end of its stderr.
@@ -2126,7 +2127,7 @@ async function workedIn(w: Worker): Promise<Project | undefined> {
 const progressAt = new Map<string, number>();
 // The end of a follow: the new status and result, the dots, a push to the phones, and the next turn of the queue.
 // `failure` is the result of a failed turn.
-async function settle(w: Worker, status: Status, last: { text: string; activity: string; used: number; model: string; cwd: string; prompt: string; apiError?: boolean; monitoring?: Worker["monitoring"]; compactedAt?: number }, failure = "") {
+async function settle(w: Worker, status: Status, last: { text: string; activity: string; used: number; window?: number; model: string; cwd: string; prompt: string; apiError?: boolean; monitoring?: Worker["monitoring"]; compactedAt?: number }, failure = "") {
   const before = JSON.stringify(w);
   // A run of a schedule whose session died is a failed run, not a close: it gets a retry and a push (below). A session can
   // die with its daemon (freeDaemon), and else the run shows as closed, with no push. Each
@@ -2136,7 +2137,7 @@ async function settle(w: Worker, status: Status, last: { text: string; activity:
   // "API Error: Your computer went to sleep mid-response" while the Mac sleeps. Else it closes with no retry.
   if (status === "done" && w.schedule && w.status === "running" && last.apiError) [status, failure] = ["failed", last.text];
   let closing: { failed?: boolean } | undefined; // The turn ended, and the agent must close when done.
-  if (last.used) w.context = { used: last.used, window: state.windows[last.model] ?? w.context?.window };
+  if (last.used) w.context = { used: last.used, window: last.window ?? state.windows[last.model] ?? w.context?.window };
   // An alias such as "fable" becomes the full name of the model.
   if (last.model) w.model = last.model;
   w.cwd = last.cwd && last.cwd !== w.path ? last.cwd : undefined;

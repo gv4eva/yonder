@@ -96,6 +96,9 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
 - **Yonder never reads or copies the token of a CLI.** The sign-in of an agent of the registry has no check.
 - **Gaps.** Nobody tested the ACP host on Windows (a unix socket) or the `/name` commands of `codex-acp`. `codex login
   status` can say "Logged in using ChatGPT" for a token that does not refresh.
+- **The ACP host keeps the `usage_update` of a session, so a worker in another CLI shows the context that it uses and
+  the size of its window, as a worker of Claude Code does.** The CLI reports both, the host writes them as a `usage`
+  line of the log, and the worker reads the last one.
 
 ## herdr-core
 
