@@ -7,7 +7,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import UPDATES from "../channel.json";
 import { android, BRIDGE, bridgeFetch, bridgeReady, phone, shell } from "./bridge";
-import { hold, loadPairing, loadPairings, still, type Pairing } from "./link";
+import { hold, still } from "./link";
 import { syncPhoneConfig } from "./phone-config";
 import { swap } from "./names";
 import { count, fits as fitsFor, pick, type Needs } from "./screen";
@@ -256,17 +256,6 @@ function checkBoot() {
   requestAnimationFrame(() => note("frame"));
   if (shown) localStorage.removeItem("frontTry");
   else void rollback().then((back) => back || heal());
-}
-
-// The computer whose screens the phone runs: the first computer that the phone uses with this rule, or the computer that
-// the user marks in Settings, Environment. When that computer is unpaired, the computer in use takes its place. Only the
-// phone keeps it: phone.json syncs from the computer in use, so another computer could set it there.
-export const SCREEN_FROM = "screenFrom";
-async function fromScreenSource() {
-  const [now, all] = await Promise.all([loadPairing().catch(() => undefined), loadPairings().catch(() => [] as Pairing[])]);
-  let from = localStorage.getItem(SCREEN_FROM);
-  if (now && (!from || !all.some((p) => p.mac === from))) localStorage.setItem(SCREEN_FROM, (from = now.mac));
-  return !!now && now.mac === from;
 }
 
 // Keeps a new bundle in localStorage. A bundle is about 2 MB of text, and localStorage holds about 5 MB, so with no room
@@ -564,9 +553,10 @@ export function useFront(online: boolean, live: boolean) {
       }
       // A screen from the bridge that failed here keeps the screen that runs, as after a `rollback`, until a newer build.
       if (injected && front.build === localStorage.getItem("frontBad")) return;
-      // A bundle is not signed yet (SECURITY.md), so only one computer sends the screen. Another computer, such as a
-      // server where an agent changes dist/, keeps the screen that runs.
-      if (!(await fromScreenSource())) return void (sayOnce(`screen from another computer, not ${front.build}`), Object.assign(report, { wait: front.build, hold: "other computer" }));
+      // The phone runs the screen of the computer in use, so a switch of the computer also switches the screen
+      // (docs/wiki/install.md). `pick` keeps the checks: the needed app, the bad mark and the screen of the install.
+      // shortcut: two computers can build the same 3.0.N from other commits, and the phone then keeps the screen that
+      // runs; compare `code` too if a user tests branches with equal counts.
       const want = pick(front, app, !!own, running.build, localStorage.getItem("frontBad"), android);
       if (!want) localStorage.removeItem("front");
       else if (want !== running.build || injected) {

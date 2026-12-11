@@ -47,11 +47,10 @@ Do not open a public issue for a security problem.
 ## Known limits
 
 - The phone runs the screen (the JS and the CSS) that a paired computer
-  sends over the air, and these bundles are not signed yet. So the phone
-  takes a new screen from only one computer: the first that it uses, or
-  the one with "Screen updates" in Settings, Environment. A bad screen
-  from that computer can still use the keys of the phone. Signed bundles
-  are planned.
+  sends over the air, and these bundles are not signed yet. The phone
+  runs the screen of the computer that it uses now, so a bad screen from
+  any paired computer can use the keys of the phone. Pair only your own
+  computers. Signed bundles are planned.
 - On a Mac, each new pairing code needs Touch ID. Linux and Windows have
   no such prompt, so any program of the user can make a code there. Each
   new pairing sends a push notification to the iPhones that were paired
