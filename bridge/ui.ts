@@ -151,7 +151,7 @@ const sourceOf = (dir: string) => (existsSync(join(dir, "source")) ? join(dir, "
 export const MANIFESTS = ["theme.json", "screen.json"];
 const manifestOf = (dir: string) => [sourceOf(dir), dir].flatMap((d) => MANIFESTS.map((f) => join(d, f))).find((f) => existsSync(f));
 // The files that the bridge writes, and the folders of a build, are not changes of the source.
-const OWN = /^(\d+\.(json|html)|state\.json|build\.log|CLAUDE\.md)$/;
+const OWN = /^(\d+\.(json|html|src\.json)|state\.json|build\.log|CLAUDE\.md)$/;
 const SKIP = new Set(["node_modules", ".git", "dist", "starter"]);
 // The newest change time of the files of a screen folder, with its source.
 // shortcut: reads up to 2000 files each 3 seconds; watch the folders if that ever costs.
@@ -168,6 +168,59 @@ function newest(dir: string) {
   };
   walk(dir, true);
   return max;
+}
+
+// The source of a theme that the computer builds, such as the React starter, as one file: the relative path and the
+// base64 of each file of code, style, picture and font. Each version that a build makes keeps it as <n>.src.json, and
+// the sync of the account carries it (bridge/sync.ts), so another computer can change the theme from its source.
+// yonder.so takes only these kinds of file (source_ok of the backend).
+const SOURCE_PATH = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/;
+const SOURCE_EXT = new Set("js jsx ts tsx mjs cjs css scss html json md txt svg png jpg jpeg gif webp avif ico woff woff2 ttf otf mp3 wav".split(" "));
+// The files that the computer makes or that come with the version: a lockfile comes back with the next install.
+const NOT_SOURCE = new Set(["theme.json", "screen.json", "CLAUDE.md", "build.log", "state.json", "bun.lock", "bun.lockb", "package-lock.json", "yarn.lock", "pnpm-lock.yaml"]);
+const MAX_SOURCE = 4_000_000;
+export const sourcePathOk = (path: string) => SOURCE_PATH.test(path) && !path.includes("..") && SOURCE_EXT.has(path.split(".").pop()!.toLowerCase());
+function bundle(dir: string) {
+  const files: Record<string, string> = {};
+  let size = 0;
+  const walk = (d: string, rel: string) => {
+    for (const f of readdirSync(d)) {
+      const path = rel ? `${rel}/${f}` : f;
+      if (SKIP.has(f) || (!rel && (OWN.test(f) || NOT_SOURCE.has(f)))) continue;
+      const st = lstatSync(join(d, f));
+      if (st.isDirectory()) walk(join(d, f), path);
+      else if (st.isFile() && sourcePathOk(path) && Object.keys(files).length < 500) {
+        files[path] = readFileSync(join(d, f)).toString("base64");
+        size += files[path].length;
+      }
+    }
+  };
+  walk(dir, "");
+  return Object.keys(files).length && size <= MAX_SOURCE ? JSON.stringify(files) : undefined;
+}
+
+// The source of a version, as <n>.src.json keeps it, else nothing.
+export function readSource(root: string, name: string, n: number) {
+  const file = join(dirOf(root, name), `${n}.src.json`);
+  return existsSync(file) ? readFileSync(file, "utf8") : undefined;
+}
+
+// The source of version n from another computer: its files go into the theme folder, over the built page that the
+// version wrote as index.html. The folder then counts as built, so no build runs until the next change.
+export function takeSource(root: string, name: string, n: number, text: string) {
+  const dir = dirOf(root, name);
+  const files = JSON.parse(text) as Record<string, string>;
+  if (!files || typeof files !== "object" || Array.isArray(files)) throw new Error("The source of the theme is not a list of files.");
+  for (const [path, b64] of Object.entries(files)) {
+    const to = resolve(dir, path);
+    if (!sourcePathOk(path) || typeof b64 !== "string" || !to.startsWith(dir + sep)) throw new Error(`The source of the theme has a wrong file: ${path}`);
+    mkdirSync(dirname(to), { recursive: true });
+    writeFileSync(to, Buffer.from(b64, "base64"));
+  }
+  writeFileSync(join(dir, `${n}.src.json`), text);
+  const s = stateOf(dir);
+  s.source = { ...s.source, mtime: newest(dir) };
+  writeFileSync(join(dir, "state.json"), JSON.stringify(s, null, 2) + "\n");
 }
 
 const TYPES: Record<string, string> = {
@@ -263,7 +316,11 @@ export async function publish(root: string, name: string, force = false) {
     sized(look);
     const bad = Bun.hash(JSON.stringify(look)).toString(36) !== last?.hash ? await lintScreen(look) : undefined;
     if (bad) throw new Error(`The check failed: ${bad}`);
-    return commit(root, name, look, mtime, { note: "From the folder" });
+    const n = commit(root, name, look, mtime, { note: "From the folder" });
+    // The source of a built theme goes with its version, so the sync can carry it. An imported folder keeps its own.
+    const source = n && pkg?.scripts?.build && src === dir ? bundle(dir) : undefined;
+    if (n && source) writeFileSync(join(dir, `${n}.src.json`), source);
+    return n;
   } catch (e) {
     appendFileSync(log, `${new Date().toISOString()} ${(e as Error).message}\n`);
     const s = stateOf(dir);
