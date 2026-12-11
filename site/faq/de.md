@@ -41,7 +41,7 @@ Ein Handy koppelt sich mit vielen Computern. Hol dir die iPhone-App im App Store
 
 ## Wie funktionieren die Sprachanrufe?
 
-**Tippe auf den Anruf-Button am Handy oder auf die rechte Command-Taste am Mac.**
+**Tippe auf den Anruf-Button am Handy.**
 Die Anrufe nutzen die Realtime-Voice-API von xAI.
 
 ## Wie bekomme ich Hilfe?

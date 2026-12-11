@@ -41,7 +41,7 @@ answer as it shows: a "## question", then the bold lead, then one line of detail
 
 ## 语音通话是怎么实现的？
 
-**轻点手机上的通话按钮，或按 Mac 上的右侧 Command 键。**
+**轻点手机上的通话按钮。**
 通话使用 xAI 的实时语音 API。
 
 ## 如何获得帮助？

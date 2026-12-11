@@ -41,7 +41,7 @@ Un téléphone s’associe à plusieurs ordinateurs. Téléchargez l’app iPhon
 
 ## Comment fonctionnent les appels vocaux ?
 
-**Touchez le bouton d’appel sur le téléphone, ou appuyez sur la touche Commande de droite sur le Mac.**
+**Touchez le bouton d’appel sur le téléphone.**
 Les appels utilisent l’API vocale en temps réel de xAI.
 
 ## Comment obtenir de l’aide ?
