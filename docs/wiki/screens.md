@@ -18,7 +18,8 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
 - **Only the default screen has native controls on the iPhone (`themed()` in `src/look.ts`).** Each other theme draws
   all its controls itself, in its own look. The camera and the pickers of photos and files stay the ones of iOS.
 - **The screen in use loads from localStorage before the first render.** Else a native control of the default screen
-  shows for a moment at the start.
+  shows for a moment at the start. A screen of the user that got a new version paints from the copy of the version
+  before, because the copy is kept by its id and an update changes it.
 - **With the glass off, the header of an open agent is solid.** A band of pixels under it needs the native app: the
   page cannot read the pixels under its header. A web-only band failed in the iOS 27 simulator. A copy that a scroll
   handler moves trails the text. With a scroll-driven animation, iOS WebKit drops the SVG filter of the copy.

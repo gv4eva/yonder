@@ -138,7 +138,15 @@ function paint(look: Look) {
 // start with no network. A screen that the bridge cannot give keeps its copy. With no copy, it is the default.
 const cached = (id: string): Look | undefined => {
   try {
-    return JSON.parse(store.get(`look:${id}`) ?? "null") ?? undefined;
+    const exact = JSON.parse(store.get(`look:${id}`) ?? "null") ?? undefined;
+    if (exact) return exact;
+    // A screen of the user gets a new version number on each update, and the copy in localStorage keeps one version of
+    // it. The copy of the version before shows at the start, while the new version comes from the bridge, so an update
+    // does not show the default screen for a moment on the first start.
+    const base = id.split("@")[0];
+    if (base === id) return undefined;
+    const key = Object.keys(localStorage).find((k) => k === `look:${base}` || k.startsWith(`look:${base}@`));
+    return key ? JSON.parse(localStorage.getItem(key) ?? "null") ?? undefined : undefined;
   } catch {
     return undefined;
   }
