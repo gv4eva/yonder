@@ -91,6 +91,12 @@ Tauri wraps a React web app with Base UI. The phone app shows the same front end
 
 ## A new agent
 
+- **The chat of a new agent opens after the send** (Open new agents, on by default). The user wants to stay with the
+  agent that got the message, and goes back with the back button. It opens on the poll 300 ms after the send, with the
+  short ID `new…`, and follows the new ID by the number of the agent, because the other CLIs give no `startId`. A
+  user who opened something else in the meantime stays there. A start that ends after 10 seconds with no row seen
+  opens nothing, because some CLIs end the start only with the first turn. A new agent of another computer does not
+  open yet.
 - **Clef has 10 seconds for the pick of the project** (`START_CLEF`). The pick takes 2.6 to 8.6 seconds. With a shorter
   limit most picks time out, and the task starts in the busiest project.
 - **A task that names no project stays in the project of the user, when Clef picks a quiet project.** Else Clef sends a

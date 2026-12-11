@@ -36,6 +36,10 @@ another computer, read [Back up and move](backup.md).
 - **General › Agents of agents** (on by default): off hides the agents
   that another agent started. An agent that asks you something still
   shows.
+- **General › Open new agents** (on by default): after you send the
+  first message of a new agent, its chat opens. Off: the screen goes back
+  to where you were before you tapped +. The value is `openNewAgent` in
+  `phone.json`.
 - **General › Terminal** (Default by default): the terminal that opens
   an agent and a sign-in. Default uses the default terminal of the
   computer. The list shows the terminals that the computer has.
