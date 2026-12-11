@@ -19,8 +19,8 @@ with many computers: a Mac, a Linux server and a Windows PC.
 - Rename a computer in its details (i) on the phone, or in **Settings ›
   Environments › Name** on the Mac.
 - Hide a computer with its switch. It stays paired.
-- The phone takes a new screen from one computer only. Tick **Screen
-  updates** in the details (i) of that computer.
+- The phone shows the screen of the computer that it uses now. A switch
+  to another computer also loads the screen of that computer.
 - All your computers can reach each other. To stop one, open the details
   (i) of a computer on the phone. Clear the tick of the other computer,
   at "Can reach".

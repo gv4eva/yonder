@@ -41,7 +41,7 @@ import { choiceOf, SOURCES } from "./speech";
 import { type Section, type Setting, yonder } from "./api";
 import { SCHEMA, SECTIONS } from "../bridge/settings/index";
 import { elsewhere, hidden as hiddenNow, reach, setHidden } from "./elsewhere";
-import { channel, installed, SCREEN_FROM } from "./front";
+import { channel, installed } from "./front";
 import { count } from "./screen";
 import logo from "./logo.svg?inline";
 
@@ -430,7 +430,7 @@ const place = (all: Setting[]) => all.map((s) => (MOVED[s.key] ? { ...s, section
 type Entry = { section: string; name: string; words: string; row?: string; agent?: string; mac?: boolean; phone?: boolean; superuser?: boolean };
 const INDEX: Entry[] = [
   { section: "environment", name: "Pair a computer", words: "pair add switch unpair mac computer server linux ssh connect environment relay room", phone: true },
-  { section: "environment", name: "Computers", words: "show hide isolate separate other computers environments agents apps checkbox switch reach link block mesh one way screen updates", phone: true },
+  { section: "environment", name: "Computers", words: "show hide isolate separate other computers environments agents apps checkbox switch reach link block mesh one way", phone: true },
   { section: "general", name: "Version", words: "update upgrade check build new commits rebuild source" },
   { section: "environment", name: "Pair a phone", words: "pair qr code iphone android connect", mac: true },
   { section: "general", name: lockName, words: "lock unlock face id touch id fingerprint passcode privacy secure ask again grace minutes", phone: true },
@@ -575,7 +575,6 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   const [adding, setAdding] = useState(false);
   // The computer whose details show under its row (the i of the row).
   const [details, setDetails] = useState("");
-  const [screenFrom, setScreenFrom] = useState(() => localStorage.getItem(SCREEN_FROM));
   const loadMacs = () => Promise.all([loadPairing().then(setPairing), loadPairings().then(setMacs)]);
   // Each computer on its own: one that is older than the screen of this phone app shows "Update Yonder on this
   // computer". The phone keeps working with it, through its fallbacks for an older bridge. A computer with no answer
@@ -1511,15 +1510,6 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                             </small>
                           </span>
                         </div>
-                        {/* The one computer whose new screens the phone runs (SCREEN_FROM in src/front.ts). */}
-                        {macs.length > 1 && (
-                          <div className="row computer">
-                            <button className="pick" role="checkbox" aria-checked={screenFrom === m.mac} onClick={() => (localStorage.setItem(SCREEN_FROM, m.mac), setScreenFrom(m.mac))}>
-                              <span>Screen updates</span>
-                              {screenFrom === m.mac && <Icon name="tick" size={18} />}
-                            </button>
-                          </div>
-                        )}
                         {blocked &&
                           macs
                             .filter((o) => o.mac !== m.mac)

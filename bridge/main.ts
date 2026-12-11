@@ -6647,7 +6647,8 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         "On a download of Yonder, it installs the newest version: Linux and Windows restart the bridge, and the Mac app installs and restarts when no call is live. " +
         "The result names the build of each part: the source, the screen, the bridge, the Mac app and each phone. A phone with `hold` waits, and `hold` tells why: " +
         "`call` or `talk` until it ends, `in use` until the user stops typing, `closed` until the user opens the app, `old screen` until the user leaves the app once, " +
-        "`needs app N` until the user installs the newer phone app: the Android APK installs it after one Update tap in the dialog of Android, and the iPhone needs TestFlight, which no tool can do, `other computer` when the phone takes its screen from another computer (Settings, Environment), " +
+        "`needs app N` until the user installs the newer phone app: the Android APK installs it after one Update tap in the dialog of Android, and the iPhone needs TestFlight, which no tool can do, " +
+        "`other computer` only on a phone with an older screen, which takes new screens from one computer: it ends when the user ticks this computer at Screen updates in Settings, Environment, on the phone, or when the phone loads a newer screen from its source computer, " +
         "`download failed` when the screen did not reach the phone. " +
         "Call it again for the state while it builds.",
       inputSchema: { build: z.string().optional().describe("The Yonder app fills this in. Leave it out.") },
