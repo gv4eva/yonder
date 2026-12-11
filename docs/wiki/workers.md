@@ -84,6 +84,8 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
 - **Claude Code stays on `claude --bg`, not ACP,** because its ACP adapter is built on the Agent SDK (see "Claude Code
   sessions"). The ACP registry (`bridge/runtimes/acp/registry.ts`) leaves Claude out for the same reason.
 - **"Gemini" means Antigravity,** because Google moved its personal users from Gemini CLI to the Antigravity CLI.
+- **A turn of an agent in another CLI carries its times.** The file of the prompt gives its start and the log file its
+  end, so a page shows how long each reply took, also for the turns of a past run.
 - **Yonder asks no person about a permission of an ACP agent yet.** Full access allows once, and each other mode
   refuses once. "Always" would write a rule into the settings of the CLI.
 - **An agent with one process for each turn never waits:** a headless run cannot stop to ask. So Accept edits exists

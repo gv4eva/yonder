@@ -197,7 +197,7 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   // The bridge checks the shape and the color.
   "mice.avatar": (a) => yonder.mice.avatar(String(a.id), { shape: String(a.avatar?.shape ?? ""), color: String(a.avatar?.color ?? "") }),
   "chat.get": async (a) =>
-    (await yonder.chat.get(String(a.id))).filter((t) => ["user", "assistant", "tool"].includes(t.who)).map((t) => ({ who: t.who, text: String(t.text ?? "").slice(0, 4000) })),
+    (await yonder.chat.get(String(a.id))).filter((t) => ["user", "assistant", "tool"].includes(t.who)).map((t) => ({ who: t.who, text: String(t.text ?? "").slice(0, 4000), at: t.at })),
   "call.state": () => yonder.call.state(),
   "call.start": () => yonder.call.start(),
   "call.end": () => yonder.call.end(),

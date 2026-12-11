@@ -1732,6 +1732,7 @@ type Hunk = { old: number; new: number; lines: string[] };
 type Turn = {
   who: "user" | "assistant" | "tool" | "thinking";
   text: string;
+  at?: number; // The start of the turn for the user, and its end for the agent.
   diff?: Hunk[];
   media?: Media[];
   running?: true;
@@ -1824,13 +1825,23 @@ const textOf = (path: string) => {
 async function runTurns(w: Worker, count: number, bytes = 512_000) {
   const cli = CLIS[w.cli!];
   const out: Turn[] = [];
+  // The prompt file gives the start of a turn and its log file the end, so a page shows how long each reply took.
+  const timeOf = (file: string) => {
+    try {
+      return statSync(file).mtimeMs;
+    } catch {
+      return undefined;
+    }
+  };
   for (const base of w.runs ?? []) {
+    const started = timeOf(`${base}.txt`);
+    const ended = timeOf(`${base}.jsonl`) ?? started;
     const prompt = textOf(`${base}.txt`);
-    if (prompt) out.push({ who: "user", text: typed(prompt).trim().slice(0, 20_000), media: findMedia(clips(prompt)) });
+    if (prompt) out.push({ who: "user", text: typed(prompt).trim().slice(0, 20_000), media: findMedia(clips(prompt)), at: started });
     for (const s of cli ? await runSteps(cli, `${base}.jsonl`, bytes) : []) {
-      if (s.text?.trim()) out.push({ who: "assistant", text: s.text.trim().slice(0, 20_000), media: findMedia(s.text) });
-      else if (s.tool) out.push({ who: "tool", text: describe(w.path, s.tool) });
-      else if (s.error) out.push({ who: "assistant", text: `${cli!.name}: ${s.error}` });
+      if (s.text?.trim()) out.push({ who: "assistant", text: s.text.trim().slice(0, 20_000), media: findMedia(s.text), at: ended });
+      else if (s.tool) out.push({ who: "tool", text: describe(w.path, s.tool), at: ended });
+      else if (s.error) out.push({ who: "assistant", text: `${cli!.name}: ${s.error}`, at: ended });
     }
   }
   const attached = new Set(out.filter((t) => t.who === "user").flatMap((t) => t.media ?? []).map(printOf));
