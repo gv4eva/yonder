@@ -153,7 +153,7 @@ const dropDictation = () => {
   heard = undefined;
 };
 const gate = async (c: Ctx, ability: string) => {
-  if (!c.look.abilities?.includes(ability)) throw new Error(`This screen may not use ${ability}. Add it to "abilities" in its screen.json.`);
+  if (!c.look.abilities?.includes(ability)) throw new Error(`This screen may not use ${ability}. Add it to "abilities" in its theme.json.`);
   const key = `allow:${c.id.split("@")[0]}:${ability}`;
   if (localStorage.getItem(key) === null) {
     const text = `${c.look.name} asks to use ${ability.replace("_", " ")} of this phone. It asks again after you pick it again.`;
@@ -242,7 +242,7 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   },
   "phone.ability": async (a, c) => (await gate(c, String(a.name)), yonder.phone.ability(String(a.name), a.args ?? {})),
   tool: async (a, c) => {
-    if (!c.look.tools?.includes(a.name)) throw new Error(`This screen may not call ${a.name}. Add it to "tools" in its screen.json.`);
+    if (!c.look.tools?.includes(a.name)) throw new Error(`This screen may not call ${a.name}. Add it to "tools" in its theme.json.`);
     return yonder.tool(String(a.name), a.args ?? {});
   },
 };

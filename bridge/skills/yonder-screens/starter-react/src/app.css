@@ -1,0 +1,252 @@
+/* The look of the default screen of Yonder. Only the variables of the theme give the colors (--bg, --panel, --text,
+   --muted, --line, --accent ...), so the page follows the light and the dark look and each style of the user. The kit
+   of Yonder (y-page, y-scroll, y-field ...) is in the page already. */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans, -apple-system, system-ui, sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.icon {
+  display: inline-grid;
+  place-items: center;
+}
+.icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* The top: the call, the project switcher in the middle, and the Settings. */
+.top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px 8px;
+}
+.round,
+.round-space {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgb(0 0 0 / 0.06);
+}
+.round-space {
+  visibility: hidden;
+}
+.round.live {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.round.small {
+  width: 36px;
+  height: 36px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.round.small .icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* New task: the black pill of the default screen, and the field that it opens. */
+.new-task {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 52px;
+  margin: 8px 16px 16px;
+  border: 0;
+  border-radius: 26px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 17px;
+  font-weight: 600;
+}
+.composer {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  margin: 8px 16px 16px;
+}
+.composer .y-field {
+  flex: 1;
+  height: 52px;
+  border-radius: 26px;
+  padding: 0 20px;
+  font-size: 17px;
+}
+.composer .new-task.send {
+  width: 52px;
+  margin: 0;
+  padding: 0;
+}
+
+/* The agents, in a group for each project. */
+.group {
+  margin: 0;
+  padding: 12px 16px 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.agent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.agent-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 10px 0 10px 12px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.num {
+  flex: none;
+  min-width: 48px;
+  font-size: 30px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.num small {
+  margin-right: 2px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.name {
+  font-size: 16px;
+  font-weight: 500;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sub {
+  font-size: 14px;
+  color: var(--muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agent.need .name::after {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+
+/* The menu of an agent (Base UI). */
+.menu {
+  min-width: 180px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgb(0 0 0 / 0.16);
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  outline: none;
+  cursor: default;
+}
+.menu-item[data-highlighted] {
+  background: var(--hover);
+}
+
+/* An approval card. */
+.approval {
+  margin: 0 16px 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.approval-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.pill {
+  flex: 1;
+  height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--hover);
+  font-weight: 600;
+}
+.pill.primary {
+  background: var(--text);
+  color: var(--bg);
+}
+
+/* The tab bar: a round bar over the bottom, with an icon and a count in each tab. */
+.tabs {
+  flex: none;
+  display: flex;
+  margin: 8px 12px 12px;
+  padding: 4px;
+  border-radius: 34px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgb(0 0 0 / 0.06);
+}
+.tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 60px;
+  border: 0;
+  border-radius: 30px;
+  background: none;
+  font-size: 13px;
+}
+.tab[aria-selected="true"] {
+  background: var(--hover);
+  color: var(--accent);
+}

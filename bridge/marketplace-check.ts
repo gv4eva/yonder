@@ -79,9 +79,16 @@ const server = Bun.serve({
   },
 });
 // Each address that an install asked for. An address outside the repository of Yonder gets no request at all.
+// The files of the themes that a person published (yonder.so/marketplace/files/<sha256>).
+const GRID = JSON.stringify({ name: "Grid", kind: "screen", tools: ["notify"] });
+const GRID_PAGE = "<p>Grid</p><script>yonder.ready()</script>";
+const PUBLISHED: Record<string, string> = Object.fromEntries([GRID, GRID_PAGE, STYLE].map((t) => [sha256(t), t]));
+const pub = (name: string, text: string, sha = sha256(text)) => ({ name, url: `https://yonder.so/marketplace/files/${sha}`, sha256: sha256(text) });
 const asked: string[] = [];
 const get = (url: string, init?: RequestInit) => {
   asked.push(url);
+  const published = /^https:\/\/yonder\.so\/marketplace\/files\/([0-9a-f]{64})$/.exec(url);
+  if (published) return Promise.resolve(new Response(PUBLISHED[published[1]] ?? "", { status: PUBLISHED[published[1]] === undefined ? 404 : 200 }));
   if (!url.startsWith(`${RAW}/${COMMIT}/`)) throw new Error(`a request left the repository of Yonder: ${url}`);
   return fetch(url.replace(`${RAW}/${COMMIT}`, `http://127.0.0.1:${server.port}`), init);
 };
@@ -101,10 +108,10 @@ const orbOf = (id: string, files: ReturnType<typeof file>[], builtin: string | n
 const root = mkdtempSync(join(tmpdir(), "yonder-marketplace-"));
 const sounds = join(root, "sounds");
 const orbs = join(root, "orbs");
-const refused = async (e: Theme, why: RegExp, requests = 0) => {
+const refused = async (e: Theme, why: RegExp, requests = 0, byUser = false) => {
   asked.length = 0;
   const before = readdirSync(root).join();
-  await assert.rejects(install(root, e, get), why);
+  await assert.rejects(install(root, e, get, byUser), why);
   assert.equal(asked.length, requests, `the requests of ${e.id}: ${asked.join()}`);
   assert.equal(readdirSync(root).join(), before, `${e.id} saved nothing`);
 };
@@ -180,14 +187,32 @@ try {
     "",
   ])
     await refused(entry("heyyonder/outside", [file("/themes/neon/theme.json"), { name: "theme.json", url, sha256: sha256(STYLE) }]), /not in the repository of Yonder/);
-  // An own screen is refused: by the list, by a page file, and by the theme.json itself.
-  await refused(entry("heyyonder/sneak", [file("/themes/neon/theme.json")], { screen: true }), /only a style/);
-  await refused(entry("heyyonder/sneak", [file("/themes/neon/theme.json"), { ...file("/themes/neon/extra.txt"), name: "page.html" }]), /only a style/);
-  await refused(entry("heyyonder/sneak", [file("/themes/sneak/theme.json")]), /only a style/, 1);
-  await refused(entry("heyyonder/sneak", [file("/themes/sneak/page/theme.json")]), /only a style/, 1);
+  for (const url of ["http://yonder.so/marketplace/files/", "https://yonder.so.example.com/marketplace/files/", "https://yonder.so/marketplace/other/"])
+    await refused(entry("ada/outside", [{ name: "theme.json", url: url + sha256(STYLE), sha256: sha256(STYLE) }]), /not in the repository of Yonder/);
+  // An own screen installs only after a tap of the person on Install: never from an agent. The list, the page file and
+  // the theme.json itself must agree, and a theme.json with a page in it is no theme.
+  await refused(entry("heyyonder/sneak", [file("/themes/neon/theme.json")], { screen: true }), /has its own screen/);
+  await refused(entry("heyyonder/sneak", [file("/themes/neon/theme.json"), { ...file("/themes/neon/extra.txt"), name: "page.html" }]), /has its own screen/);
+  await refused(entry("heyyonder/sneak", [file("/themes/neon/theme.json")], { screen: true }), /do not match its entry/, 1, true);
+  await refused(entry("heyyonder/sneak", [file("/themes/sneak/theme.json")]), /do not match its entry/, 1);
+  await refused(entry("heyyonder/sneak", [file("/themes/sneak/page/theme.json")]), /is not a theme/, 1);
+  // A published theme: its files come from yonder.so, under the sha256 in the address. An own screen installs with its
+  // page after the tap of the person, and a published style installs as a style.
+  const grid = entry("ada/grid", [pub("theme.json", GRID), pub("page.html", GRID_PAGE)], { screen: true });
+  await refused(grid, /has its own screen/);
+  asked.length = 0;
+  assert.equal(await install(root, grid, get, true), "grid");
+  assert.deepEqual([asked.length, read(root, "grid").look.kind, read(root, "grid").look.page, read(root, "grid").look.from, read(root, "grid").look.tools], [2, "screen", GRID_PAGE, "ada/grid", ["notify"]]);
+  assert.equal(await install(root, entry("ada/glow", [pub("theme.json", STYLE)]), get), "glow");
+  assert.equal(read(root, "glow").look.kind, "style");
+  // An address on yonder.so with another sha256 than the file, another file name, or a file of another size is refused.
+  await refused(entry("ada/swap", [pub("theme.json", STYLE, sha256(GRID))]), /not in the repository of Yonder or on yonder\.so/);
+  await refused(entry("ada/swap", [pub("theme.json", STYLE), { ...pub("page.html", GRID_PAGE), name: "run.sh" }]), /not in the repository of Yonder or on yonder\.so/);
+  await refused(entry("ada/swap", [{ ...pub("theme.json", STYLE), sha256: sha256(GRID) }]), /not in the repository of Yonder or on yonder\.so/);
+  await refused(entry("ada/lost", [pub("theme.json", "{}")]), /yonder\.so answered 404/, 1);
   // Only the checked lane installs, and a file that GitHub does not have stops the install.
   await refused({ ...neon, id: "heyyonder/later", lane: "reviewed" }, /not in the checked lane/);
-  await refused(entry("heyyonder/gone", [file("/themes/gone/theme.json")]), /GitHub answered 404/, 1);
+  await refused(entry("heyyonder/gone", [file("/themes/gone/theme.json")]), /answered 404/, 1);
   await refused(entry("heyyonder/empty", [file("/themes/neon/extra.txt")]), /no theme\.json/, 1);
   // A theme of the user, or a built-in theme, with the same name stays as it is.
   const mine = fork(root, "terminal").name;

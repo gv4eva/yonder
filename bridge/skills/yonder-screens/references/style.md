@@ -11,7 +11,7 @@ does not pick it. So each screen gives both looks:
   look changes. For other rules, use `:root[data-theme="dark"]`, or read
   `yonder.theme()` and `yonder.on("theme", fn)`.
 
-`theme` in screen.json does nothing now. The list of screens shows a
+`theme` in theme.json does nothing now. The list of screens shows a
 swatch of each look.
 
 ## The tokens

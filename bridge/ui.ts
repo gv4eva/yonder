@@ -7,6 +7,7 @@ import { appendFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFile
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { THEMES } from "../themes";
 import { lintScreen } from "./screen-lint";
+import { REACT_STARTER } from "./starter-react";
 import { AGENTS, PROJECTS, USAGE } from "../src/playground/data";
 
 export type Look = Record<string, unknown> & { name?: string; about?: string; kind?: string; page?: string; from?: string };
@@ -140,12 +141,15 @@ const freeName = (root: string, base: string) => {
   return name;
 };
 
-// The source folder (docs/wiki/screens.md): a screen folder with screen.json is the source of its versions. The user, an
-// agent or an import changes screen.json and index.html, and the bridge makes the versions. An imported folder is the
+// The source folder (docs/wiki/screens.md): a theme folder with theme.json is the source of its versions. The user, an
+// agent or an import changes theme.json and index.html, and the bridge makes the versions. An imported folder is the
 // link or the clone `source/` in the screen folder. So the user can drop a theme or a whole front end into a folder, and
 // the phone gets it over the air.
 const sourceOf = (dir: string) => (existsSync(join(dir, "source")) ? join(dir, "source") : dir);
-const manifestOf = (dir: string) => [join(sourceOf(dir), "screen.json"), join(dir, "screen.json")].find((f) => existsSync(f));
+// theme.json is the manifest. screen.json is its old name: a folder of before keeps it, and theme.json wins when both
+// are there.
+export const MANIFESTS = ["theme.json", "screen.json"];
+const manifestOf = (dir: string) => [sourceOf(dir), dir].flatMap((d) => MANIFESTS.map((f) => join(d, f))).find((f) => existsSync(f));
 // The files that the bridge writes, and the folders of a build, are not changes of the source.
 const OWN = /^(\d+\.(json|html)|state\.json|build\.log|CLAUDE\.md)$/;
 const SKIP = new Set(["node_modules", ".git", "dist", "starter"]);
@@ -203,11 +207,11 @@ function inline(html: string, base: string, root: string) {
     .replace(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi, (all, a, text) => `<style${a}>${css(text, base)}</style>`);
 }
 
-// A screen folder as a version: screen.json, and the page of an own screen with its files in it. A build puts the page
-// in dist/ (or the folder of "dist" in screen.json). A folder with an index.html and no "kind" is an own screen.
+// A theme folder as a version: theme.json, and the page of an own screen with its files in it. A build puts the page
+// in dist/ (or the folder of "dist" in theme.json). A folder with an index.html and no "kind" is an own screen.
 function pack(dir: string, built: boolean): Look {
   const manifest = manifestOf(dir);
-  if (!manifest) throw new Error("The folder has no screen.json.");
+  if (!manifest) throw new Error("The folder has no theme.json.");
   const conf = JSON.parse(readFileSync(manifest, "utf8")) as Look;
   const src = sourceOf(dir);
   const base = built ? join(src, String(conf.dist ?? "dist")) : src;
@@ -283,12 +287,13 @@ export async function watch(root: string, done?: (name: string, n: number) => vo
   }
 }
 
-// Writes a look as a source folder (screen.json, and index.html for a page) and saves it as the next version.
+// Writes a look as a source folder (theme.json, and index.html for a page) and saves it as the next version.
 function write(root: string, name: string, look: Look, m: Meta) {
   const dir = dirOf(root, name);
   mkdirSync(dir, { recursive: true });
   const { page, ...data } = look;
-  writeFileSync(join(dir, "screen.json"), JSON.stringify(data, null, 2) + "\n");
+  rmSync(join(dir, "screen.json"), { force: true });
+  writeFileSync(join(dir, "theme.json"), JSON.stringify(data, null, 2) + "\n");
   if (typeof page === "string") writeFileSync(join(dir, "index.html"), page);
   writeFileSync(join(dir, "CLAUDE.md"), RULES(name));
   return commit(root, name, pack(dir, false), newest(dir), m);
@@ -313,7 +318,7 @@ export function fork(root: string, from: string) {
 }
 
 // A new name for a screen of the user. The folder keeps its name, so the links and "ui" in phone.json stay. A folder
-// with a screen.json gets the name there, and the next version comes from the folder; a screen with only versions gets
+// with a theme.json gets the name there, and the next version comes from the folder; a screen with only versions gets
 // a new version with the name.
 export async function rename(root: string, name: string, title: string) {
   const dir = dirOf(root, name);
@@ -331,7 +336,7 @@ export async function rename(root: string, name: string, title: string) {
 }
 
 // Import: a folder of the user stays where it is, as the link `source` in a new screen folder, so the user and the agents
-// keep their work there. A Git URL is cloned into `source`. A folder with no screen.json gets one in the screen folder,
+// keep their work there. A Git URL is cloned into `source`. A folder with no theme.json gets one in the theme folder,
 // as an own screen. Import only a screen that you trust: its build runs on the computer.
 export async function importScreen(root: string, from: string, title?: string) {
   const git = /^(https?:\/\/|git@|ssh:\/\/)/.test(from);
@@ -346,7 +351,7 @@ export async function importScreen(root: string, from: string, title?: string) {
     if (!existsSync(from) || !statSync(from).isDirectory()) throw new Error(`There is no folder ${from}.`);
     symlinkSync(realpathSync(from), join(dir, "source"));
   }
-  if (!manifestOf(dir)) writeFileSync(join(dir, "screen.json"), JSON.stringify({ name: label, kind: "screen" }, null, 2) + "\n");
+  if (!manifestOf(dir)) writeFileSync(join(dir, "theme.json"), JSON.stringify({ name: label, kind: "screen" }, null, 2) + "\n");
   writeFileSync(join(dir, "CLAUDE.md"), RULES(name));
   const n = await publish(root, name, true);
   if (!n) throw new Error(stateOf(dir).source?.error ?? "The folder gave no screen.");
@@ -372,11 +377,21 @@ export function markBad(root: string, name: string, n: number | undefined, error
 }
 
 // Build your own, and a new screen by voice: a new source folder with the sample to start from as version 1, and the
-// rules for the agent that changes it (CLAUDE.md).
+// rules for the agent that changes it (CLAUDE.md). From "react", the folder is the React starter (bridge/starter-react.ts),
+// and its first build makes version 1.
 export function starter(root: string, words: string, from: string) {
   const sample = SAMPLES[from.split("@")[0]] ? from.split("@")[0] : "dashboard";
   const name = freeName(root, slug(`my ${words.split(/\s+/).slice(0, 4).join(" ")}`));
   const title = `My ${words.split(/\s+/).slice(0, 4).join(" ")}`.slice(0, 40);
+  if (from === "react") {
+    const dir = dirOf(root, name);
+    for (const [path, text] of Object.entries(REACT_STARTER)) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), path === "theme.json" ? JSON.stringify({ ...JSON.parse(text), name: title, about: words.slice(0, 200) }, null, 2) + "\n" : text);
+    }
+    writeFileSync(join(dir, "CLAUDE.md"), RULES(name));
+    return { name, dir };
+  }
   write(root, name, { ...SAMPLES[sample](), name: title, about: words.slice(0, 200), from: sample }, { note: `From ${SAMPLES[sample]().name}` });
   return { name, dir: dirOf(root, name) };
 }
@@ -417,7 +432,8 @@ This folder is the screen "${name}" of the Yonder app. Use the skill
 \`yonder-screens\` before you change it. Without the skill, read
 \`curl -s "\${YONDER_BRIDGE:-http://127.0.0.1:7787}/ui?guide"\`.
 
-Change only \`screen.json\`, \`index.html\` and their files. Never change
+Change only \`theme.json\` (\`screen.json\` in an older folder), \`index.html\`
+and their files, or the source of a build. Never change
 \`<n>.json\`, \`<n>.html\` or \`state.json\`.
 `;
 
@@ -435,7 +451,7 @@ export function refreshRules(root: string) {
 // of the page. The answer is the reason that it fails, else nothing.
 export async function check(root: string, name: string) {
   const dir = dirOf(root, name);
-  if (!manifestOf(dir)) return `The screen ${name} has no screen.json.`;
+  if (!manifestOf(dir)) return `The theme ${name} has no theme.json.`;
   try {
     const src = sourceOf(dir);
     const pkg = existsSync(join(src, "package.json")) ? JSON.parse(readFileSync(join(src, "package.json"), "utf8")) : undefined;

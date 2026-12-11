@@ -79,7 +79,7 @@ Give the paths to `yonder.mice.send` or `yonder.mice.start` in `images`.
 ## Dictation
 
 Speech to text with no call. Name `dictation` in `abilities` of
-screen.json. A call stops it.
+theme.json. A call stops it.
 
 | Call | What it does |
 |---|---|
@@ -142,8 +142,8 @@ list again there.
 
 | Call | What it does |
 |---|---|
-| `yonder.phone.ability(name, args)` | An ability of the phone. Name each one in `abilities` of screen.json. The user says yes once on the phone. See the list below. |
-| `yonder.tool(name, args)` | Any other MCP tool of Yonder, only when `tools` of screen.json names it. For the Canvas tab: `show_app`, `change_app` and `remove_app` (it archives a page; `forever` deletes it), and `preview` with `{ "action": "list" }` for the sites. |
+| `yonder.phone.ability(name, args)` | An ability of the phone. Name each one in `abilities` of theme.json. The user says yes once on the phone. See the list below. |
+| `yonder.tool(name, args)` | Any other MCP tool of Yonder, only when `tools` of theme.json names it. For the Canvas tab: `show_app`, `change_app` and `remove_app` (it archives a page; `forever` deletes it), and `preview` with `{ "action": "list" }` for the sites. |
 
 ### The abilities of the phone
 

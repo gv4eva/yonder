@@ -48,7 +48,7 @@ import { keepOpen } from "./keep-open";
 import { inTerminal as openTerminal, terminalName, terminals } from "./terminal";
 import { handoffText } from "./handoff";
 import { check as checkScreen, DEFAULT as DEFAULT_SCREEN, fork as forkScreen, refreshRules, importScreen, lastError, list as listScreens, rename as renameScreen, markBad, remove as removeScreen, read as readScreen, SAMPLES as SCREEN_SAMPLES, screensRoot, starter, take as takeScreen, tryPage, versions as screenVersions, watch as watchScreens, type Look } from "./ui";
-import { syncer } from "./sync";
+import { getFile, pageRef, sendFile, syncer, type PageRef } from "./sync";
 import * as People from "./people";
 import * as market from "./marketplace";
 import { BUILTIN as SOUND_PACKS, EVENTS, fileFor, packFor, packInUse, phoneSound, type SoundEvent, usePack } from "../src/sounds";
@@ -539,9 +539,12 @@ const deleteScreen = (name: string) => {
   if (screenInUse().split("@")[0] === name) setScreen(DEFAULT_SCREEN);
   removeScreen(SCREENS, name);
 };
-const buildTask = (name: string, words: string) =>
+const buildTask = (name: string, words: string, react = false) =>
   `Build a screen for the Yonder app on the phone of the user, in this folder (the screen "${name}"). The user said: "${words}". ` +
-  `Use the skill yonder-screens first. Then change screen.json and index.html (the sample to start from is in them), check and test the new version as the skill says, and call the customize tool of Yonder with use and "${name}".`;
+  (react
+    ? `Use the skill yonder-screens first. This folder is the React starter: change src/ and theme.json, keep the parts that each screen must have, and the computer builds dist/index.html after each change. `
+    : `Use the skill yonder-screens first. Then change theme.json and index.html (the sample to start from is in them). `) +
+  `Check and test the new version as the skill says, and call the customize tool of Yonder with use and "${name}".`;
 const changeTask = (name: string, words: string) =>
   `Change the screen "${name}" of the Yonder app on the phone of the user, in this folder. The user said: "${words}". ` +
   `Use the skill yonder-screens first. Change only what the user asked, and keep the rest. Check and test the new version as the skill says, and call the customize tool of Yonder with use and "${name}".`;
@@ -557,7 +560,7 @@ const customizePrompt = () => `${CUSTOMIZE}\n\n<guide>First read the guide with 
 // Builds a new screen from the words of the user: Build your own on the phone, and customize with new by voice.
 async function newScreen(words: string, from = "dashboard") {
   const { name, dir } = starter(SCREENS, words, from);
-  const w = await startWorker({ project: dir, task: buildTask(name, words), name: "Screen builder" });
+  const w = await startWorker({ project: dir, task: buildTask(name, words, from === "react"), name: "Screen builder" });
   return { name, worker: w.id, num: w.num };
 }
 // A new version of a source folder (bridge/ui.ts) shows at once on the phones when its screen is in use. Each bridge
@@ -815,9 +818,12 @@ function importConfig(text: string, keys: boolean) {
   };
 }
 const synced = () => settingsSchema().filter((s) => s.sync && (s.store === "config" || s.store === "phone"));
+const SITE = process.env.YONDER_SITE || "https://yonder.so";
+// The pages of own screens that yonder.so has, so a sync sends each page one time while the bridge runs.
+const sentPages = new Set<string>();
 const sync = syncer({
   file: join(CONFIG, "sync.json"),
-  site: process.env.YONDER_SITE || "https://yonder.so",
+  site: SITE,
   on: () => config().sync !== false,
   read: () => {
     const c = config();
@@ -829,18 +835,36 @@ const sync = syncer({
     }
     // The profiles go up with no variables, folder or program: those can hold a key or a path of this computer.
     if (state.profiles.length) out["config:profiles"] = state.profiles.map(({ env: _, folder: __, program: ___, ...p }) => p);
+    // The page of an own screen goes as its sha256 (bridge/sync.ts), and `prepare` sends the page first.
     for (const { name } of listScreens(SCREENS))
       try {
-        out[`screen:${name}`] = readScreen(SCREENS, name).look;
+        const { look } = readScreen(SCREENS, name);
+        out[`screen:${name}`] = typeof look.page === "string" ? { ...look, page: pageRef(look.page) } : look;
       } catch {} // Each version of it failed.
     return out;
   },
-  write: (key, v) => {
+  prepare: async (token) => {
+    for (const { name } of listScreens(SCREENS))
+      try {
+        const page = readScreen(SCREENS, name).look.page;
+        if (typeof page !== "string" || sentPages.has(pageRef(page).sha256)) continue;
+        sentPages.add((await sendFile(SITE, token, "page.html", page)).sha256);
+      } catch (e) {
+        console.error(`Yonder sync: the page of ${name}: ${(e as Error).message}`);
+      }
+  },
+  write: async (key, v, token) => {
     const at = key.indexOf(":");
     const [store, name] = [key.slice(0, at), key.slice(at + 1)];
     if (store === "screen") {
-      if (v !== null) takeScreen(SCREENS, name, v as Look);
-      else if (existsSync(join(SCREENS, name))) deleteScreen(name);
+      if (v === null) {
+        if (existsSync(join(SCREENS, name))) deleteScreen(name);
+        return;
+      }
+      const look = v as Look & { page?: unknown };
+      const ref = look.page && typeof look.page === "object" ? (look.page as PageRef) : undefined;
+      takeScreen(SCREENS, name, ref ? { ...look, page: await getFile(SITE, token, ref.sha256) } : (look as Look));
+      if (ref) sentPages.add(ref.sha256);
       return;
     }
     // The profiles of the account, with the variables, the folder and the program of this computer. The default profile
@@ -6705,17 +6729,18 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         "reset: back to the default screen. fork: copy a sample or a screen into a new screen of the user's own (\"My Terminal\"), and use it. versions: the versions of a screen of the user, the newest first. " +
         "change: the one step for each change of the look, the theme or the layout, with the words of the user, such as \"make the buttons bigger\" or \"the terminal one, but with green text\". " +
         "It changes the screen in use, or the screen that you give. When that screen is a sample or the default, change forks it first into a screen of the user, because a sample never changes. Then an agent changes that screen, and the phones show the new version when it is ready. Each old version stays, so use with name@version goes back. " +
-        "new: build a new screen from the words of the user, such as \"a screen with only one chat\": an agent starts in a new screen folder and shows the screen when it is ready. " +
+        "new: build a new screen from the words of the user, such as \"a screen with only one chat\": an agent starts in a new screen folder and shows the screen when it is ready. With from \"react\", the folder is a React project with Base UI, which this computer builds into one page. " +
         "delete: delete a screen of the user with all its versions; the default screen shows when it was in use. " +
         "import: make a folder on this computer or a Git URL (from) a screen of the user; the folder stays the source, and each change of it reaches the phones in seconds. Import only what the user trusts: its build runs on this computer. " +
         "rename: give a screen of the user (or the screen in use) the new name in words; a sample becomes a screen of the user first. " +
+        "A theme is one folder with a theme.json: a style (values for the default screen: colors, font, corners, words, tabs) or an own screen (a whole page in place of the default screen). To send a theme of the user to the Marketplace, call marketplace with publish. " +
         `The agents that build a screen use the skill yonder-screens, also at http://127.0.0.1:${PORT}/ui?guide. ` +
         "Call it only when the user asks to see, try, change, undo or reset the screen, the style or the layout of the app. For light mode, dark mode or the theme of the system, call set_theme.",
       inputSchema: {
         action: z.enum(["list", "use", "reset", "fork", "versions", "new", "import", "change", "delete", "rename"]),
         screen: z.string().optional().describe("The sample or the screen of the user, such as \"terminal\", \"my-chat\" or \"my-chat@2\". Fork, versions and change take the screen in use when it is empty. For import, the name of the new screen (optional)."),
         words: z.string().optional().describe("For new and change: what the user wants, in their words. For rename: the new name."),
-        from: z.string().optional().describe("For import: the folder (such as ~/Sites/my-front) or the Git URL. For new: the sample to start from, \"dashboard\" when empty."),
+        from: z.string().optional().describe("For import: the folder (such as ~/Sites/my-front) or the Git URL. For new: the sample to start from, \"dashboard\" when empty, or \"react\" for the React starter."),
       },
     },
     ({ action, screen, words, from }) =>
@@ -6787,6 +6812,27 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         return { screen: (id || screenInUse()).split("@")[0], versions: screenVersions(SCREENS, (id || screenInUse()).split("@")[0]) };
       }),
   );
+// Publish of a theme of the user to the Marketplace (`publish` of yonder.so, in the lane "pending" until a check): its
+// newest good version, the theme.json and the built page of an own screen, as files of the account (bridge/sync.ts).
+async function publishTheme(theme: string, o: { name?: string; about?: string; long?: string; repo?: string }) {
+  const token = sync.token();
+  if (!token) throw new Error("Sign in to the Yonder account on this computer first, in Settings › Account.");
+  if (!/^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+/.test(o.repo ?? "")) throw new Error("Give repo: the public repository of the theme at GitHub, such as https://github.com/<owner>/<repo>.");
+  if (SCREEN_SAMPLES[theme]) throw new Error(`${theme} is a built-in theme. Fork it with customize, change it, then publish the fork.`);
+  const { look } = readScreen(SCREENS, theme);
+  const { page, from: _, ...json } = look;
+  if (json.kind === "screen" && typeof page !== "string") throw new Error(`${theme} has no page.`);
+  const files = { theme: (await sendFile(SITE, token, "theme.json", JSON.stringify(json, null, 2) + "\n")).sha256, page: typeof page === "string" ? (await sendFile(SITE, token, "page.html", page)).sha256 : null };
+  const res = await fetch(`${SITE}/api/app/marketplace`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ name: o.name || json.name || theme, about: o.about || json.about || "", long: o.long || "", source: o.repo, ...files }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `yonder.so answered with status ${res.status}.`);
+  return { ...data, note: `${data.id} version ${data.version} waits for a check by the Yonder team. Then it shows in the Marketplace at https://yonder.so/marketplace/${data.id}/.` };
+}
   mcp.registerTool(
     "marketplace",
     {
@@ -6798,18 +6844,25 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         "use with event: only that event plays the pack, or nothing with entry \"off\". The events: start (a new agent), send (a voice note), done (the user marks an agent as done), finish (an agent finishes), ask (an agent needs the user), call-start and call-end. " +
         "A speech model is speech to text (slot stt: the dictation and the voice notes) or text to speech (slot tts: the listen button of a conversation), with sources: device, local (a program on this computer), openrouter, xai or deepgram (a service, with its key). show gives the state of each source: \"\" ready, key (the user must give the key of the service on the page of the model in Settings › Marketplace), install, busy or none. " +
         "install of a speech model installs the program of its local source in the background. use of a speech model makes it the model of its slot on the phones and the Mac window, with source, or else its first ready source. This tool never writes a key. " +
+        "publish: send a theme of the user (theme, a name of customize list) to the Marketplace, with name, about and repo, its public repository at GitHub. It needs the sign-in of this computer to the Yonder account. The theme waits for a check by the Yonder team before the Marketplace lists it, and a new publish sends a new version. A published own screen installs only after the person taps Install on its page and reads what it can do. Publish only when the user asks for it, and ask the user for the repository when you do not know it. " +
         "Call it when the user asks to find, see or get a theme, sounds, an orb or a speech model from the Marketplace, such as \"find me a darker theme\", \"use the calm orb\" or \"speak the briefs with Kokoro\", or to change or turn off a sound of Yonder, such as \"turn off the sound when I mark an agent as done\". Install and use an entry only when the user asks for it. " +
         "To change the screen in use from the words of the user, call customize.",
       inputSchema: {
-        action: z.enum(["search", "show", "install", "use"]),
+        action: z.enum(["search", "show", "install", "use", "publish"]),
         query: z.string().optional().describe("For search: the words to look for, such as \"dark\" or \"terminal\"."),
         entry: z.string().optional().describe("For show, install and use: the id of the entry, such as \"heyyonder/terminal\" or \"heyyonder/calm\". For use with event: \"off\" turns the sound of that event off."),
         event: z.enum(EVENTS.map((e) => e.id) as [SoundEvent, ...SoundEvent[]]).optional().describe("For use of a pack of sounds: set only this event."),
         source: z.enum(["device", "local", "openrouter", "xai", "deepgram"]).optional().describe("For use of a speech model: the source to use, such as \"local\" or \"openrouter\"."),
+        theme: z.string().optional().describe("For publish: the theme of the user, such as \"my-grid\"."),
+        name: z.string().optional().describe("For publish: the name in the Marketplace. The name of the theme when empty."),
+        about: z.string().optional().describe("For publish: one short line about the theme. Its about when empty."),
+        long: z.string().optional().describe("For publish: a longer description."),
+        repo: z.string().optional().describe("For publish: the public repository of the theme, such as https://github.com/<owner>/<repo>. The id of the entry is <owner>/<name>."),
       },
     },
-    ({ action, query, entry, event, source }) =>
+    ({ action, query, entry, event, source, theme, name: title, about, long, repo }) =>
       reply(async () => {
+        if (action === "publish") return publishTheme(theme ?? screenInUse().split("@")[0], { name: title, about, long, repo });
         const row = (id: string) => EVENTS.find((e) => e.id === id)!;
         const setSounds = (values: Record<string, string>) => editJson(PHONE_FILE, (c) => void Object.assign(c, values));
         if (action === "use" && event && entry?.trim() === "off") {
@@ -9166,7 +9219,7 @@ Bun.serve({
             if (e.lane !== "checked") throw new Error(`${e.name} is not in the checked lane, so Yonder does not install it.`);
             installTool(tool, env);
             res = Response.json({ speech: speechStates(e) });
-          } else res = Response.json(e.kind === "sounds" ? { pack: await market.installSounds(SOUNDS, e) } : e.kind === "orb" ? { orb: await market.installOrb(ORBS, e) } : { screen: await market.install(SCREENS, e) });
+          } else res = Response.json(e.kind === "sounds" ? { pack: await market.installSounds(SOUNDS, e) } : e.kind === "orb" ? { orb: await market.installOrb(ORBS, e) } : { screen: await market.install(SCREENS, e, fetch, true) });
         } else if (url.searchParams.has("sample")) {
           const e = entries.find((x) => x.id === url.searchParams.get("sample"));
           if (e?.kind !== "speech") throw new Error("The Marketplace has no such speech model.");
