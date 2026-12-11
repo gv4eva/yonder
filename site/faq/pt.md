@@ -41,7 +41,7 @@ Um celular pareia com vários computadores. Baixe o app para iPhone na App Store
 
 ## Como funcionam as chamadas de voz?
 
-**Toque no botão de chamada no celular, ou na tecla Command direita no Mac.**
+**Toque no botão de chamada no celular.**
 As chamadas usam a API de voz em tempo real da xAI.
 
 ## Como consigo ajuda?

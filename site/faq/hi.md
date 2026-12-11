@@ -41,7 +41,7 @@ answer as it shows: a "## question", then the bold lead, then one line of detail
 
 ## वॉइस कॉल कैसे काम करती है?
 
-**फ़ोन पर कॉल बटन टैप करें, या Mac पर राइट Command key।**
+**फ़ोन पर कॉल बटन टैप करें।**
 कॉल xAI के रियलटाइम वॉइस API का इस्तेमाल करती है।
 
 ## मदद कैसे मिलेगी?

@@ -41,7 +41,7 @@ One phone pairs with many computers. Get the iPhone app on the App Store.
 
 ## How do the voice calls work?
 
-**Tap the call button on the phone, or the right Command key on the Mac.**
+**Tap the call button on the phone.**
 The calls use the realtime voice API of xAI.
 
 ## How do I get help?

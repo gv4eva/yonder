@@ -41,7 +41,7 @@ Un telefono si abbina a più computer. Scarica l'app per iPhone dall'App Store.
 
 ## Come funzionano le chiamate vocali?
 
-**Tocca il pulsante di chiamata sul telefono, o il tasto Command destro sul Mac.**
+**Tocca il pulsante di chiamata sul telefono.**
 Le chiamate usano l'API vocale in tempo reale di xAI.
 
 ## Come ottengo aiuto?

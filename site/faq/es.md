@@ -41,7 +41,7 @@ Un teléfono se vincula con muchas computadoras. Descarga la app para iPhone en 
 
 ## ¿Cómo funcionan las llamadas de voz?
 
-**Toca el botón de llamada en el teléfono, o la tecla Comando derecha en la Mac.**
+**Toca el botón de llamada en el teléfono.**
 Las llamadas usan la API de voz en tiempo real de xAI.
 
 ## ¿Cómo consigo ayuda?

@@ -1945,7 +1945,14 @@ export function App() {
     }, () => {});
   useEffect(() => void loadValues(), [settings]);
   // The Context tab rows load again when an agent opens too, so a change of config.json by hand shows with no build.
-  // They have their own load, because loadValues also puts the model of a new agent back to its default.
+  // They have their own load, because loadValues also puts the model of a new agent back to its default. They load
+  // again when the window comes to the front too, so a key that an agent wrote to keybindings.json works at once.
+  const [focused, setFocused] = useState(0);
+  useEffect(() => {
+    const focus = () => setFocused((n) => n + 1);
+    addEventListener("focus", focus);
+    return () => removeEventListener("focus", focus);
+  }, []);
   useEffect(() => {
     const picks = accentPicks();
     void yonder.settings.schema().then((all) => {
@@ -1971,7 +1978,7 @@ export function App() {
       if (v.accent !== undefined) applyAccent(v.accent);
       else if (old) void yonder.settings.set("accent", old).then(() => applyAccent(old), () => {});
     }, () => {});
-  }, [settings, opened]);
+  }, [settings, opened, focused]);
   // The Claude Code row of the Settings: the tools of Yonder in each Claude Code session of the user.
   const [claudeMcp, setClaudeMcp] = useState(false);
   const loadClaudeMcp = (on?: boolean) => yonder.settings.claudeMcp(on).then((m) => setClaudeMcp(m.on), () => void (on !== undefined && loadClaudeMcp()));
