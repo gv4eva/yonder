@@ -28,7 +28,9 @@ another computer, read [Back up and move](backup.md).
 ## Rows of the Settings
 
 - **General › Steer** (off by default): a message to a running agent
-  stops its turn, and the agent continues at once with the message.
+  stops its turn, and the agent continues at once with the message. An
+  agent that shows Monitoring gets the message without a stop, so its
+  background work keeps running.
 - **General › Outside sessions** (on by default): off hides the Claude
   Code sessions that you started outside Yonder, and the agents in herdr.
 - **General › Agents of agents** (on by default): off hides the agents

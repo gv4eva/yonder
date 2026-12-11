@@ -41,6 +41,9 @@ result that you did not read yet.
   chat.
 - When an agent needs your yes, an **approval** card comes up from the
   bottom of the screen. Approve or deny it there.
+- An agent that waits on long work in the background shows
+  **Monitoring**. Each time it reports progress, the phone gets a push,
+  at most one every 15 minutes.
 - A sub-agent shows as the number of its agent and a letter, such as
   21B. A message to 21B goes through agent 21.
 
