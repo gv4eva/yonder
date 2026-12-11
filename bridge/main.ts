@@ -47,7 +47,7 @@ import { judge } from "./judge";
 import { keepOpen } from "./keep-open";
 import { inTerminal as openTerminal, terminalName, terminals } from "./terminal";
 import { handoffText } from "./handoff";
-import { check as checkScreen, DEFAULT as DEFAULT_SCREEN, fork as forkScreen, refreshRules, importScreen, lastError, list as listScreens, rename as renameScreen, markBad, remove as removeScreen, read as readScreen, SAMPLES as SCREEN_SAMPLES, screensRoot, starter, take as takeScreen, tryPage, versions as screenVersions, watch as watchScreens, type Look } from "./ui";
+import { check as checkScreen, DEFAULT as DEFAULT_SCREEN, fork as forkScreen, readSource, refreshRules, importScreen, lastError, list as listScreens, rename as renameScreen, markBad, remove as removeScreen, read as readScreen, SAMPLES as SCREEN_SAMPLES, screensRoot, starter, take as takeScreen, takeSource, tryPage, versions as screenVersions, watch as watchScreens, type Look } from "./ui";
 import { getFile, pageRef, sendFile, syncer, type PageRef } from "./sync";
 import * as People from "./people";
 import * as market from "./marketplace";
@@ -863,17 +863,21 @@ const sync = syncer({
     // The page of an own screen goes as its sha256 (bridge/sync.ts), and `prepare` sends the page first.
     for (const { name } of listScreens(SCREENS))
       try {
-        const { look } = readScreen(SCREENS, name);
-        out[`screen:${name}`] = typeof look.page === "string" ? { ...look, page: pageRef(look.page) } : look;
+        const { look, n } = readScreen(SCREENS, name);
+        const source = readSource(SCREENS, name, n);
+        out[`screen:${name}`] = typeof look.page === "string" ? { ...look, page: pageRef(look.page), ...(source && { bundle: pageRef(source) }) } : look;
       } catch {} // Each version of it failed.
     return out;
   },
   prepare: async (token) => {
     for (const { name } of listScreens(SCREENS))
       try {
-        const page = readScreen(SCREENS, name).look.page;
-        if (typeof page !== "string" || sentPages.has(pageRef(page).sha256)) continue;
-        sentPages.add((await sendFile(SITE, token, "page.html", page)).sha256);
+        const { look, n } = readScreen(SCREENS, name);
+        const files: [string, "page.html" | "source.json"][] = [];
+        if (typeof look.page === "string") files.push([look.page, "page.html"]);
+        const source = readSource(SCREENS, name, n);
+        if (source) files.push([source, "source.json"]);
+        for (const [text, kind] of files) if (!sentPages.has(pageRef(text).sha256)) sentPages.add((await sendFile(SITE, token, kind, text)).sha256);
       } catch (e) {
         console.error(`Yonder sync: the page of ${name}: ${(e as Error).message}`);
       }
@@ -886,10 +890,13 @@ const sync = syncer({
         if (existsSync(join(SCREENS, name))) deleteScreen(name);
         return;
       }
-      const look = v as Look & { page?: unknown };
+      const { bundle, ...look } = v as Look & { page?: unknown; bundle?: PageRef };
       const ref = look.page && typeof look.page === "object" ? (look.page as PageRef) : undefined;
-      takeScreen(SCREENS, name, ref ? { ...look, page: await getFile(SITE, token, ref.sha256) } : (look as Look));
-      if (ref) sentPages.add(ref.sha256);
+      // The source of a built theme comes with its page, so the next change on this computer starts from the source.
+      const [page, source] = await Promise.all([ref && getFile(SITE, token, ref.sha256), bundle?.sha256 ? getFile(SITE, token, bundle.sha256) : undefined]);
+      const n = takeScreen(SCREENS, name, page ? { ...look, page } : (look as Look)) ?? readScreen(SCREENS, name).n;
+      if (source) takeSource(SCREENS, name, n, source);
+      for (const r of [ref, bundle]) if (r?.sha256) sentPages.add(r.sha256);
       return;
     }
     // The profiles of the account, with the variables, the folder and the program of this computer. The default profile

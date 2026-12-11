@@ -6,7 +6,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { lintScreen } from "./screen-lint";
-import { fork, importScreen, rename, list, markBad, publish, read, SAMPLES, save, screensRoot, starter, tryPage, versions } from "./ui";
+import { fork, importScreen, readSource, rename, list, markBad, publish, read, SAMPLES, save, screensRoot, starter, takeSource, tryPage, versions } from "./ui";
 
 const root = mkdtempSync(join(tmpdir(), "yonder-ui-"));
 try {
@@ -82,6 +82,29 @@ try {
   ["app.js", "theme.json"].forEach((f) => old(join(drop, f)));
   assert.equal(await publish(root, "drop"), 3);
   assert.equal(read(root, "drop").look.name, "Drop two");
+
+  // A theme with a build keeps its source with each version (<n>.src.json): the code, the styles and the pictures, but no
+  // node_modules, dist, lockfile, theme.json or file that the bridge makes. Another computer writes it back.
+  const built = join(root, "built");
+  mkdirSync(join(built, "src"), { recursive: true });
+  writeFileSync(join(built, "theme.json"), JSON.stringify({ name: "Built", kind: "screen" }));
+  writeFileSync(join(built, "package.json"), JSON.stringify({ scripts: { build: "mkdir -p dist && cp index.html dist/index.html" } }));
+  writeFileSync(join(built, "index.html"), "<p>Built</p><script>yonder.ready()</script>");
+  writeFileSync(join(built, "src", "app.js"), "export const a = 1;");
+  writeFileSync(join(built, "run.sh"), "echo no");
+  ["theme.json", "package.json", "index.html", "src/app.js", "run.sh"].forEach((f) => old(join(built, f)));
+  assert.equal(await publish(root, "built"), 1);
+  const source = JSON.parse(readSource(root, "built", 1)!);
+  assert.deepEqual(Object.keys(source).sort(), ["index.html", "package.json", "src/app.js"]);
+  assert.equal(Buffer.from(source["src/app.js"], "base64").toString(), "export const a = 1;");
+  // The source of another computer: its files go into the folder, and a path out of the folder or an unknown kind of file
+  // is refused.
+  const other = fork(root, "dashboard").name;
+  takeSource(root, other, read(root, other).n, JSON.stringify({ "src/app.js": Buffer.from("// mine").toString("base64") }));
+  assert.equal(readFileSync(join(root, other, "src", "app.js"), "utf8"), "// mine");
+  assert.ok(readSource(root, other, read(root, other).n));
+  assert.throws(() => takeSource(root, other, 1, JSON.stringify({ "../evil.js": "eA==" })), /wrong file/);
+  assert.throws(() => takeSource(root, other, 1, JSON.stringify({ "run.sh": "eA==" })), /wrong file/);
 
   // Import: a folder elsewhere stays the source, through the link source/, and gets a screen.json when it has none.
   const ext = mkdtempSync(join(tmpdir(), "yonder-front-"));

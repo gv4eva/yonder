@@ -30,7 +30,7 @@ const site = Bun.serve({
     if (!url.pathname.startsWith("/api/app/")) return new Response("", { status: 404 });
     if (req.headers.get("authorization") !== "Bearer t-ada") return Response.json({ error: "Sign in again." }, { status: 401 });
     if (url.pathname === "/api/app/files" && req.method === "POST") {
-      if (req.headers.get("content-encoding") !== "gzip" || req.headers.get("x-yonder-file") !== "page.html") return Response.json({ error: "gzip, page.html" }, { status: 400 });
+      if (req.headers.get("content-encoding") !== "gzip" || !["page.html", "source.json"].includes(req.headers.get("x-yonder-file") ?? "")) return Response.json({ error: "gzip, page.html" }, { status: 400 });
       const text = await unzip(req);
       const sha256 = new Bun.CryptoHasher("sha256").update(text).digest("hex");
       files.set(sha256, text);
@@ -51,7 +51,7 @@ const site = Bun.serve({
 
 type Box = { port: number; config: string; proc: ReturnType<typeof Bun.spawn> };
 const boxes: Box[] = [];
-function start(name: string, config: Record<string, unknown>, phone: Record<string, unknown>, screens: Record<string, object> = {}, pages: Record<string, string> = {}) {
+function start(name: string, config: Record<string, unknown>, phone: Record<string, unknown>, screens: Record<string, object> = {}, pages: Record<string, string> = {}, extra: Record<string, string> = {}) {
   const home = join(TMP, name);
   const port = free();
   const dir = join(home, ".config", `yonder-${port}`);
@@ -62,6 +62,10 @@ function start(name: string, config: Record<string, unknown>, phone: Record<stri
     mkdirSync(join(dir, "ui", screen), { recursive: true });
     writeFileSync(join(dir, "ui", screen, "screen.json"), JSON.stringify(look));
     if (pages[screen]) writeFileSync(join(dir, "ui", screen, "index.html"), pages[screen]);
+  }
+  for (const [path, text] of Object.entries(extra)) {
+    mkdirSync(join(dir, "ui", path, ".."), { recursive: true });
+    writeFileSync(join(dir, "ui", path), text);
   }
   const env = { ...process.env, HOME: home, YONDER_PORT: String(port), YONDER_SITE: `http://127.0.0.1:${site.port}` };
   const proc = Bun.spawn(["bun", join(WT, "bridge/main.ts")], { env, stdout: "ignore", stderr: Bun.file(join(TMP, `${name}.log`)) });
@@ -88,11 +92,12 @@ try {
   // A: the first computer. B: a new computer with its own values.
   const work = { id: "work", name: "Work", cli: "claude", own: true };
   const page = `<p>Grid</p><script>yonder.ready()</script><!-- ${"x".repeat(3_000_000)} -->`;
-  const a = start("a", { contextDetail: "verbose", steer: true, accent: "#0090ff", defaultFolder: "/a/work", mode: "auto", cli: "work", profiles: [{ ...work, env: { KEY: "a-secret" }, program: "/a/claude" }] }, { theme: "dark", wake: "on" }, { night: style, grid: { name: "Grid", kind: "screen" } }, { grid: page });
+  const a = start("a", { contextDetail: "verbose", steer: true, accent: "#0090ff", defaultFolder: "/a/work", mode: "auto", cli: "work", profiles: [{ ...work, env: { KEY: "a-secret" }, program: "/a/claude" }] }, { theme: "dark", wake: "on" }, { night: style, grid: { name: "Grid", kind: "screen" }, shop: { name: "Shop", kind: "screen" } }, { grid: page, shop: "<p>Shop</p><script>yonder.ready()</script>" }, { "shop/package.json": JSON.stringify({ scripts: { build: "mkdir -p dist && cp index.html dist/index.html" } }), "shop/src/app.js": "export const shop = 1;" });
   const b = start("b", { contextDetail: "minimal", defaultFolder: "/b/work", profiles: [{ id: "work", name: "Old", cli: "claude", env: { KEY: "b-secret" } }] }, { theme: "light", wake: "off" });
   for (const x of [a, b]) await until(`the bridge on ${x.port} answers`, () => call(x, "/sync").then((s) => s.token === false));
   await until("the screen of A has version 1", () => existsSync(join(a.config, "ui", "night", "1.json")));
   await until("the own screen of A has version 1", () => existsSync(join(a.config, "ui", "grid", "1.html")), 60_000);
+  await until("the built theme of A has version 1 with its source", () => existsSync(join(a.config, "ui", "shop", "1.src.json")), 60_000);
   await call(a, "/phone-config", { ui: "night@1" });
 
   // A signs in: its settings and its screen go up, and nothing that stays on the computer.
@@ -109,6 +114,8 @@ try {
   const grid = backup.data["screen:grid"]?.v as { page?: { sha256: string; size: number } };
   assert(grid?.page?.sha256 && files.get(grid.page.sha256) === readFileSync(join(a.config, "ui", "grid", "1.html"), "utf8"), "the page goes to the files, and the backup names its sha256");
   assert(JSON.stringify(backup.data).length < 100_000, "the backup stays small with a page of 3 MB");
+  const shop = backup.data["screen:shop"]?.v as { bundle?: { sha256: string } };
+  assert(shop?.bundle?.sha256 && files.get(shop.bundle.sha256) === readFileSync(join(a.config, "ui", "shop", "1.src.json"), "utf8"), "the source of a built theme goes to the files, and the backup names its sha256");
   // A bridge of before sends a page in the backup itself, and a new bridge still takes it.
   backup = { version: backup.version + 1, data: { ...backup.data, "screen:old": { v: { name: "Old", kind: "screen", page: "<p>Old</p><script>yonder.ready()</script>" }, at: Date.now() } } };
 
@@ -118,6 +125,8 @@ try {
   await until("B gets the screen and uses it", () => existsSync(join(b.config, "ui", "night", "1.json")) && read(b, "phone.json").ui?.startsWith("night@"));
   await until("B gets the page of the own screen from the files", () => readFileSync(join(b.config, "ui", "grid", "1.html"), "utf8") === page);
   await until("B takes a page that a bridge of before put in the backup", () => readFileSync(join(b.config, "ui", "old", "1.html"), "utf8").includes("<p>Old</p>"));
+  await until("B gets the source of the built theme, to change it there", () => readFileSync(join(b.config, "ui", "shop", "src", "app.js"), "utf8") === "export const shop = 1;" && existsSync(join(b.config, "ui", "shop", "package.json")));
+  assert(!existsSync(join(b.config, "ui", "shop", "theme.json")) || !("bundle" in JSON.parse(readFileSync(join(b.config, "ui", "shop", "theme.json"), "utf8"))), "the name of the source does not go into theme.json");
   assert(read(b, "config.json").contextDetail === "verbose" && read(b, "config.json").steer === true, "B gets the settings of A");
   assert(read(b, "phone.json").wake === "off" && read(b, "config.json").defaultFolder === "/b/work", "B keeps its wake word and its folder");
   const bWork = read(b, "config.json").profiles?.[0];

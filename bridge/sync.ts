@@ -22,7 +22,7 @@ export type PageRef = { sha256: string; size: number };
 export const pageRef = (page: string): PageRef => ({ sha256: createHash("sha256").update(page).digest("hex"), size: Buffer.byteLength(page) });
 
 // Sends a file of a theme of the user to yonder.so (/api/app/files), gzipped. The answer names it by its sha256.
-export async function sendFile(site: string, token: string, name: "theme.json" | "page.html", text: string): Promise<PageRef> {
+export async function sendFile(site: string, token: string, name: "theme.json" | "page.html" | "source.json", text: string): Promise<PageRef> {
   const res = await fetch(`${site}/api/app/files`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/octet-stream", "content-encoding": "gzip", "x-yonder-file": name },

@@ -91,9 +91,12 @@ into a theme folder to start by hand.
 
 - **The sync.** When the user signs in to the Yonder account on the
   computer, each theme of the user goes to the account: the theme.json,
-  and the built page of an own screen as a file. Each other computer of
-  the user gets it, and its phones get it over the air. The source
-  (`src/`, `package.json`) stays on the computer: keep it in Git.
+  the built page of an own screen as a file, and the source of a theme
+  with a build (`src/`, `package.json`, pictures and fonts, with no
+  `node_modules` and no `dist`). Each other computer of the user gets
+  it, with the source in its theme folder, so an agent there changes the
+  theme from its source. Its phones get it over the air. The newest
+  change wins.
 - **Publish.** `marketplace` with `publish`, the theme and `repo` (its
   public repository at GitHub) sends the newest good version to the
   Yonder Marketplace: the theme.json and the built page, nothing else.

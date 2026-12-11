@@ -87,6 +87,12 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
   small, and a theme of 4 MB syncs. A bridge of before sends the page in the backup itself, and this bridge still takes
   it. A bridge of before that gets a name in place of a page keeps the version that it has. A page that does not come
   keeps its older time in the base, so the next sync tries it again. The body of the backup goes gzipped.
+- **The source of a theme with a build goes with each version (`<n>.src.json`), and the sync carries it as one more file
+  (`bundle` of the look).** So another computer changes the theme from its source, not from the built page. It holds
+  only code, styles, pictures and fonts, 4 MB at most, with no `node_modules`, `dist`, lockfile or file of the bridge.
+  The other computer writes it into the theme folder and counts the folder as built, so no build runs until the next
+  change. An imported folder keeps its source where it is, and does not sync it. A bridge of before puts the key
+  `bundle` into theme.json, which does nothing.
 - **theme.json is the manifest of a theme folder; screen.json is its old name.** A folder of before keeps screen.json,
   and theme.json wins when a folder has both. A version that the bridge writes from the sync or the Marketplace writes
   theme.json and removes screen.json.
