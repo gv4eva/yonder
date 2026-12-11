@@ -52,7 +52,7 @@ const extra = (id: string, name: string, about: string, theme: object) => ({ ...
 const at = `${RAW}/${COMMIT}/themes`;
 doc.entries.push(
   extra("heyyonder/night", "Night", "The Terminal style, as a download.", { builtin: null, screen: false, files: [{ name: "theme.json", url: `${at}/terminal/theme.json`, sha256: "02c93ca3e7472349cc0d1cf9ba7882d4acf9e18de82db9f46000e2249b49df4f" }] }),
-  extra("heyyonder/arcade", "Arcade", "An own screen that this app does not have.", { builtin: null, screen: true, files: [{ name: "theme.json", url: `${at}/duet/theme.json`, sha256: "" }, { name: "page.html", url: `${at}/duet/page.html`, sha256: "" }] }),
+  extra("heyyonder/arcade", "Arcade", "An own screen that this app does not have, with a wrong hash.", { builtin: null, screen: true, files: [{ name: "theme.json", url: `${at}/duet/theme.json`, sha256: "" }, { name: "page.html", url: `${at}/duet/page.html`, sha256: "" }] }),
 );
 // A commit of the repository of the app that has the four files of public/sounds/yonder/.
 doc.entries.push(soundEntry("heyyonder/bells", "Bells", "bb03e95e08467d5cf96735885d9fdda66f05b19d", null));
@@ -339,9 +339,10 @@ try {
   assert(links === 0 && !(await text(page, "body")).includes("blocked a link"), "the page gives no Marketplace link to the bridge");
   await page.locator(".page-back").last().click();
 
-  // An own screen that the app does not have does not install.
+  // An own screen installs after the tap on Install (bridge/marketplace-check.ts checks a good one), and a file with a
+  // wrong hash stops it.
   await card(page, "Arcade").locator(".market-get").click();
-  await until(async () => (await text(page, ".page-note")).includes("downloads only a style"), "an own screen that the app does not have is refused");
+  await until(async () => (await text(page, ".page-note")).includes("does not match its hash"), "an own screen with a wrong hash is refused", 60_000);
   assert(!existsSync(join(CONFIG, "themes", "arcade")), "the refused theme saved nothing");
 
   // A style that the app does not have: the bridge downloads it from GitHub, checks its hash, and the page shows it live.

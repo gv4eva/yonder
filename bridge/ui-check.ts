@@ -43,7 +43,7 @@ try {
   const b = starter(root, "only one chat and a big mic", "dashboard");
   assert.equal(b.name, "my-only-one-chat-and");
   assert.match(readFileSync(join(b.dir, "CLAUDE.md"), "utf8"), /ui\?guide/);
-  assert.ok(existsSync(join(b.dir, "index.html")) && existsSync(join(b.dir, "screen.json")));
+  assert.ok(existsSync(join(b.dir, "index.html")) && existsSync(join(b.dir, "theme.json")) && !existsSync(join(b.dir, "screen.json")));
   assert.equal(read(root, b.name).n, 1);
 
   // The drop-in folder: screen.json and index.html with a local script, style sheet and picture make version 1, with
@@ -76,6 +76,12 @@ try {
   assert.equal(await publish(root, "drop"), undefined);
   assert.match(readFileSync(join(drop, "build.log"), "utf8"), /1 MB when gzipped/);
   assert.equal(read(root, "drop").n, 2);
+  // theme.json wins over screen.json, its old name, when a folder has both.
+  writeFileSync(join(drop, "app.js"), "yonder.ready(); // 3");
+  writeFileSync(join(drop, "theme.json"), JSON.stringify({ name: "Drop two" }));
+  ["app.js", "theme.json"].forEach((f) => old(join(drop, f)));
+  assert.equal(await publish(root, "drop"), 3);
+  assert.equal(read(root, "drop").look.name, "Drop two");
 
   // Import: a folder elsewhere stays the source, through the link source/, and gets a screen.json when it has none.
   const ext = mkdtempSync(join(tmpdir(), "yonder-front-"));

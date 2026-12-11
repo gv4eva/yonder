@@ -35,14 +35,28 @@ the pack of sounds, the orb and the speech model. The code: `bridge/marketplace.
   page parses the link.
 - **An app that has the theme built in downloads nothing (`theme.builtin`).** It uses its own copy, so the install of
   an official theme needs no request to GitHub.
-- **A file comes only from `raw.githubusercontent.com/heyyonder/yonder/<commit>/themes/`.** The prefix is fixed in the
-  code, and no setting replaces it. So a changed list cannot send the bridge to another server or repository. A commit
-  never changes, so a file never changes under its sha256. The bridge tests the address as `fetch` reads it, so a path
-  with `..` does not pass.
+- **A file of a theme comes only from `raw.githubusercontent.com/heyyonder/yonder/<commit>/themes/`, or from
+  `yonder.so/marketplace/files/<sha256>` for a theme that a person published.** Both prefixes are fixed in the code
+  (`FILE` and `PUBLISHED`), and no setting replaces them. So a changed list cannot send the bridge to another server. A
+  commit never changes, and yonder.so keeps a published file under the sha256 of its bytes, which it makes itself, so a
+  file never changes under its hash. The address of a published file must name the same sha256 as the list. The bridge
+  tests the address as `fetch` reads it, so a path with `..` does not pass. Until 2026-12-11 a theme came only from the
+  repository of the app.
 - **A file with a wrong sha256 stops the install, and nothing is saved.** Each check comes before the save.
-- **Only a style downloads.** A style is data, so it cannot break the app or read a thing. A downloaded page would get
-  the whole API of a screen. The bridge refuses an own screen three times: by `theme.screen` of the list, by a
-  `page.html` file, and by `kind` or `page` in the downloaded `theme.json`.
+- **A published theme has only its two files: `theme.json` and, for an own screen, `page.html`, the built page.** No
+  build runs on the computer of the person who installs it, so nothing of the theme runs outside its frame.
+- **An own screen installs only after a tap on Install on the page of its entry (`byUser`).** Its page gets the whole
+  API of a screen: it can send messages to the agents and answer approvals. So the `marketplace` tool of an agent
+  refuses it, and the page of the entry shows what it can do (`can`) before the tap. yonder.so makes the `can` lines from
+  the `tools` and `abilities` of its theme.json, which the frame enforces (`src/OwnScreen.tsx`), and the person says yes
+  to each phone ability.
+- **The list, the page file and the theme.json must agree.** A style names no page, an own screen has its page, and a
+  theme.json with a `page` key is no theme.
+- **Publish (`marketplace` with `publish`) sends the newest good version of a theme of the user to yonder.so**, as the
+  files of the account (`sendFile` in `bridge/sync.ts`), with a name, a line about it, and its public repository at
+  GitHub. The id of the entry is `<owner of the repository>/<name>`. The entry waits in the lane `pending`, which no
+  list shows, until the Yonder team checks it and sets the lane to `checked`. A new publish is a new version, which
+  waits again. Publish needs the sign-in of the computer to the account.
 - **The iPhone lists a theme that is not built in only when it is a style.** An app of the App Store downloads no page.
 - **Only the checked lane installs.** The reviewed lane needs a card and the owner, which this step does not have.
 - **A downloaded theme is a theme of the user, in `themes/<name>/`, with the id of its entry in `from`.** So Settings ›

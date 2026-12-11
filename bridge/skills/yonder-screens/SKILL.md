@@ -1,44 +1,56 @@
 ---
 name: yonder-screens
-description: Build or change a screen of the Yonder app on the phone and the Mac - a theme, a style, the colors, the accent, the light and dark look, or a whole own front end in ~/.config/yonder/themes/<name>/. Use when a task names a Yonder screen, theme, style, layout or skin, when the working folder is under ~/.config/yonder/themes/ (or its old link ui/), or when the customize tool of Yonder sent the task. Covers the folder, the window.yonder API, the theme tokens, the parts that each screen must have, the check, the preview, the rollback, fork and rename.
+description: Build or change a theme of the Yonder app on the phone and the Mac - a style (the colors, the accent, the font, the light and dark look, the words, the tabs) or an own screen (a whole own front end, in plain HTML or in React with Base UI) in ~/.config/yonder/themes/<name>/. Use when a task names a Yonder theme, screen, style, layout or skin, when the working folder is under ~/.config/yonder/themes/ (or its old link ui/), or when the customize tool of Yonder sent the task. Covers the folder, theme.json, the window.yonder API, the theme tokens, the React starter, the parts that each own screen must have, the check, the preview, the sync, Publish to the Marketplace, the rollback, fork and rename.
 ---
 
-# Yonder screens
+# Yonder themes
 
 Yonder hosts this skill for the agents of each CLI. The source is
 `bridge/skills/yonder-screens/` in the Yonder repository, and the bridge
 also serves it at `$YONDER_BRIDGE/ui?guide` (`http://127.0.0.1:7787` when
 `YONDER_BRIDGE` is not set).
 
-A screen is the look of the Yonder app on the phone and the Mac. The app
-is a skeleton: the link to the computer, the voice call, the native parts
-and the phone abilities. A screen sits on top of it and reaches it only
-through the API `window.yonder`.
+A **theme** is the look of the Yonder app on the phone and the Mac. The
+app is a skeleton: the link to the computer, the voice call, the native
+parts and the phone abilities. A theme sits on top of it. This skill
+calls the same thing a theme everywhere. Old names in the code and the
+tools are "screen", "look" and "ui": they mean a theme.
 
-## Two kinds of screen
+## Pick one of three ways
 
-- A **style** is one `screen.json` with values for the default screen:
-  the colors, the font, the corners, the density, the glass, the talk
-  layout, the tabs and some words. It cannot break the app. Read
-  [references/style.md](references/style.md).
-- An **own screen** (`"kind": "screen"`) is a web page that replaces the
-  whole screen, in a sandboxed frame. Read
-  [references/api.md](references/api.md) and
-  [references/patterns.md](references/patterns.md).
+| The user wants | Make | Read |
+|---|---|---|
+| Other colors, a font, corners, words or tabs | A **style**: only `theme.json` with values for the default screen. It cannot break the app. | [references/style.md](references/style.md) |
+| Another layout, in a few files | An **own screen** in plain HTML: `theme.json` with `"kind": "screen"`, and `index.html`. | [references/api.md](references/api.md), [references/patterns.md](references/patterns.md) |
+| Another layout, with components | An **own screen** in React with Base UI: start from the React starter (below), and the computer builds it. | The same, and "The React starter" below |
 
-Use a style when the user wants other colors, fonts, words or tabs. Use
-an own screen only when the user wants another layout.
+Start with a style when you are not sure. An own screen replaces the
+whole screen, in a sandboxed frame, and reaches the app only through the
+API `window.yonder`. It gets no native control of iOS, so it draws each
+control itself.
+
+## What a theme can change
+
+| Part | Style | Own screen |
+|---|---|---|
+| Colors of light and dark, accent, font, corners, density, glass | Yes (`look` in theme.json) | Yes, in its own CSS, with the variables of the theme |
+| Words of the screen and the tabs (`copy`, `tabs`) | Yes | Yes |
+| The layout: what shows where, new views, own components | No | Yes |
+| The talk layout (`talk`) | Yes | Its own call button |
+| Tools of Yonder and phone abilities (`tools`, `abilities`) | No | Only the ones that theme.json names. The user says yes to each phone ability. |
+| Network, a CDN, a font from the web | No | No: the page has no network. Bundle each file. |
 
 ## The folder
 
-Each screen of the user is a folder: `~/.config/yonder/themes/<name>/`. The
+Each theme of the user is a folder: `~/.config/yonder/themes/<name>/`. The
 name has `a` to `z`, `0` to `9` and `-`.
 
 | File | What it is |
 |---|---|
-| `screen.json` | The manifest: `name`, `about`, `kind`, the values of a style, `tools` and `abilities`. You change it. |
+| `theme.json` | The manifest: `name`, `about`, `kind`, the values of a style, `tools` and `abilities`. You change it. An older folder has `screen.json`, the old name of the same file: keep it, or rename it to `theme.json`, which wins when both are there. |
 | `index.html` | The page of an own screen, with its local `.js`, `.css`, pictures and fonts. You change it. |
-| `package.json` | Optional. With a `build` script, the computer runs `bun run build` and takes `dist/index.html` (or the folder in `"dist"` of screen.json). |
+| `package.json` | Optional. With a `build` script, the computer runs `bun run build` and takes `dist/index.html` (or the folder in `"dist"` of theme.json). The React starter has one. |
+| `src/` | The source of a build, such as the React starter. You change it. |
 | `source/` | Only after an import: the link to the folder of the user, or a Git clone. Change the files there. |
 | `1.json`, `1.html`, `2.json` ... | The versions. The computer makes them. Never write or change them. |
 | `state.json` | The notes, the bad marks and the hash of the source. The computer makes it. Never change it. |
@@ -47,14 +59,48 @@ name has `a` to `z`, `0` to `9` and `-`.
 
 ## How a change gets to the phone
 
-1. Change `screen.json` or `index.html` (or the files in `source/`).
+1. Change `theme.json`, `index.html` or `src/` (or the files in
+   `source/`).
 2. After 2 seconds with no change, the computer runs the build (when
    there is one). It puts each local script, style sheet, picture and
    font into one page. A path to the web stays as it is and shows
    nothing, because the page has no network.
 3. The computer runs the check (see "The check"). It saves the page as
    the next version only when the check passes and the page changed.
-4. Each phone that shows this screen gets the new version in seconds.
+4. Each phone that shows this theme gets the new version in seconds,
+   over the air from the computer. No app update and no store review.
+
+## The React starter
+
+`customize` with `new` and `from: "react"` makes a theme folder from the
+React starter. The skill folder has a copy in `starter-react/`: copy it
+into a theme folder to start by hand.
+
+- `package.json`: React, Base UI (`@base-ui/react`), Vite and
+  `vite-plugin-singlefile`. The computer runs `bun install` the first
+  time, then `bun run build` after each change.
+- `vite.config.js`: the build to one `dist/index.html`.
+- `starter-react/src/App.jsx`: each part that an own screen must have, and a `Menu` of
+  Base UI on each agent. Change it, and keep those parts.
+- Use any component of Base UI or your own. Import each file, picture
+  and font, so the build puts it in the page. Use no dynamic `import()`.
+- The classes of the kit (`y-page`, `y-row`, `y-button` ...) work in
+  React too, as `className`.
+
+## The sync and the Marketplace
+
+- **The sync.** When the user signs in to the Yonder account on the
+  computer, each theme of the user goes to the account: the theme.json,
+  and the built page of an own screen as a file. Each other computer of
+  the user gets it, and its phones get it over the air. The source
+  (`src/`, `package.json`) stays on the computer: keep it in Git.
+- **Publish.** `marketplace` with `publish`, the theme and `repo` (its
+  public repository at GitHub) sends the newest good version to the
+  Yonder Marketplace: the theme.json and the built page, nothing else.
+  The Yonder team checks it before the Marketplace lists it. A person
+  installs a published own screen only with a tap on Install, after the
+  page of the entry shows what it can do. The iPhone app lists only
+  styles that are not built in.
 
 The page must be 4 MB or less, and 1 MB or less when gzipped. A build
 must give one entry script with no dynamic imports. For Vite, use
@@ -175,13 +221,14 @@ stays there.
   sample becomes a screen of the user first. The folder name stays, and
   the rename makes a new version. A page can call
   `yonder.screen.rename(id, name)`. You can also change `name` in
-  `screen.json`.
+  `theme.json`.
 
 The `customize` actions are `list`, `use`, `reset`, `fork`, `versions`,
 `new`, `import`, `change`, `rename` and `delete`. The samples are `yonder` (the
 default), `dashboard`, `big`, `terminal`, `omarchy`, `playful`, `duet`,
 `grok-bot`, `muse` and `dots`. The page of `dashboard` is a good start for an
-own screen. `duet`, `grok-bot`, `muse` and `dots` give each agent a picture,
+own screen in plain HTML, and `new` with `from: "react"` is the start of an
+own screen in React. `duet`, `grok-bot`, `muse` and `dots` give each agent a picture,
 and fit the keyboard of the phone.
 `bun bridge/themes-e2e.ts` in the Yonder repository checks them on the phone.
 

@@ -13,6 +13,7 @@ import API from "./skills/yonder-screens/references/api.md" with { type: "text" 
 import STYLE from "./skills/yonder-screens/references/style.md" with { type: "text" };
 import PATTERNS from "./skills/yonder-screens/references/patterns.md" with { type: "text" };
 import PAGE from "./skills/yonder-page/SKILL.md" with { type: "text" };
+import { REACT_STARTER } from "./starter-react";
 
 export const SKILL_NAME = "yonder-screens";
 export const FILES: Record<string, string> = {
@@ -20,9 +21,14 @@ export const FILES: Record<string, string> = {
   "references/api.md": API,
   "references/style.md": STYLE,
   "references/patterns.md": PATTERNS,
+  ...Object.fromEntries(Object.entries(REACT_STARTER).map(([path, text]) => [`starter-react/${path}`, text])),
 };
-// The whole skill as one page, for the agents and the old CLAUDE.md files that read /ui?guide.
-export const GUIDE = Object.values(FILES).join("\n\n---\n\n");
+// The whole skill as one page, for the agents and the old CLAUDE.md files that read /ui?guide: the documents, not the
+// files of the starter.
+export const GUIDE = Object.entries(FILES)
+  .filter(([path]) => path.endsWith(".md"))
+  .map(([, text]) => text)
+  .join("\n\n---\n\n");
 // Yonder's own skills, the built-in ones. The imports are text, so the compiled bridge contains them. The bridge writes
 // them again at each start, and an update removes a skill or a file that is no longer here (`installSkills`). So an
 // agent never changes one: a change that the user asks for is a new skill with a new name (`rule`).

@@ -4,7 +4,7 @@
 // the native batch (Abilities.swift): `abilities` of ios/src/lib.rs lists them, and `ability` runs one, whose answer
 // comes back as `window.yonderAbility(id, answer)`. An older app answers `abilities` with an error, so it has none.
 // An artifact of the Canvas never reaches these. A screen of the user (src/OwnScreen.tsx) reaches only the abilities that
-// its screen.json names, each after a yes of the user on the phone (docs/wiki/screens.md).
+// its theme.json names, each after a yes of the user on the phone (docs/wiki/screens.md).
 import { invoke } from "@tauri-apps/api/core";
 import { sendNotification } from "@choochmeque/tauri-plugin-notifications-api";
 import { authenticate } from "@tauri-apps/plugin-biometric";

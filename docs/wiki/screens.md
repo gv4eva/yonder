@@ -31,7 +31,7 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
   no keys and no storage of the app. So an error in a page never breaks the call, the Settings or the shake.
 - **A page reaches Yonder only through `window.yonder`.** Each call goes to the host with `postMessage`, and the host
   passes it to `yonder` of `src/api.ts`, with the gates of a page.
-- **The gates:** a page uses a tool only when `tools` of its `screen.json` names it. It uses a phone ability only when
+- **The gates:** a page uses a tool only when `tools` of its `theme.json` names it. It uses a phone ability only when
   `abilities` names it and the user says yes on the phone. A new pick of the screen asks again.
 - **A page changes only the settings of the phone, never a setting of the computer, such as the permission mode.**
 - **The default screen uses the same API.** So a new feature reaches each front end. `bun src/api-check.ts` counts
@@ -78,3 +78,12 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
 - **The newer change wins, key by key, and a delete is a value of null.** So a deleted screen goes from the other
   devices too. The first sync of a device is a restore: the account wins.
 - **The bridge syncs, not the app.** `sync.json` keeps the sign-in with mode 600. A phone cannot sign a computer out.
+- **The page of an own screen goes as a file of the account, not in the backup (`prepare` in `bridge/sync.ts`).** The
+  backup names it by its sha256 (`page: { sha256, size }`), and the bridge sends the page to `/api/app/files` first. The
+  bridge of another computer gets the page there and checks its sha256 before it saves the theme. So the backup stays
+  small, and a theme of 4 MB syncs. A bridge of before sends the page in the backup itself, and this bridge still takes
+  it. A bridge of before that gets a name in place of a page keeps the version that it has. A page that does not come
+  keeps its older time in the base, so the next sync tries it again. The body of the backup goes gzipped.
+- **theme.json is the manifest of a theme folder; screen.json is its old name.** A folder of before keeps screen.json,
+  and theme.json wins when a folder has both. A version that the bridge writes from the sync or the Marketplace writes
+  theme.json and removes screen.json.

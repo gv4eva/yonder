@@ -19,16 +19,30 @@ const free = () => {
   return p;
 };
 
-// The fake yonder.so: one backup for the token "t-ada".
+// The fake yonder.so: one backup for the token "t-ada", and the files of the themes by their sha256.
 let backup = { version: 0, data: {} as Record<string, { v: unknown; at: number }> };
+const files = new Map<string, string>();
+const unzip = async (req: Request) => (req.headers.get("content-encoding") === "gzip" ? new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(await req.arrayBuffer()))) : req.text());
 const site = Bun.serve({
   port: 0,
   async fetch(req) {
     const url = new URL(req.url);
-    if (url.pathname !== "/api/app/sync") return new Response("", { status: 404 });
+    if (!url.pathname.startsWith("/api/app/")) return new Response("", { status: 404 });
     if (req.headers.get("authorization") !== "Bearer t-ada") return Response.json({ error: "Sign in again." }, { status: 401 });
+    if (url.pathname === "/api/app/files" && req.method === "POST") {
+      if (req.headers.get("content-encoding") !== "gzip" || req.headers.get("x-yonder-file") !== "page.html") return Response.json({ error: "gzip, page.html" }, { status: 400 });
+      const text = await unzip(req);
+      const sha256 = new Bun.CryptoHasher("sha256").update(text).digest("hex");
+      files.set(sha256, text);
+      return Response.json({ sha256, size: Buffer.byteLength(text) });
+    }
+    if (url.pathname.startsWith("/api/app/files/")) {
+      const text = files.get(url.pathname.split("/").pop()!);
+      return text === undefined ? Response.json({ error: "no file" }, { status: 404 }) : new Response(text);
+    }
+    if (url.pathname !== "/api/app/sync") return new Response("", { status: 404 });
     if (req.method === "GET") return Response.json(url.searchParams.get("version") === String(backup.version) ? { version: backup.version } : backup);
-    const body = await req.json();
+    const body = JSON.parse(await unzip(req));
     if (body.version !== backup.version) return Response.json(backup, { status: 409 });
     backup = { version: backup.version + 1, data: body.data };
     return Response.json({ version: backup.version });
@@ -37,7 +51,7 @@ const site = Bun.serve({
 
 type Box = { port: number; config: string; proc: ReturnType<typeof Bun.spawn> };
 const boxes: Box[] = [];
-function start(name: string, config: Record<string, unknown>, phone: Record<string, unknown>, screens: Record<string, object> = {}) {
+function start(name: string, config: Record<string, unknown>, phone: Record<string, unknown>, screens: Record<string, object> = {}, pages: Record<string, string> = {}) {
   const home = join(TMP, name);
   const port = free();
   const dir = join(home, ".config", `yonder-${port}`);
@@ -47,6 +61,7 @@ function start(name: string, config: Record<string, unknown>, phone: Record<stri
   for (const [screen, look] of Object.entries(screens)) {
     mkdirSync(join(dir, "ui", screen), { recursive: true });
     writeFileSync(join(dir, "ui", screen, "screen.json"), JSON.stringify(look));
+    if (pages[screen]) writeFileSync(join(dir, "ui", screen, "index.html"), pages[screen]);
   }
   const env = { ...process.env, HOME: home, YONDER_PORT: String(port), YONDER_SITE: `http://127.0.0.1:${site.port}` };
   const proc = Bun.spawn(["bun", join(WT, "bridge/main.ts")], { env, stdout: "ignore", stderr: Bun.file(join(TMP, `${name}.log`)) });
@@ -72,10 +87,12 @@ try {
   const style = { name: "Night", kind: "style", theme: "dark", look: { dark: { bg: "#000", text: "#fff", accent: "#0090ff" } } };
   // A: the first computer. B: a new computer with its own values.
   const work = { id: "work", name: "Work", cli: "claude", own: true };
-  const a = start("a", { contextDetail: "verbose", steer: true, accent: "#0090ff", defaultFolder: "/a/work", mode: "auto", cli: "work", profiles: [{ ...work, env: { KEY: "a-secret" }, program: "/a/claude" }] }, { theme: "dark", wake: "on" }, { night: style });
+  const page = `<p>Grid</p><script>yonder.ready()</script><!-- ${"x".repeat(3_000_000)} -->`;
+  const a = start("a", { contextDetail: "verbose", steer: true, accent: "#0090ff", defaultFolder: "/a/work", mode: "auto", cli: "work", profiles: [{ ...work, env: { KEY: "a-secret" }, program: "/a/claude" }] }, { theme: "dark", wake: "on" }, { night: style, grid: { name: "Grid", kind: "screen" } }, { grid: page });
   const b = start("b", { contextDetail: "minimal", defaultFolder: "/b/work", profiles: [{ id: "work", name: "Old", cli: "claude", env: { KEY: "b-secret" } }] }, { theme: "light", wake: "off" });
   for (const x of [a, b]) await until(`the bridge on ${x.port} answers`, () => call(x, "/sync").then((s) => s.token === false));
   await until("the screen of A has version 1", () => existsSync(join(a.config, "ui", "night", "1.json")));
+  await until("the own screen of A has version 1", () => existsSync(join(a.config, "ui", "grid", "1.html")), 60_000);
   await call(a, "/phone-config", { ui: "night@1" });
 
   // A signs in: its settings and its screen go up, and nothing that stays on the computer.
@@ -88,11 +105,19 @@ try {
   assert(!keys.some((k) => stay.includes(k) || k.includes("token")), "no path, mode, tunnel, wake word or login goes up");
   assert(backup.data["phone:ui"].v === "night", "the screen in use goes with no version");
   assert(JSON.stringify(backup.data["config:profiles"]?.v) === JSON.stringify([work]), "the profiles go up with no variables and no program");
+  // The page of an own screen goes as a file, and the backup names it by its sha256.
+  const grid = backup.data["screen:grid"]?.v as { page?: { sha256: string; size: number } };
+  assert(grid?.page?.sha256 && files.get(grid.page.sha256) === readFileSync(join(a.config, "ui", "grid", "1.html"), "utf8"), "the page goes to the files, and the backup names its sha256");
+  assert(JSON.stringify(backup.data).length < 100_000, "the backup stays small with a page of 3 MB");
+  // A bridge of before sends a page in the backup itself, and a new bridge still takes it.
+  backup = { version: backup.version + 1, data: { ...backup.data, "screen:old": { v: { name: "Old", kind: "screen", page: "<p>Old</p><script>yonder.ready()</script>" }, at: Date.now() } } };
 
   // B signs in: a restore. The account wins, and the wake word and the folder stay as they were on B.
   await call(b, "/sync", { token: "t-ada" });
   await until("B gets the theme of the account", () => read(b, "phone.json").theme === "dark");
   await until("B gets the screen and uses it", () => existsSync(join(b.config, "ui", "night", "1.json")) && read(b, "phone.json").ui?.startsWith("night@"));
+  await until("B gets the page of the own screen from the files", () => readFileSync(join(b.config, "ui", "grid", "1.html"), "utf8") === page);
+  await until("B takes a page that a bridge of before put in the backup", () => readFileSync(join(b.config, "ui", "old", "1.html"), "utf8").includes("<p>Old</p>"));
   assert(read(b, "config.json").contextDetail === "verbose" && read(b, "config.json").steer === true, "B gets the settings of A");
   assert(read(b, "phone.json").wake === "off" && read(b, "config.json").defaultFolder === "/b/work", "B keeps its wake word and its folder");
   const bWork = read(b, "config.json").profiles?.[0];

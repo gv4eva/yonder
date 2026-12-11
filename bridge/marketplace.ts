@@ -40,6 +40,9 @@ export const LIST = `${process.env.YONDER_SITE || "https://yonder.so"}/api/marke
 // A file of a theme comes only from a fixed commit of the repository of the app, so it never changes under its hash.
 // No setting replaces this prefix (docs/wiki/marketplace.md).
 const FILE = /^https:\/\/raw\.githubusercontent\.com\/heyyonder\/yonder\/[0-9a-f]{40}\/themes\//;
+// Or from yonder.so, for a theme that a person published from the app and staff checked: the address names the sha256
+// of the file, and yonder.so keeps it under that name. No setting replaces this prefix either.
+const PUBLISHED = /^https:\/\/yonder\.so\/marketplace\/files\/([0-9a-f]{64})$/;
 const SOUND = /^https:\/\/raw\.githubusercontent\.com\/heyyonder\/yonder\/[0-9a-f]{40}\/public\/sounds\//;
 const ORB = /^https:\/\/raw\.githubusercontent\.com\/heyyonder\/yonder\/[0-9a-f]{40}\/orbs\//;
 // An orb.json has 4 KB at most: a file of values needs less than 1 KB.
@@ -179,35 +182,39 @@ export function here(root: string, e: Entry, sounds = "", orbs = ""): string | u
 }
 
 // Installs a theme, and gives its screen. An app that has the theme built in uses its own copy and downloads nothing.
-// Else each file comes from the repository of the app at a fixed commit, and must match its sha256. Only a style
-// downloads: a downloaded page would get the whole API of a screen (docs/wiki/marketplace.md). The theme becomes a
-// version of a theme of the user (bridge/ui.ts), so Settings › Appearance lists it and an older version stays. Each
-// check comes before the save, so a refused or failed install saves nothing.
-export async function install(root: string, e: Theme, get: Get = fetch): Promise<string> {
+// Else each file comes from the repository of the app at a fixed commit, or from yonder.so for a published theme, and
+// must match its sha256. An own screen installs only after a tap of the person on Install (`byUser`), because its page
+// gets the API of a screen: it can act on the agents (docs/wiki/marketplace.md). The theme becomes a version of a theme
+// of the user (bridge/ui.ts), so Settings › Appearance lists it and an older version stays. Each check comes before the
+// save, so a refused or failed install saves nothing. Nothing of a theme runs on the computer: it is the built page, and
+// no build runs.
+export async function install(root: string, e: Theme, get: Get = fetch, byUser = false): Promise<string> {
   if (e.lane !== "checked") throw new Error(`${e.name} is not in the checked lane, so Yonder does not install it.`);
   if (builtin(e)) return e.theme.builtin;
-  const own = new Error(`${e.name} has its own screen. This Yonder downloads only a style.`);
-  if (e.theme.screen || e.theme.files.some((f) => f.name === "page.html")) throw own;
+  const screen = e.theme.screen || e.theme.files.some((f) => f.name === "page.html");
+  if (screen && !byUser) throw new Error(`${e.name} has its own screen, which can act on your agents. Install it with Install on its page in the Marketplace, after you read what it can do.`);
   const name = folder(e);
   if (Object.hasOwn(SAMPLES, name)) throw new Error(`This Yonder has a theme with the name ${name} already.`);
   if (existsSync(join(root, name)) && here(root, e) !== name) throw new Error(`You have a theme with the name ${name} already.`);
   // The test is on the address as fetch reads it, so "/themes/../../other/file" does not pass.
   const files = e.theme.files.map((f) => ({ ...f, url: URL.canParse(f.url) ? new URL(f.url).href : "" }));
-  if (files.some((f) => !FILE.test(f.url))) throw new Error(`Yonder refused ${e.name}: a file of it is not in the repository of Yonder.`);
-  let theme = "";
+  const ok = (f: File) => FILE.test(f.url) || PUBLISHED.exec(f.url)?.[1] === f.sha256.toLowerCase();
+  // A published theme has only its two files.
+  if (files.some((f) => !ok(f) || (PUBLISHED.test(f.url) && !["theme.json", "page.html"].includes(f.name)))) throw new Error(`Yonder refused ${e.name}: a file of it is not in the repository of Yonder or on yonder.so.`);
+  const got: Record<string, string> = {};
   for (const f of files) {
     const r = await get(f.url, { redirect: "error", signal: AbortSignal.timeout(20_000) });
-    if (!r.ok) throw new Error(`GitHub answered ${r.status} for ${f.name} of ${e.name}.`);
+    if (!r.ok) throw new Error(`${new URL(f.url).host} answered ${r.status} for ${f.name} of ${e.name}.`);
     const bytes = new Uint8Array(await r.arrayBuffer());
     if (createHash("sha256").update(bytes).digest("hex") !== f.sha256.toLowerCase()) throw new Error(`Yonder refused ${e.name}: the file ${f.name} does not match its hash.`);
-    if (f.name === "theme.json") theme = new TextDecoder().decode(bytes);
+    got[f.name] = new TextDecoder().decode(bytes);
   }
-  if (!theme) throw new Error(`${e.name} has no theme.json.`);
-  const look = JSON.parse(theme);
-  if (!look || typeof look !== "object" || Array.isArray(look)) throw new Error(`The theme.json of ${e.name} is not a theme.`);
-  // The file itself can name a page too, whatever the list says.
-  if (look.kind === "screen" || "page" in look) throw own;
-  take(root, name, { ...look, kind: "style", from: e.id }, "From the Marketplace");
+  if (!got["theme.json"]) throw new Error(`${e.name} has no theme.json.`);
+  const look = JSON.parse(got["theme.json"]);
+  if (!look || typeof look !== "object" || Array.isArray(look) || "page" in look) throw new Error(`The theme.json of ${e.name} is not a theme.`);
+  // The list and the file must agree: a style names no page, and an own screen has its page.
+  if ((look.kind === "screen") !== screen || (screen && !got["page.html"])) throw new Error(`Yonder refused ${e.name}: its files do not match its entry.`);
+  take(root, name, screen ? { ...look, kind: "screen", page: got["page.html"], from: e.id } : { ...look, kind: "style", from: e.id }, "From the Marketplace");
   return name;
 }
 

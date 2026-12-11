@@ -9,7 +9,40 @@
 // the newer change wins, and a delete is a value of null, so it reaches the other devices too. The first sync of a
 // device gives each of its keys the time 0, so the account wins (a restore), and only the keys that the account does
 // not have go up. `bun bridge/sync.ts` checks the merge.
+//
+// The page of an own screen is too large for the backup, so the backup names it by its sha256 (`page` of the look is
+// { sha256, size }). The bridge sends the page to /api/app/files before the backup (`prepare`), and the bridge of another
+// computer gets it there before it saves the screen (`write`). A bridge of before sends the page in the backup, and this
+// bridge still takes it.
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
+
+// The name of the page of an own screen in the backup.
+export type PageRef = { sha256: string; size: number };
+export const pageRef = (page: string): PageRef => ({ sha256: createHash("sha256").update(page).digest("hex"), size: Buffer.byteLength(page) });
+
+// Sends a file of a theme of the user to yonder.so (/api/app/files), gzipped. The answer names it by its sha256.
+export async function sendFile(site: string, token: string, name: "theme.json" | "page.html", text: string): Promise<PageRef> {
+  const res = await fetch(`${site}/api/app/files`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/octet-stream", "content-encoding": "gzip", "x-yonder-file": name },
+    body: Bun.gzipSync(text),
+    signal: AbortSignal.timeout(60_000),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `yonder.so answered with status ${res.status}.`);
+  return data as PageRef;
+}
+
+// A file that this user sent before, from yonder.so. It must match its sha256.
+export async function getFile(site: string, token: string, sha256: string) {
+  if (!/^[0-9a-f]{64}$/.test(sha256)) throw new Error("The file has no sha256.");
+  const res = await fetch(`${site}/api/app/files/${sha256}`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(60_000), redirect: "error" });
+  if (!res.ok) throw new Error(`yonder.so has no file ${sha256.slice(0, 8)} (status ${res.status}).`);
+  const text = await res.text();
+  if (pageRef(text).sha256 !== sha256) throw new Error(`The file ${sha256.slice(0, 8)} does not match its sha256.`);
+  return text;
+}
 
 export type Entry = { v: unknown; at: number };
 export type Entries = Record<string, Entry>;
@@ -39,7 +72,15 @@ export function merge(mine: Entries, theirs: Entries): Entries {
 
 // The bridge gives `read`, the synced values of this device, and `write`, which sets one of them (null deletes it).
 // `on` is the Sync switch of the Account settings. sync.json keeps the sign-in and the last state, with mode 600.
-export function syncer(o: { file: string; site: string; read: () => Record<string, unknown>; write: (key: string, v: unknown) => void; on: () => boolean }) {
+export function syncer(o: {
+  file: string;
+  site: string;
+  read: () => Record<string, unknown>;
+  write: (key: string, v: unknown, token: string) => void | Promise<void>;
+  // Sends the files that the values of `read` name, before the backup names them.
+  prepare?: (token: string) => Promise<void>;
+  on: () => boolean;
+}) {
   const load = (): Saved => {
     try {
       return JSON.parse(readFileSync(o.file, "utf8"));
@@ -49,10 +90,11 @@ export function syncer(o: { file: string; site: string; read: () => Record<strin
   };
   const keep = (s: Saved) => writeFileSync(o.file, JSON.stringify(s), { mode: 0o600 });
   const api = async (token: string, query = "", body?: object) => {
+    // The body goes gzipped: yonder.so takes 2 MB of gzip, and 4 MB of JSON when unpacked.
     const res = await fetch(`${o.site}/api/app/sync${query}`, {
       method: body ? "POST" : "GET",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: body && JSON.stringify(body),
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...(body && { "content-encoding": "gzip" }) },
+      body: body && Bun.gzipSync(JSON.stringify(body)),
       signal: AbortSignal.timeout(30_000),
     });
     const data = await res.json().catch(() => ({}));
@@ -67,6 +109,7 @@ export function syncer(o: { file: string; site: string; read: () => Record<strin
     const token = s.token;
     if (!token || !o.on()) return;
     try {
+      await o.prepare?.(token);
       const mine = stamp(o.read(), s.base, Date.now());
       const changed = !s.base || Object.entries(mine).some(([k, e]) => e !== s.base![k]);
       // After a failure, such as a yonder.so with no /api/app/sync yet, the next try waits 10 minutes too.
@@ -79,24 +122,26 @@ export function syncer(o: { file: string; site: string; read: () => Record<strin
         // The screens first, so that the screen in use (phone:ui) finds its screen.
         const keys = Object.keys(merged).sort((a, b) => Number(b.startsWith("screen:")) - Number(a.startsWith("screen:")));
         const now = o.read();
+        const failed = new Set<string>();
         for (const k of keys) {
           const won = merged[k] !== mine[k] && (!mine[k] || merged[k].at > mine[k].at || first);
           if (won && !same(merged[k].v, now[k]))
             try {
-              o.write(k, merged[k].v);
+              await o.write(k, merged[k].v, token);
             } catch (e) {
+              failed.add(k);
               console.error(`Yonder sync: ${k}: ${(e as Error).message}`);
             }
         }
         // The base holds the values as this device reads them back, so a value that the device writes in its own way,
-        // such as a screen, does not count as a new change.
+        // such as a screen, does not count as a new change. A value that did not save keeps its older time, so the next
+        // sync tries it again, and this device does not send its own value as a newer change.
         const after = o.read();
-        s.base = Object.fromEntries(Object.entries(merged).map(([k, e]) => [k, { v: after[k] ?? null, at: e.at }]));
+        s.base = Object.fromEntries(Object.entries(merged).map(([k, e]) => [k, { v: after[k] ?? null, at: failed.has(k) ? (s.base?.[k]?.at ?? 0) : e.at }]));
         s.version = res.version;
         if (!keys.some((k) => merged[k] !== theirs[k])) break;
         const body = { version: res.version, data: merged };
-        // shortcut: the request of Django stops at 2.5 MB, so the backup is 2 MB or less; gzip the body if screens grow.
-        if (JSON.stringify(body).length > 2_000_000) throw new Error("The settings and the screens are larger than 2 MB.");
+        if (JSON.stringify(body).length > 4_000_000) throw new Error("The settings and the screens are larger than 4 MB.");
         res = await api(token, "", body);
         if (!res.data) s.version = res.version; // Saved. Else another device wrote first: merge with its backup.
       }
@@ -128,6 +173,8 @@ export function syncer(o: { file: string; site: string; read: () => Record<strin
       keep(token ? { token } : {});
       void run(true);
     },
+    // The sign-in of this computer, for a call of its own to yonder.so, such as Publish of a theme.
+    token: () => load().token,
     // For GET /sync and the line under the Sync switch.
     status() {
       const s = load();
