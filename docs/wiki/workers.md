@@ -63,18 +63,8 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
 - **Limits of a panel.** The reader follows how Claude Code 2.1.333 draws a panel. A line with a mark of its own, such
   as the tab in use, shows as text only. A command that is not in `BUILTINS` goes as a message. `/mcp` with arguments goes as text.
   Another computer has no `/panel`, and the card then says so. A sign-in to a server opens the browser of the
-  computer, not of the phone (see the next point). The bridge closes each open panel when it stops. A bridge that dies leaves the panel open
+  computer, not of the phone. The bridge closes each open panel when it stops. A bridge that dies leaves the panel open
   in the session, and the next `/mcp` shows it.
-- **The bridge clicks Allow for `/mcp` › Authenticate (`mcpSignIn` in `bridge/main.ts`).** Claude Code opens the
-  sign-in page in the browser of the computer and waits for a redirect to localhost, so a tap on the phone needed a
-  trip to the Mac. While the card shows the page, browser-harness finds its tab in Chrome by the `state` of the flow
-  and clicks the one button with a name such as Allow or Authorize. It never types. A page with a field for an email
-  or a password gets a line in the card, and the next read tries again after the user signed in. Only a redirect to
-  localhost counts, so the bridge acts only on a flow of Claude Code. It needs Chrome as the browser of the computer:
-  with another browser, the bridge opens its own tab of the page. A click with `js` does not move the tab of an agent,
-  but a page that takes only a trusted click stays for the user.
-- **An agent signs in to an MCP server itself (`SPOKEN`).** The `authenticate` tool of Claude Code gives a URL and
-  opens no browser. The agent opens it with browser-harness, clicks Allow, and uses `use_secret` for a login page.
 - **Clef, the judge of the bridge, is Claude Haiku at OpenRouter (`bridge/judge.ts`), with no Claude credits.** It
   picks the model, the effort and the project, and judges each result. It was Clef of Cloudflare Workers AI, which
   needed its own account ID and token. OpenRouter already gives the speech models of the Marketplace, so
