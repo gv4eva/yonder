@@ -473,7 +473,7 @@ export function tryPage(look: Look, given?: object[]) {
   const sdk = `<script>(()=>{const subs={};const mice=${JSON.stringify(mice)};const turns=${JSON.stringify(turns)};const call={phase:"idle",muted:false};
 const ok=async()=>({ok:true}),on=(e)=>(f)=>((subs[e]=subs[e]||[]).push(f),()=>{});
 window.yonder={word:{one:"agent",many:"agents",One:"Agent",Many:"Agents"},ready:async()=>{window.__ready=true;document.title=document.title||"ready"},
-mice:Object.assign(async()=>mice,{list:async()=>mice,closed:async()=>[],on:on("mice"),start:async()=>({num:15}),send:ok,stop:ok,done:ok,close:ok,rename:ok,avatar:ok}),chat:{get:async()=>turns},
+mice:Object.assign(async()=>mice,{list:async()=>mice,closed:async()=>[],on:on("mice"),start:async()=>({num:15}),send:ok,stop:ok,done:ok,close:ok,rename:ok,avatar:ok}),chat:{get:async()=>turns,subs:async()=>[]},
 call:{state:async()=>call,on:on("call"),start:async()=>call,end:async()=>call,mute:async()=>call},dictation:{start:ok,stop:async()=>"Make the hero one line",cancel:ok,on:on("dictation")},projects:{list:async()=>${JSON.stringify(projects)},current:async()=>({name:"All projects",path:"*"}),select:ok,on:on("project")},
 usage:{get:async()=>(${JSON.stringify(usage)})},approvals:{list:async()=>[],answer:ok},settings:{get:async()=>({}),schema:async()=>[],set:ok,open:ok},screen:{list:async()=>[],use:ok},
 phone:{ability:ok},tool:async()=>(${JSON.stringify({ claude_code_usage: limits.map((l) => `${l.name}: ${l.percent}% used`) })}),icon:()=>"",icons:[],
