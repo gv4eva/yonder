@@ -51,8 +51,12 @@ user docs are in `docs/voice/`.
   microphone sends silence while the voice plays on the speaker (`gated`). The voice of the user does not interrupt there.
 - **Without the echo cancellation of WebKit, the microphone of an iPhone has no gain control.** So it gets a fixed
   gain of 8, and the bars get 8 times the level (`lift`). Else Grok hears nothing, and the bars hardly move.
-- **Yonder has no volume of its own: no slider, no gain on the output and no limiter.** A gain above 100% clips,
-  and a linear slider does not sound like even steps.
+- **The voice of an iPhone call goes to the loud speaker by an override** (`call_speaker`), while only built-in outputs
+  are in the route. Without the echo cancellation of WebKit, iOS 26.2 to 27 move the output to the receiver (WebKit
+  bug 326286), and the call sounds like a quiet phone call at the ear. The override never applies over headphones,
+  Bluetooth or CarPlay, because it forces the speaker over them. The `speaker:` line of `call.log` gives the route.
+- **Yonder has no volume control of its own: no slider.** A linear slider does not sound like even steps. On the
+  iPhone, a compressor, a gain of 2.5 and a limiter lift the voice by 7 to 10 dB, with peaks under 0 dBFS.
 - **The page cannot keep a call on through an audio interruption of iOS.** The call then ends with code 1006.
 
 ## The rules of the prompt and the checks of the app

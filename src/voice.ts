@@ -220,6 +220,9 @@ export function syncAudio() {
 // The echo cancellation of iOS 18.2 and later (`echo_input` of ios/src/lib.rs): -1 when the phone or the build of the
 // app has none, 0 off, 1 on, and 2 off with no built-in speaker.
 const echoInput = (on: boolean) => invoke<number>("echo_input", { on }).catch(() => -1);
+// Keeps the voice of a call on the loud speaker of the iPhone, not the receiver, while no headphones are on
+// (`call_speaker` of ios/src/lib.rs). It gives the route for call.log, and "" on an older app.
+const callSpeaker = (on: boolean) => (phone ? invoke<string>("call_speaker", { on }).catch(() => "") : Promise.resolve(""));
 
 // App.tsx opens the microphone at the click on "Start call", before the network requests, and gives it to
 // startCall. For about 2.5 s after getUserMedia, macOS rebuilds its audio devices for the voice
@@ -1209,6 +1212,7 @@ export async function startCall(
     ws?.close();
     stream.getTracks().forEach((t) => t.stop());
     ctx.close();
+    void callSpeaker(false);
     callMic = false;
     if (session) session.type = "auto";
     shell?.call(false);
@@ -1351,6 +1355,10 @@ export async function startCall(
   if (await Promise.race([steady.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 6000))])) log(`mic: steady after ${Date.now() - micOpenedAt} ms`);
   else log("mic: not steady after 6 s");
   if (ended) throw new Error("The call ended while it started.");
+  // WebKit sets up the audio of iOS while the microphone starts, so the speaker comes after it, before the chime.
+  void callSpeaker(true).then((route) => {
+    if (route) log(`speaker: ${route}`);
+  });
   // The start chime plays on the AudioContext of the call (see chime).
   chime(true, ctx);
   connectedAt = Date.now();

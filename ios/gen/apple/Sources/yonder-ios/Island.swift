@@ -70,6 +70,49 @@ public func yonderEchoInput(_ on: Bool) -> Int32 {
     return session.currentRoute.outputs.contains { $0.portType == .builtInSpeaker } ? 0 : 2
 }
 
+// The voice of a call goes to the loud speaker. The iPhone app has no CallKit: the call is play-and-record in WebKit.
+// With the echo cancellation of WebKit off (`getMic` in src/voice.ts), iOS 26.2 to 27 move the output to the receiver
+// (WebKit bug 326286), and the call sounds like a quiet phone call at the ear. Even on the speaker, the play-and-record
+// output can stay low until an app sets the override to the speaker (Apple forum thread 721535). So while a call is
+// on, a route with only built-in outputs gets the override. Headphones, Bluetooth and CarPlay keep their route, because
+// the override forces the speaker over them. iOS drops the override at each route change, so the observer sets it
+// again. The `call_speaker` command of ios/src/lib.rs calls this at the start (on) and the end (off) of a call, and
+// gives back the route for call.log.
+private var speakerObserver: NSObjectProtocol?
+
+private func keepSpeaker() {
+    let session = AVAudioSession.sharedInstance()
+    let outputs = session.currentRoute.outputs
+    guard !outputs.isEmpty, outputs.allSatisfy({ $0.portType == .builtInReceiver || $0.portType == .builtInSpeaker }) else { return }
+    try? session.overrideOutputAudioPort(.speaker)
+}
+
+private func routeText() -> String {
+    AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portType.rawValue).joined(separator: "+")
+}
+
+@_cdecl("yonder_call_speaker")
+public func yonderCallSpeaker(_ on: Bool, _ out: UnsafeMutablePointer<CChar>, _ size: Int) {
+    let session = AVAudioSession.sharedInstance()
+    let before = routeText()
+    if on {
+        keepSpeaker()
+        if speakerObserver == nil {
+            speakerObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { note in
+                // The override itself changes the route. Its own notice must not set it again.
+                let reason = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+                if reason != AVAudioSession.RouteChangeReason.override.rawValue { keepSpeaker() }
+            }
+        }
+    } else {
+        if let observer = speakerObserver { NotificationCenter.default.removeObserver(observer) }
+        speakerObserver = nil
+        try? session.overrideOutputAudioPort(.none)
+    }
+    let text = "\(before) to \(routeText()), \(session.category.rawValue) \(session.mode.rawValue) options \(session.categoryOptions.rawValue), volume \(String(format: "%.2f", session.outputVolume))"
+    _ = text.withCString { strlcpy(out, $0, size) }
+}
+
 // The window behind the web view was black, and it showed under the bar of the keyboard. It gets the `--bg` of
 // src/app.css. The `paint_window` command of ios/src/lib.rs calls this one when the theme changes.
 // Only the window of the web view: the text-effects window of UIKit floats over the app. A paint of its full-screen
