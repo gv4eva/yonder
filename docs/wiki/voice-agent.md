@@ -119,6 +119,9 @@ user docs are in `docs/voice/`.
   with a space after it, so "5.5" stays whole. Limit: the last sentence of a block waits for the end of the block.
 - **New words stop the turn of the brain with the interrupt of Claude Code.** The interrupt also drops the messages
   in the queue, so news of the app in that turn is lost.
+- **The brain says only "On it." before a tool call, and "(quiet)" after a start or a message to an agent.** Claude
+  Code ends each turn with a text after the tool result, and the app speaks each text. So a note before the call and
+  a line after it gave two acknowledgements, such as "On it." and then "I'm working on it."
 - **The call shows no cost**, because ElevenLabs and Claude count it against the plans of the user.
 - **The phone reaches `/brain`, `/dictate` and `/speak` only through `PATHS` of `bridge/relay.ts`.** Else it gets 403.
 
