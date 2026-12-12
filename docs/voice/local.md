@@ -55,7 +55,7 @@ model of the computer makes the text.
 The [Pipecat](pipecat.md) voice plugin keeps the sound on your computer:
 Parakeet hears, the Claude brain of Yonder thinks, and Kokoro speaks.
 Install it in Settings › Plugins, then pick Pipecat in Settings › Voice ›
-Voice model.
+Voice calls. Its own settings open from the row under it.
 
 Also, [your own system](custom.md) can do it: any local voice agent
 that speaks MCP can drive Yonder.

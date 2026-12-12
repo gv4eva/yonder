@@ -19,7 +19,7 @@ when you want it. Its code is in
 1. Open Settings › Plugins › Pipecat, and tap Install. The install
    gets uv when the computer has none, and the Python packages of Pipecat
    (about 200 MB).
-2. Open Settings › Voice, and pick Pipecat in Model.
+2. Open Settings › Voice, and pick Pipecat in Voice calls.
 3. Tap the call button.
 
 To change the voice, the speech to text or the brain, open Settings ›
