@@ -30,7 +30,7 @@ pub fn run() {
         // The quick action "Default screen" of the icon (Abilities.swift).
         yonder_shell_start();
     }
-    let app = tauri::Builder::default().invoke_handler(tauri::generate_handler![island, native_chrome, attach_sheet, quick_look, play_video, paint_window, echo_input, car_link, watch_link, guard_key, push_key, guard_sign, read_picked, recent_photos, photo, dictation, save_sound, auth_sheet, apple_sign_in, phone_lock, ability, abilities, native_cover, launch_action, opened]);
+    let app = tauri::Builder::default().invoke_handler(tauri::generate_handler![island, native_chrome, attach_sheet, quick_look, play_video, paint_window, echo_input, call_speaker, car_link, watch_link, guard_key, push_key, guard_sign, read_picked, recent_photos, photo, dictation, save_sound, auth_sheet, apple_sign_in, phone_lock, ability, abilities, native_cover, launch_action, opened]);
     #[cfg(mobile)]
     let app = app
         .plugin(tauri_plugin_barcode_scanner::init())
@@ -134,6 +134,7 @@ extern "C" {
     fn yonder_play_video(source: *const std::ffi::c_char) -> bool;
     fn yonder_paint_window(dark: bool);
     fn yonder_echo_input(on: bool) -> i32;
+    fn yonder_call_speaker(on: bool, out: *mut std::ffi::c_char, size: usize);
     fn yonder_island(running: i32, waiting: i32, done: i32, muted: bool, project: *const std::ffi::c_char, icon: *const std::ffi::c_char);
     fn yonder_car_link(
         relay: *const std::ffi::c_char,
@@ -280,6 +281,21 @@ fn echo_input(on: bool) -> i32 {
     return unsafe { yonder_echo_input(on) };
     #[allow(unreachable_code)]
     -1
+}
+
+// Keeps the voice of a call on the loud speaker while only built-in outputs are in the route (on), or stops (off), and
+// returns the route for call.log. `startCall` in src/voice.ts calls it. The Swift side is Island.swift.
+#[tauri::command]
+#[cfg_attr(not(target_os = "ios"), allow(unused_variables))]
+fn call_speaker(on: bool) -> String {
+    #[cfg(target_os = "ios")]
+    {
+        let mut out = [0 as std::ffi::c_char; 512];
+        unsafe { yonder_call_speaker(on, out.as_mut_ptr(), out.len()) };
+        return unsafe { std::ffi::CStr::from_ptr(out.as_ptr()) }.to_string_lossy().into_owned();
+    }
+    #[allow(unreachable_code)]
+    String::new()
 }
 
 // Gives the pairing of the phone to the call of the CarPlay screen, and returns the public key of the car, which the
