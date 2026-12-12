@@ -23,6 +23,11 @@ The layout of the Settings: the sections, the words, and the place of each row. 
   second button.
 - **The Mods stay under the list of Plugins.** They are a setting of all the plugins, not of one.
 - **Whisper file stays in Voice.** It has the note of the Walkie-talkie box.
+- **Voice has two boxes: Voice calls and Talk to an agent.** A call model is the whole call: it hears, thinks and
+  speaks. Speech to text and Text to speech are for the voice notes and the listen button. In one box "Speech",
+  users read Apple speech and Grok voice as the speech of the call, also with Pipecat picked. The note under Voice
+  calls says what the picked model uses: only the Claude call hears with Speech to text. A voice plugin gets a row
+  that opens its page, where its own speech to text, brain and voice are.
 - **The Brain row of Voice is for the Claude call, which is built in.** The Brain of a voice plugin is a row that the
   plugin declares, on the page of the plugin ([voice-agent](voice-agent.md)). A user reads a row of Voice as a setting
   of each call, and a plugin with its own model has no brain.

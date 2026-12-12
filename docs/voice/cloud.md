@@ -9,7 +9,7 @@ own key, in `~/.config/yonder/.env` on the computer that runs Yonder.
 | ElevenLabs | `ELEVENLABS_API_KEY` | ElevenLabs Agents, with an LLM on top. |
 | Claude | `ELEVENLABS_API_KEY` | A pipeline: speech to text, a Claude session as the brain, and ElevenLabs as the text to speech. |
 
-Pick the provider in Settings › Voice › Voice model. The row shows only the
+Pick the provider in Settings › Voice › Voice calls. The row shows only the
 providers whose key is in `.env`, and the next call uses the one that you
 pick. A call needs no Yonder account.
 

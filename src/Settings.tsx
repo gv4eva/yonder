@@ -29,7 +29,7 @@ import { orbFor } from "./orbs";
 import { type Account, refreshAccount, saved, sendFeedback, setAvatar, setEmail, setVoice } from "./account";
 import { Icon } from "./icons";
 import { menus } from "./chrome";
-import { brainModel, GROK_VOICES, hasVoiceKey, providerName, syncAudio, voiceProvider, voiceProviders, type VoiceProvider } from "./voice";
+import { brainModel, GROK_VOICES, hasVoiceKey, isVoicePlugin, providerName, syncAudio, voiceProvider, voiceProviders, type VoiceProvider } from "./voice";
 import { find } from "./find";
 import { setWord, swap, word } from "./names";
 import { syncPhoneConfig } from "./phone-config";
@@ -442,8 +442,9 @@ const INDEX: Entry[] = [
   { section: "voice", name: "Microphone", words: "mic input audio device sound", mac: true },
   { section: "voice", name: "Pause music", words: "music media spotify pause airpods quality", mac: true },
   { section: "voice", name: "Call history", words: "calls transcripts past log history" },
-  { section: "voice", name: "Voice model", words: "grok openai elevenlabs claude realtime provider speech key" },
-  { section: "voice", name: "Speech to text", words: "stt soniox deepgram apple parakeet whisper mac computer dictation dictate transcribe hear words" },
+  { section: "voice", name: "Voice calls", row: "Voice calls", words: "voice model call grok openai elevenlabs claude pipecat realtime provider speech key brain" },
+  { section: "voice", name: "Speech to text", words: "stt soniox deepgram apple parakeet whisper mac computer dictation dictate voice note talk to an agent transcribe hear words" },
+  { section: "voice", name: "Text to speech", words: "tts voice read aloud listen reply summary kokoro grok talk to an agent speak" },
   { section: "keys", name: "Voice note", words: "key keys shortcut hotkey keyboard right left command option shift control tap custom record any notch new agent voice note dictate dictation type paste text field", mac: true },
   { section: "agents", name: "Default profile", words: "default profile new tasks cli runtime codex gemini cursor" },
   { section: "agents", name: "Auto update", words: "harness version update grok claude install" },
@@ -2148,10 +2149,13 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
             <p className="page-note">Yonder uses the microphone that you choose. Choose the microphone of the Mac to keep AirPods in high quality.</p>
           </>
         )}
-        {/* The realtime voice model of the calls: only the providers whose key is in the .env of the computer (`keys` of
-            /token?check). The next call uses it. The choices do not fit beside a name, so the control has the full
-            width of its group. The voice plugins of the computer, such as Pipecat, come after the built-in ones. */}
-        <h2 className="page-section">Voice model</h2>
+        {/* Two boxes, because a call and a message to an agent use other speech. Voice calls: the model of the whole call
+            (it hears, thinks and speaks), only the providers whose key is in the .env of the computer (`keys` of
+            /token?check), then the voice plugins of the computer, such as Pipecat. The next call uses it. Talk to an
+            agent: the speech of a voice note and of the listen button. The note under each box says which speech the
+            picked call model uses, because the Claude call hears with Speech to text and a voice plugin has its own
+            settings on its page in Plugins (docs/wiki/settings.md). */}
+        <h2 className="page-section">Voice calls</h2>
         <div className="group">
           {voiceProviders().some(hasVoiceKey) ? (
             <div className="row">
@@ -2166,26 +2170,40 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           ) : (
             <div className="row dim">No voice key on this computer</div>
           )}
-          {/* The model of the brain (bridge/brain.ts) of the Claude call. A voice plugin has its own settings on its page
-              in Plugins, and its Brain row is one of them. */}
+          {/* The model of the brain (bridge/brain.ts) of the Claude call. A voice plugin has its own Brain row on its page. */}
           {provider === "claude" && (
             <div className="row">
               <span>Brain</span>
               <Dropdown value={brain} onChange={chooseBrain} options={[{ value: "haiku", label: "Haiku" }, { value: "sonnet", label: "Sonnet" }, { value: "opus", label: "Opus" }]} />
             </div>
           )}
+          {isVoicePlugin(provider) && (
+            <button className="row nav" onClick={() => open("tools", "", provider)}>
+              <span>{providerName(provider)} settings</span>
+              <Icon name="forward" size={16} />
+            </button>
+          )}
         </div>
-        <p className="page-note">Add the key of a provider to ~/.config/yonder/.env, or install a voice plugin in Plugins.</p>
-        {/* The two slots of speech. Speech to text is for the dictation and the Claude call: each speech model of the
-            Marketplace that is ready here, then the models of before that it does not list: Parakeet on a Mac that has its
-            helper, or a model of the cloud whose key is in .env. The Marketplace lists Deepgram, so "deepgram" of before shows
-            only while it is the pick. `parakeet` in `keys` stands for the Parakeet models. The
-            default is "apple" in the dropdown, because a menu item with an empty value is no choice. On the phone, the
-            empty choice is the recognizer of the phone, and each other choice sends the sound to the computer. "mac" is
-            only for the phone: on the Mac, which gets it through phone.json, it shows as the default. Text to speech is
-            the voice of the listen button: Grok voice, the default, and each voice of the Marketplace that is ready here.
-            A choice that the list does not give now, such as an OpenRouter model with no key, stays as one item. */}
-        <h2 className="page-section">Speech</h2>
+        <p className="page-note">
+          {!voiceProviders().some(hasVoiceKey)
+            ? ""
+            : provider === "claude"
+            ? "A Claude call hears you with Speech to text below, thinks with the Brain, and speaks with ElevenLabs. "
+            : isVoicePlugin(provider)
+              ? `${providerName(provider)} hears, thinks and speaks with its own settings. The rows below do not change a call. `
+              : `${providerName(provider)} hears, thinks and speaks in one model. The rows below do not change a call. `}
+          Add the key of a provider to ~/.config/yonder/.env, or install a voice plugin in Plugins.
+        </p>
+        {/* Speech to text is for the voice notes and the Claude call: each speech model of the Marketplace that is ready
+            here, then the models of before that it does not list: Parakeet on a Mac that has its helper, or a model of
+            the cloud whose key is in .env. The Marketplace lists Deepgram, so "deepgram" of before shows only while it
+            is the pick. `parakeet` in `keys` stands for the Parakeet models. The default is "apple" in the dropdown,
+            because a menu item with an empty value is no choice. On the phone, the empty choice is the recognizer of the
+            phone, and each other choice sends the sound to the computer. "mac" is only for the phone: on the Mac, which
+            gets it through phone.json, it shows as the default. Text to speech is the voice of the listen button: Grok
+            voice, the default, and each voice of the Marketplace that is ready here. A choice that the list does not
+            give now, such as an OpenRouter model with no key, stays as one item. */}
+        <h2 className="page-section">Talk to an agent</h2>
         <div className="group">
           <div className="row">
             <span>Speech to text</span>
@@ -2209,7 +2227,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
             />
           </div>
         </div>
-        <p className="page-note">Get more models in Settings › Marketplace.</p>
+        <p className="page-note">Speech to text types your voice notes. Text to speech reads the reply of an agent aloud. Get more models in Settings › Marketplace.</p>
         {/* Walkie-talkie and its own speech model (bridge/settings/voice.json). */}
         <SchemaRows schema={schema} section="voice" onSet={setOne} />
         <div className="group">

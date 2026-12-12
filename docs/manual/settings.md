@@ -56,8 +56,8 @@ another computer, read [Back up and move](backup.md).
 - **Appearance › Orb**: the orb of the talk button, as `orb` in
   `phone.json`. The value is the name of an orb, such as `"rings"` or
   `"calm"`. No key gives Rings.
-- **Voice › Speech to text** and **Voice › Text to speech**: the speech
-  model of each slot, as `stt` and `tts` in `phone.json`. No key, or
+- **Voice › Speech to text** and **Voice › Text to speech** (in Talk to an
+  agent): the speech model of each slot, as `stt` and `tts` in `phone.json`. No key, or
   `""`, gives the default: Apple speech, and Grok voice. A model on the
   computer has a short name, such as `"whisper"`, `"parakeet-v3"` or
   `"kokoro"`. A model from OpenRouter names its entry, such as
