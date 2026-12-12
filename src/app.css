@@ -4271,6 +4271,11 @@ img.avatar {
 :is(.computer, .theme) :is(.pick > .svg-icon, .info) {
   color: var(--live);
 }
+/* The Update of a computer that is older than the phone app: in its row, before the switch. */
+.computer .computer-update {
+  align-self: center;
+  margin-right: 10px;
+}
 :is(.computer, .theme) .info {
   display: flex;
   padding: 10px;

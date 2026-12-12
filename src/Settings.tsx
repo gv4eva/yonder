@@ -576,8 +576,8 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   // The computer whose details show under its row (the i of the row).
   const [details, setDetails] = useState("");
   const loadMacs = () => Promise.all([loadPairing().then(setPairing), loadPairings().then(setMacs)]);
-  // Each computer on its own: one that is older than the screen of this phone app shows "Update Yonder on this
-  // computer". The phone keeps working with it, through its fallbacks for an older bridge. A computer with no answer
+  // Each computer on its own: one that is older than the screen of this phone app shows an Update button in its
+  // own row. The phone keeps working with it, through its fallbacks for an older bridge. A computer with no answer
   // shows nothing. Its Update runs rebuild_app on that computer, as by voice.
   const [old, setOld] = useState<Record<string, boolean>>({});
   const [updatingMac, setUpdatingMac] = useState("");
@@ -1473,19 +1473,17 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                           {current ? <small>{!online ? "Disconnected" : `${via === "lan" ? "Local" : via === "relay" ? "Relay" : "Connected"}${ms ? ` · ${ms} ms` : ""}`}</small> : offline && <small>{offline.includes(m.mac) ? "Disconnected" : "Connected"}</small>}
                         </span>
                       </div>
+                      {/* In the row of its own computer, so it is clear which computer it updates. */}
+                      {old[m.mac] && (
+                        <button className="primary computer-update" disabled={updatingMac === m.mac} onClick={() => updateComputer(m.mac)} aria-label={`Update Yonder on ${name}`}>
+                          {updatingMac === m.mac ? "Updating…" : "Update"}
+                        </button>
+                      )}
                       {macs.length > 1 && <OnOff value={!hidden.includes(m.mac)} onChange={() => toggleShown(m.mac)} label={`Show ${name}`} />}
                       <button className="info" onClick={() => setDetails(details === m.mac ? "" : m.mac)} aria-expanded={details === m.mac} aria-label={`Details of ${name}`}>
                         <Icon name="info" size={20} />
                       </button>
                     </div>
-                    {old[m.mac] && (
-                      <div className="row">
-                        <span>Update Yonder on this computer</span>
-                        <button className="primary" disabled={updatingMac === m.mac} onClick={() => updateComputer(m.mac)}>
-                          {updatingMac === m.mac ? "Updating…" : "Update"}
-                        </button>
-                      </div>
-                    )}
                     {details === m.mac && (
                       <>
                         <div className="row">
