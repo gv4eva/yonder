@@ -51,6 +51,11 @@ user docs are in `docs/voice/`.
   microphone sends silence while the voice plays on the speaker (`gated`). The voice of the user does not interrupt there.
 - **Without the echo cancellation of WebKit, the microphone of an iPhone has no gain control.** So it gets a fixed
   gain of 8, and the bars get 8 times the level (`lift`). Else Grok hears nothing, and the bars hardly move.
+- **An iPhone call also has no noise suppression and no Voice Isolation.** WebKit applies `noiseSuppression` only
+  with its voice processing: the track settings of a call show no such key. The Mic Mode of iOS (Voice Isolation)
+  works only in an app with voice processing, so it does not show for Yonder. The gain of 8 lifts the music of the
+  room with the voice. To get them back, the voice processing must come back, with the call volume and the side
+  buttons that it brought. Try it again when iOS keeps the voice off the call volume with it.
 - **The voice of an iPhone call goes to the loud speaker by an override** (`call_speaker`), while only built-in outputs
   are in the route. Without the echo cancellation of WebKit, iOS 26.2 to 27 move the output to the receiver (WebKit
   bug 326286), and the call sounds like a quiet phone call at the ear. The override never applies over headphones,
@@ -158,6 +163,10 @@ in heyyonder/pipecat-yonder.
   so its first answer comes later.
 - **While the bot speaks, a frame of the microphone under 15 % of full scale goes as silence.** Else the echo of the
   bot stops the bot.
+- **Pipecat ends a turn only after the VAD stops,** and music or noise can keep the VAD on. So the plugin ends a turn
+  that has words when no new word comes for 2 s while the VAD still hears sound. It also streams the sound to
+  `/dictate` during the turn: a cloud model such as Deepgram reads a stream at the speed of speech, so a turn sent
+  whole at the end gave its text as late as the turn was long.
 - **One answer of `GET /voice` carries 10 seconds of sound at most.** So it stays under the 1 MiB of the relay.
 
 ## The location and the abilities of the phone
