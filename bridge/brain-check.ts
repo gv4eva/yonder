@@ -31,8 +31,8 @@ const seen = new Map((await listWorkers().catch(() => {
   throw new Error(`The bridge does not answer at ${MCP}. Start Yonder first.`);
 })).map((w) => [w.id, w.status]));
 
-// The brain of a Claude call (bridge/brain.ts), with the parts of the messages, so that the first words get a time.
-const proc = Bun.spawn(["claude", ...brainArgs(MCP, model), "--include-partial-messages"], {
+// The brain of a Claude call (bridge/brain.ts). Its options give the parts of the messages, so the first words get a time.
+const proc = Bun.spawn(["claude", ...brainArgs(MCP, model)], {
   cwd: join(homedir(), ".config/yonder/summarizer"),
   // Haiku with no effort still thinks for a long time, as in ask() of bridge/main.ts, so its thinking is off.
   env: model === "haiku" ? { ...process.env, MAX_THINKING_TOKENS: "0" } : process.env,
