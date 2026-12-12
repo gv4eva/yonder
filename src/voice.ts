@@ -242,8 +242,10 @@ export function openMic() {
 async function phoneMic() {
   const can = (await echoInput(true)) >= 0;
   const stream = await getMic();
-  iosEcho = can && (await echoInput(true)) === 1;
-  if (can) log(`echo: the echo cancellation of iOS is ${iosEcho ? "on" : "off"}`);
+  const echo = can ? await echoInput(true) : -1;
+  iosEcho = echo === 1;
+  // 2: off because the sound does not play on the built-in speaker, such as on the receiver or on headphones.
+  if (can) log(`echo: the echo cancellation of iOS is ${iosEcho ? "on" : "off"} (${echo})`);
   return stream;
 }
 
@@ -486,7 +488,15 @@ export async function startCall(
   // The loudness of the microphone and of Grok, for the bars in the call button (src/Levels.tsx).
   const micLevel = ctx.createAnalyser();
   const outLevel = ctx.createAnalyser();
-  outLevel.connect(ctx.destination);
+  // The voice of a call on the speaker of an iPhone in play-and-record is quiet: at full volume the user can just hear
+  // it. The voices come at about -18 to -21 dBFS (Grok -18, Kokoro and xAI TTS -21), so plain gain clips the peaks.
+  // A compressor, a gain and a limiter bring the speech to about -12 dBFS with peaks under 0 dBFS (7 to 10 dB louder).
+  if (/iPhone|iPad/.test(navigator.userAgent)) {
+    const squeeze = new DynamicsCompressorNode(ctx, { threshold: -30, knee: 6, ratio: 8, attack: 0.002, release: 0.15 });
+    const lift = new GainNode(ctx, { gain: 2.5 });
+    const limit = new DynamicsCompressorNode(ctx, { threshold: -3, knee: 0, ratio: 20, attack: 0, release: 0.1 });
+    outLevel.connect(squeeze).connect(lift).connect(limit).connect(ctx.destination);
+  } else outLevel.connect(ctx.destination);
   const samples = new Float32Array(micLevel.fftSize);
   const level = (node: AnalyserNode) => {
     node.getFloatTimeDomainData(samples);
