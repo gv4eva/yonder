@@ -113,6 +113,10 @@ user docs are in `docs/voice/`.
 - **The Claude call has no voice model.** The speech model of Apple on the Mac hears, a brain decides, and
   ElevenLabs speaks. The brain is one lean `claude -p` session for each call (`bridge/brain.ts`), not a full
   agent, because it answers much sooner: see `architecture.md`.
+- **The brain gives each whole sentence as soon as the model writes it** (`--include-partial-messages`), not the
+  whole text block at its end. So the voice starts after the first sentence: in a check with Sonnet, the first of
+  four sentences came 1 s after the start of the turn, and the last one 1 s later. A sentence ends at `.`, `!` or `?`
+  with a space after it, so "5.5" stays whole. Limit: the last sentence of a block waits for the end of the block.
 - **New words stop the turn of the brain with the interrupt of Claude Code.** The interrupt also drops the messages
   in the queue, so news of the app in that turn is lost.
 - **The call shows no cost**, because ElevenLabs and Claude count it against the plans of the user.

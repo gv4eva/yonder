@@ -27,7 +27,8 @@ export const BRAIN_PROMPT = [
 
 // The options of a brain. bridge/brain-check.ts uses them too. Haiku gets no effort: it has none.
 export const brainArgs = (mcp: string, model: string, call = "", talk = "") => [
-  "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+  // --include-partial-messages gives the words as the model writes them, so the voice starts after the first sentence.
+  "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
   "--model", model, ...(/haiku/.test(model) ? [] : ["--effort", "low"]),
   "--tools", "Agent,Task,Read,Grep,Glob", "--add-dir", homedir(),
   // --mcp-config takes all the values up to the next flag, so a flag must come after it.
@@ -68,6 +69,9 @@ export function startBrain(claude: string, mcp: string, model: string, call: str
   // stop() mutes the rest of the turn that it stops: the old answer must not play after the new words of the user.
   // Claude Code still gives a word or two of that turn after the interrupt.
   let muted = false;
+  // The words of the text block that the model writes now, and how many of them went out as whole sentences.
+  let partial = "";
+  let said = 0;
   (async () => {
     const decoder = new TextDecoder();
     let buf = "";
@@ -84,14 +88,31 @@ export function startBrain(claude: string, mcp: string, model: string, call: str
         }
         if (e.parent_tool_use_id) continue; // The steps of a background agent.
         if (e.type === "system" && e.subtype === "init") running = true;
+        // Each whole sentence goes out at once. A dot needs a space after it, so "5.5" stays in one piece.
+        if (e.type === "stream_event" && e.event?.delta?.type === "text_delta" && !muted) {
+          partial += e.event.delta.text;
+          const whole = partial.slice(said).match(/^[\s\S]*[.!?](?=\s)/)?.[0];
+          if (whole) {
+            said += whole.length;
+            if (whole.trim()) push("text", whole.trim());
+          }
+        }
         // Claude Code gives each block of an answer as its own event, so the note before a tool call comes at once.
+        // The text block is complete here: the part after the last sentence that went out goes now.
         if (e.type === "assistant" && !muted)
           for (const c of e.message?.content ?? []) {
-            if (c.type === "text" && c.text.trim()) push("text", c.text.trim());
+            if (c.type === "text") {
+              const rest = c.text.slice(said).trim();
+              partial = "";
+              said = 0;
+              if (rest) push("text", rest);
+            }
             if (c.type === "tool_use") push("tool", `${c.name.replace("mcp__yonder__", "")} ${JSON.stringify(c.input)}`.slice(0, 500));
           }
         if (e.type === "result") {
           running = false;
+          partial = "";
+          said = 0;
           push("done", muted ? "stopped" : e.subtype ?? "");
           muted = false;
         }
