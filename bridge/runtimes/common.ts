@@ -55,6 +55,9 @@ export type Cli = {
   // main.ts). `model` is the model of the agent, and no model gives the default model of the CLI. A CLI with none gets
   // its titles from Haiku of Claude Code.
   ask?(prompt: string, model?: string): string[];
+  // The name of a new agent from the CLI itself, when the CLI titles its own sessions, such as Hermes. None gives the
+  // task's first words, or the title of a model (titleOf in main.ts).
+  sessionTitle?(session: string): string | undefined;
   // A CLI with an ACP mode runs in the ACP host (acp-host.ts), not as one process for each turn. `start` gives the command
   // of its ACP server, its environment, and the model and the effort that the host sets as options of the session.
   // `modes` gives the ACP mode, or the value of the option "mode", for each mode of Yonder.

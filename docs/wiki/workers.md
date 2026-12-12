@@ -90,6 +90,11 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
   only in Claude Code. An open pipe as stdin made Codex and OpenCode wait for good.
 - **Hermes.** Its capabilities do not name the HTTP MCP server that it takes, so its row sets `http`. Install sets
   `auth.adopt_external_logins: false`: else Hermes borrows the sign-in of Codex or Claude Code and can sign it out.
+- **Hermes titles its own sessions, so the bridge reads that title instead of asking a model** (`titleIn` in
+  `bridge/runtimes/hermes.ts`, `Cli.sessionTitle`). It opens the state database of Hermes read-only, because the gateway
+  writes it, and a missing database, a lock or a cut of the first message gives no title, so the agent keeps the first
+  words of its task. The read is repeated for a minute, because Hermes writes a quick title first and a better one from a
+  small model after the turn starts.
 - **Cursor has no command for an MCP server of one run.** So its switch writes `yonder` into `~/.cursor/mcp.json`,
   which the Cursor editor shares. The commands and the plugins of Claude Code do nothing in another CLI.
 - **A change to a profile of another CLI copies the conversation, not the session** (`bridge/handoff.ts`).

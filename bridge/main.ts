@@ -2791,6 +2791,27 @@ async function titleOf(task: string, w: Asker) {
   }
 }
 
+// The name of a new agent from the CLI itself, when the CLI titles its own sessions, such as Hermes: the title names the
+// work better than the first words of the task, and it costs no model call. Hermes writes a quick title from the first
+// message, then a better one from a small model, so the bridge reads it a few times and a better title takes the place of
+// the one before. The guard is the one of retitle: a name that the user typed, or renamed, stays.
+const TITLE_STEPS = [2_000, 4_000, 8_000, 16_000, 30_000];
+async function cliTitle(w: Worker, first: string) {
+  const read = CLIS[w.cli ?? ""]?.sessionTitle;
+  if (!read || w.ownName) return;
+  let auto = first;
+  for (const wait of TITLE_STEPS) {
+    await Bun.sleep(wait);
+    // A closed agent, or a name that is no longer the one of the start: the user took the name.
+    if (w.status === "closed" || w.name !== auto) return;
+    const title = w.sessionId && read(w.sessionId);
+    if (!title || title === auto) continue;
+    w.name = auto = title;
+    w.updatedAt = Date.now();
+    save();
+  }
+}
+
 // The name of a task about one pull request: "PR 359 - Date picker", the number and the topic in one or two words, so that
 // the list tells what the PR is about. Haiku writes the topic from the title of the PR (gh), or from the task when gh cannot
 // read it, such as in a folder that is not a repository. The bridge writes the form, so that it stays the same. A name
@@ -4069,7 +4090,8 @@ async function startWorker({ project, task, name, cli, profile, effort, model, m
   const about = task.trim() || prompt;
   const pr = prOf(about);
   const retitle = (title: string) => title && w.name === first && (w.name = title) && save();
-  if (!name?.trim() && !pr) void titleOf(about, w).then(retitle);
+  // A CLI that titles its own sessions, such as Hermes, gives the name after the turn starts, with no model call.
+  if (!name?.trim() && !pr && !CLIS[other ?? ""]?.sessionTitle) void titleOf(about, w).then(retitle);
   const [guess] = await Promise.all([auto && projectOf(task, p, w), pick(about, w)]);
   const to = guess && notHome(adoptFolder(guess));
   if (to && (to.path !== w.path || to.id !== w.workspace)) {
@@ -4088,6 +4110,8 @@ async function startWorker({ project, task, name, cli, profile, effort, model, m
   if (pr && !w.ownName) void prName(pr, about, w).then(retitle);
   if (w.cli) await runTurn(w, prompt);
   else await send(w, [...options(w), prompt]).catch((e) => hold(w, prompt, e));
+  // The session exists now, so a CLI that titles it gives the name of the agent.
+  if (!name?.trim() && !pr) void cliTitle(w, first).catch((e) => console.error("No title from the CLI:", e));
   return w;
 }
 

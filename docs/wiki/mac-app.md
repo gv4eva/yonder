@@ -103,8 +103,14 @@ Tauri wraps a React web app with Base UI. The phone app shows the same front end
   task about dictation in Yonder to a dictation app.
 - **When Clef fails, only the names of the latest projects count.** Names such as "app" and "phone" are plain words.
 - **The titles run on the account of the user.** `titleOf` asks Haiku through a hidden `claude -p`.
-- **An agent of Hermes gets its title from Hermes** (`ask` in `bridge/runtimes/hermes.ts`). `-z` allows each tool with no question,
-  so the run gets only the toolset `todo`: no file, no shell, no network.
+- **An agent of Hermes gets its title from Hermes, with no model call** (`titleIn` in `bridge/runtimes/hermes.ts`). The
+  bridge reads the title of the session in the state database of Hermes, which Hermes writes by itself: first a quick one
+  from the first message, then a better one from a small model. Its `ask` with `-z` stays for the name of a task about a
+  pull request (`prName`), which no CLI titles: `-z` allows each tool with no question, so the run gets only the toolset
+  `todo`: no file, no shell, no network.
+- **A title takes the place of the first words of the task only.** A name that the user typed, or renamed, stays, and the
+  bridge reads the title of Hermes a few times in the first minute, because the better one comes seconds after the turn
+  starts.
 - **The summaries, the briefs and `review_workers` stay on Haiku for each CLI.** They run on each answer, and a key of
   Hermes can pay for each token.
 - **`titleOf` refuses an answer with braces.** A small local model can write a tool call as JSON.

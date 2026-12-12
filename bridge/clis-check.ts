@@ -6,6 +6,7 @@
 // message, a stop, a restart of the bridge, a restart of the host and a removal.
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -106,7 +107,8 @@ const socket = join(config, "acp.sock").length < 100 ? join(config, "acp.sock") 
 const host = async (): Promise<number | undefined> => (await fetch("http://acp/health", { unix: socket }).then((r) => r.json(), () => ({}))).pid;
 const start = () =>
   Bun.spawn(["bun", join(import.meta.dir, "main.ts")], {
-    env: { ...process.env, HOME: home, YONDER_PORT: String(PORT), PATH: `${bin}:${process.env.PATH}`, FAKE_LOG: log },
+    // The home of the test, also for Hermes: the state.db of a real install must not name an agent here.
+    env: { ...process.env, HOME: home, HERMES_HOME: join(home, ".hermes"), YONDER_PORT: String(PORT), PATH: `${bin}:${process.env.PATH}`, FAKE_LOG: log },
     stdout: "ignore",
     stderr: "ignore",
   });
@@ -248,16 +250,33 @@ try {
   assert(kept.status === "done" && kept.attention && !kept.closeWhenDone && !kept.closedItself, "an agent with closeWhenDone that cannot be checked stays open, with the purple dot");
   await call("remove_worker", { worker: other.id });
 
-  // The title of an agent of Hermes with no name comes from `hermes -z`, with the model of the agent, not from Claude Code.
+  // An agent of Hermes with no name takes the title that Hermes writes for its session, in its state.db, and the bridge
+  // pays no model call for it: no `hermes -z`. A name from the start stays, as it does at the title model.
   const hermes = await call("start_worker", { project, task: "Make the title of the README better", name: "", cli: "hermes", model: "custom:llama3.2-64k" });
-  let named = await agent(hermes.id);
-  for (let i = 0; i < 40 && named?.name !== "Fix Hermes Title"; i++) await Bun.sleep(250), (named = await agent(hermes.id));
-  const run = readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l)).find((c) => c.cli === "hermes")?.args as string[] | undefined;
-  assert(named?.name === "Fix Hermes Title", "an agent of Hermes with no name gets its title from Hermes");
-  assert(run?.[0] === "-z" && /^Write a title[^]*Make the title of the README better/.test(run[1]) && run.slice(2).join(" ") === "-m custom:llama3.2-64k --ignore-rules -t todo",
-    "the title is one hidden run of `hermes -z`, with the model of the agent, no rules and no tools for files or the shell");
+  mkdirSync(join(home, ".hermes"), { recursive: true });
+  const db = new Database(join(home, ".hermes", "state.db"));
+  db.run("CREATE TABLE sessions (id TEXT PRIMARY KEY, title TEXT, title_source TEXT, display_name TEXT)");
+  // The title of a session, as Hermes writes it in its state.db: first from the first message, then from a small model.
+  const title = (sessionId: string, text: string) =>
+    db.query("INSERT OR REPLACE INTO sessions (id, title, title_source, display_name) VALUES (?, ?, 'llm', NULL)").run(sessionId, text);
+  const titled = async (id: string, want: string) => {
+    let w = await agent(id);
+    for (let i = 0; i < 60 && w?.name !== want; i++) await Bun.sleep(250), (w = await agent(id));
+    return w;
+  };
+  title(hermes.sessionId, "Improve the README title");
+  assert((await titled(hermes.id, "Improve the README title"))?.name === "Improve the README title", "an agent of Hermes with no name takes the title of its session");
+  const ran = readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((c) => c.cli === "hermes");
+  assert(!ran.some((c) => (c.args as string[] | undefined)?.[0] === "-z"), "the bridge pays no model call for the title of an agent of Hermes");
   await until(hermes.id, "done", 15);
+  const named = await call("start_worker", { project, task: "Make the title of the README better", name: "Fix README", cli: "hermes" });
+  title(named.sessionId, "A title of its own");
+  await until(named.id, "done", 15);
+  await Bun.sleep(3000);
+  assert((await agent(named.id))?.name === "Fix README", "the title of the session does not change a name from the start");
+  db.close();
   await call("remove_worker", { worker: hermes.id });
+  await call("remove_worker", { worker: named.id });
   // An ACP error that the agent did not catch gives its details, not only "Internal error" (Sentry YONDER-1G).
   mkdirSync(join(home, "broken"));
   const broken = await call("start_worker", { project: join(home, "broken"), task: "Fix it", name: "Fix it", cli: "hermes" }).then(() => "", (e) => (e as Error).message);
