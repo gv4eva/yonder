@@ -3854,7 +3854,8 @@ setTimeout(() => void refreshHarnesses().catch((e) => console.error("Harness upd
 setInterval(() => void refreshHarnesses().catch((e) => console.error("Harness update:", e)), 6 * 60 * 60 * 1000);
 
 // Moves LATEST to the newest models of Claude Code, which updates itself, after each update of its binary. A new model
-// that does not answer, such as one that the account cannot run yet, stays out, and the next hour tries it again.
+// that Claude Code refuses, such as one that the account cannot run yet, stays out, and the next check tries it again.
+// Another error, such as an expired login, does not keep it out: the binary already has it in its model menu.
 let modelsOf = "";
 async function learnModels() {
   const binary = existsSync(CLAUDE) ? realpathSync(CLAUDE) : "";
@@ -3862,14 +3863,14 @@ async function learnModels() {
   if (!key || key === modelsOf) return;
   for (const [family, id] of Object.entries(await newestModels(binary, LATEST))) {
     if (id === LATEST[family]) continue;
-    if (!(await ask("Answer with the word OK.", "OK", id).then(() => true, () => false))) return;
+    if (!(await ask("Answer with the word OK.", "OK", id).then(() => true, (e) => !String(e).includes("issue with the selected model")))) return;
     console.log(`Models: ${family} is now ${id}`);
     LATEST[family] = id;
   }
   modelsOf = key;
 }
 if (!TEST) setTimeout(() => void learnModels().catch((e) => console.error("Models:", e)), 20_000);
-if (!TEST) setInterval(() => void learnModels().catch((e) => console.error("Models:", e)), 3_600_000);
+if (!TEST) setInterval(() => void learnModels().catch((e) => console.error("Models:", e)), 600_000);
 
 // Starts a turn of an agent in another CLI (runtimes/): a detached process in its own process group, with its JSON lines
 // in a log of RUNS, so that it keeps running when the bridge restarts. A new agent waits up to 5 seconds for its

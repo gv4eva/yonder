@@ -83,11 +83,12 @@ Tauri wraps a React web app with Base UI. The phone app shows the same front end
 - **`get_screen` gives the count of each tab.** Else Grok counts the lines of the list, and gives a wrong count.
 - **The search of the settings is local** (`find` in `src/find.ts`), with no call to Clef: the settings have about 40
   rows. Add each new row to `INDEX` in `src/Settings.tsx`, or the search does not find it.
-- **A new Claude model needs no release of Yonder.** Each hour and at its start, the bridge reads the binary of Claude
+- **A new Claude model needs no release of Yonder.** Each 10 minutes and at its start, the bridge reads the binary of Claude
   Code, which updates itself, and moves `LATEST` in `bridge/main.ts` to the newest model of each family whose id and
   name both are there (`newestModels` in `bridge/runtimes/claude.ts`). `/clis` sends `LATEST`, and `MODELS` in
-  `src/App.tsx` takes the names from it. The ids in `LATEST` are only the floor. A new family needs a new alias in
-  both.
+  `src/App.tsx` takes the names from it. A test prompt keeps out only a model that Claude Code refuses ("There's an
+  issue with the selected model"). Another error, such as an expired login, does not keep it out. The ids in `LATEST`
+  are only the floor. A new family needs a new alias in both.
 
 ## A new agent
 
