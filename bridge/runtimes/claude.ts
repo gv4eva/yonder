@@ -111,6 +111,7 @@ export async function fetchUsage(dir: string | undefined, refresh: (dir: string)
 
 // The newest model of each family that a Claude Code binary knows, above the ids of `known`. An id such as
 // "claude-fable-5-2" counts only when the binary also has its name, "Fable 5.2", which only a model of its model menu has.
+// The binary can glue a name to the next word, as "Claude Sonnet 5.6VERTEX_REGION", so a name needs no word end.
 // Claude Code updates itself, so a new model reaches Yonder with no release of Yonder.
 export async function newestModels(binary: string, known: Record<string, string>) {
   const ids = new Set<string>();
@@ -119,7 +120,7 @@ export async function newestModels(binary: string, known: Record<string, string>
   for await (const chunk of Bun.file(binary).stream()) {
     const text = tail + Buffer.from(chunk).toString("latin1");
     for (const m of text.matchAll(/claude-(opus|fable|sonnet|haiku)-(\d+)(-\d{1,2})?(?![\d-])/g)) ids.add(m[0]);
-    for (const m of text.matchAll(/\b(Opus|Fable|Sonnet|Haiku) (\d+)(\.\d{1,2})?\b/g)) names.add(m[0].toLowerCase());
+    for (const m of text.matchAll(/\b(Opus|Fable|Sonnet|Haiku) (\d+)(\.\d{1,2})?(?!\d)/g)) names.add(m[0].toLowerCase());
     tail = text.slice(-40);
   }
   // "claude-fable-6" is 6.0, and a date such as "-20250514" is no version.
@@ -138,8 +139,8 @@ if (import.meta.main) {
   const { mkdtempSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const file = join(mkdtempSync(join(tmpdir(), "models-")), "claude");
-  writeFileSync(file, '"claude-fable-5-2" "Fable 5.2" claude-fable-5-3 claude-opus-6-1 "Opus 4.5" claude-opus-4-5 claude-haiku-4-5-20251001 claude-haiku-3-55 "Haiku 3.5" claude-sonnet-6 "Sonnet 6" claude-sonnet-5-5 claude-sonnet-7-20270101 "Sonnet 7"');
+  writeFileSync(file, '"claude-fable-5-2" "Fable 5.2" claude-fable-5-3 claude-opus-6-1 "Opus 4.5" claude-opus-4-5 claude-haiku-4-5-20251001 claude-haiku-3-55 "Haiku 3.5" claude-sonnet-6 "Sonnet 6" claude-sonnet-5-5 claude-sonnet-7-20270101 "Sonnet 7" claude-haiku-5-6 "Claude Haiku 5.6VERTEX"');
   const got = await newestModels(file, { opus: "claude-opus-5-5", fable: "claude-fable-5-1", haiku: "claude-haiku-5-5", sonnet: "claude-sonnet-5-5" });
-  if (got.fable !== "claude-fable-5-2" || got.opus !== "claude-opus-5-5" || got.haiku !== "claude-haiku-5-5" || got.sonnet !== "claude-sonnet-6") throw new Error(`FAIL: newestModels ${JSON.stringify(got)}`);
-  console.log("ok: newestModels takes the newest named model, and never an older or an unnamed one");
+  if (got.fable !== "claude-fable-5-2" || got.opus !== "claude-opus-5-5" || got.haiku !== "claude-haiku-5-6" || got.sonnet !== "claude-sonnet-6") throw new Error(`FAIL: newestModels ${JSON.stringify(got)}`);
+  console.log("ok: newestModels takes the newest named model, and never an older or an unnamed one, also with a glued name");
 }
