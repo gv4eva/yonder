@@ -2002,7 +2002,8 @@ export function App() {
     yonder.settings
       .clis(change, fresh)
       .then((c: Clis) => ((cliInfo = Object.fromEntries(c.clis.map((x) => [x.id, x]))), nameModels(c.latest), setClis(c)), () => void (change && loadClis()));
-  useEffect(() => void loadClis(), [settings]);
+  // Also when the bridge comes back and when the user comes back to the app, so the names of new Claude models show.
+  useEffect(() => void loadClis(), [settings, online, focused]);
   // An open agent and a new agent show the weekly percent of each profile, so a change of profile sees the current numbers.
   useEffect(() => void (opened && loadClis()), [opened]);
   // The agents of the other computers of the phone (src/elsewhere.ts). They show under the projects of All projects on

@@ -67,7 +67,7 @@ writeFileSync(join(home, `.config/yonder-${PORT}`, "config.json"), JSON.stringif
 const SESSION = "00000000-0000-4000-8000-000000000009";
 // Agents 7 and 8 ran and waited before a restart of the computer (updatedAt 1).
 const before = (id: string, status: string) => ({ id, num: Number(id[1]), sessionId: `00000000-0000-4000-8000-00000000000${id[1]}`, name: id, project: "long", path: LONG, task: id, status, activity: "", result: "", unread: false, startedAt: 1, updatedAt: 1 });
-writeFileSync(join(home, `.config/yonder-${PORT}`, "state.json"), JSON.stringify({ workers: [{ id: "w9", startId: "new17000000000001", num: 9, sessionId: SESSION, name: "Long", project: "long", path: LONG, task: "Long", status: "done", activity: "", result: "", unread: false, startedAt: 1, updatedAt: 1 }, before("w7", "running"), { ...before("w8", "waiting"), keyed: true }, { ...before("w6", "done"), cli: "antigravity", profile: "p-agy", task: "t".repeat(500), result: "r".repeat(500) }, { ...before("w5", "running"), schedule: "s5" }, { ...before("w4", "done"), kind: "terminal" }], schedules: [{ id: "s5", name: "Run", project: LONG, task: "w5", next: Date.now() + 86_400_000, createdAt: 1, every: 24, retries: 0 }] }));
+writeFileSync(join(home, `.config/yonder-${PORT}`, "state.json"), JSON.stringify({ latest: { opus: "claude-opus-99-1", haiku: "claude-haiku-3-5" }, workers: [{ id: "w9", startId: "new17000000000001", num: 9, sessionId: SESSION, name: "Long", project: "long", path: LONG, task: "Long", status: "done", activity: "", result: "", unread: false, startedAt: 1, updatedAt: 1 }, before("w7", "running"), { ...before("w8", "waiting"), keyed: true }, { ...before("w6", "done"), cli: "antigravity", profile: "p-agy", task: "t".repeat(500), result: "r".repeat(500) }, { ...before("w5", "running"), schedule: "s5" }, { ...before("w4", "done"), kind: "terminal" }], schedules: [{ id: "s5", name: "Run", project: LONG, task: "w5", next: Date.now() + 86_400_000, createdAt: 1, every: 24, retries: 0 }] }));
 // The log of the runs that ended well (RUNS_LOG): one line of the schedule s5, and one of a schedule that is gone.
 writeFileSync(join(home, `.config/yonder-${PORT}`, "schedule-runs.jsonl"), [{ at: 2, schedule: "s5", name: "Run", agent: 5, tries: 0, result: "Posted." }, { at: 3, schedule: "gone", name: "Gone", tries: 1, result: "Done." }].map((r) => JSON.stringify(r) + "\n").join(""));
 // Agent 5, a run of a schedule with no retries, died in the middle of its turn.
@@ -113,6 +113,10 @@ try {
   const second = (await (await save("name=cow.png", "b")).json()) as { path: string };
   assert(first.path === join(home, "Downloads", "cow.png") && second.path === join(home, "Downloads", "cow 2.png"), "/save writes to Downloads with a new name for a second copy");
   assert((await save(`src=${encodeURIComponent("/etc/hosts")}`)).status === 404, "/save refuses a file that no conversation shows");
+
+  // The models that the bridge found before a restart (state.json `latest`) stay, but an older one than the code does not.
+  const { latest } = (await (await fetch(`http://127.0.0.1:${PORT}/clis`)).json()) as { latest: Record<string, string> };
+  assert(latest.opus === "claude-opus-99-1" && latest.haiku !== "claude-haiku-3-5", `a restart keeps the newest Claude models: ${JSON.stringify(latest)}`);
 
   const client = new Client({ name: "yonder-start-check", version: "0.1.0" });
   await client.connect(new StreamableHTTPClientTransport(new URL(MCP)));

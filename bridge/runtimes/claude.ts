@@ -109,6 +109,10 @@ export async function fetchUsage(dir: string | undefined, refresh: (dir: string)
   }
 }
 
+// "claude-fable-6" is 6.0, and a date such as "-20250514" is no version.
+const version = (id: string) => [Number(id.split("-")[2]), Number(id.split("-")[3] ?? 0)];
+export const newerModel = (a: string, b?: string) => !b || version(a)[0] > version(b)[0] || (version(a)[0] === version(b)[0] && version(a)[1] > version(b)[1]);
+
 // The newest model of each family that a Claude Code binary knows, above the ids of `known`. An id such as
 // "claude-fable-5-2" counts only when the binary also has its name, "Fable 5.2", which only a model of its model menu has.
 // The binary can glue a name to the next word, as "Claude Sonnet 5.6VERTEX_REGION", so a name needs no word end.
@@ -123,13 +127,10 @@ export async function newestModels(binary: string, known: Record<string, string>
     for (const m of text.matchAll(/\b(Opus|Fable|Sonnet|Haiku) (\d+)(\.\d{1,2})?(?!\d)/g)) names.add(m[0].toLowerCase());
     tail = text.slice(-40);
   }
-  // "claude-fable-6" is 6.0, and a date such as "-20250514" is no version.
-  const version = (id: string) => [Number(id.split("-")[2]), Number(id.split("-")[3] ?? 0)];
-  const newer = (a: string, b?: string) => !b || version(a)[0] > version(b)[0] || (version(a)[0] === version(b)[0] && version(a)[1] > version(b)[1]);
   const out = { ...known };
   for (const id of ids) {
     const [, family, major, minor] = id.split("-");
-    if (family in out && names.has(minor ? `${family} ${major}.${minor}` : `${family} ${major}`) && newer(id, out[family])) out[family] = id;
+    if (family in out && names.has(minor ? `${family} ${major}.${minor}` : `${family} ${major}`) && newerModel(id, out[family])) out[family] = id;
   }
   return out;
 }

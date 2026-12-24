@@ -41,7 +41,7 @@ import { answer, install as installRun, loginOf, logins, type SignIn, signedOut,
 import { type Added, BUILT_IN, install, registry } from "./runtimes/acp/registry";
 import { acpHost } from "./runtimes/acp/client";
 import * as Herdr from "./runtimes/herdr";
-import { type Agent, CLAUDE, CLAUDE_INSTALL, CLAUDE_SIGN_IN, control as claudeControl, fetchUsage, newestModels, OWN_FLAGS, sessionsIn, SIGNED_OUT_CLAUDE, storedLogin } from "./runtimes/claude";
+import { type Agent, CLAUDE, CLAUDE_INSTALL, CLAUDE_SIGN_IN, control as claudeControl, fetchUsage, newerModel, newestModels, OWN_FLAGS, sessionsIn, SIGNED_OUT_CLAUDE, storedLogin } from "./runtimes/claude";
 import { type Effort, isTrigger, type Mode, nextRun, type Reminder, type Schedule, schedules } from "./schedule";
 import { judge } from "./judge";
 import { keepOpen } from "./keep-open";
@@ -415,6 +415,7 @@ const state: {
   hidden: string[];
   scan: boolean;
   windows: Record<string, number>;
+  latest?: Record<string, string>; // LATEST as learnModels last moved it, so that a restart does not go back to the ids of the code.
   names: Record<string, string>;
   avatars: Record<string, Avatar>;
   numbers: Record<string, number>;
@@ -471,6 +472,8 @@ const state: {
   // A broken state.json, such as one that a crash cut short, moves aside, and its .bak applies (bridge/backup.ts).
   ...(readSafe(STATE).data ?? {}),
 };
+// The models that learnModels found before the restart. A newer id in the code of a new Yonder wins.
+for (const [family, id] of Object.entries(state.latest ?? {})) if (family in LATEST && newerModel(id, LATEST[family])) LATEST[family] = id;
 // An old state.json has one Agent model (`model`): an alias becomes a range of one model.
 {
   const old = (state as { model?: string }).model;
@@ -3866,6 +3869,8 @@ async function learnModels() {
     if (!(await ask("Answer with the word OK.", "OK", id).then(() => true, (e) => !String(e).includes("issue with the selected model")))) return;
     console.log(`Models: ${family} is now ${id}`);
     LATEST[family] = id;
+    state.latest = { ...LATEST };
+    save();
   }
   modelsOf = key;
 }

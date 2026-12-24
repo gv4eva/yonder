@@ -88,7 +88,8 @@ Tauri wraps a React web app with Base UI. The phone app shows the same front end
   name both are there (`newestModels` in `bridge/runtimes/claude.ts`). `/clis` sends `LATEST`, and `MODELS` in
   `src/App.tsx` takes the names from it. A test prompt keeps out only a model that Claude Code refuses ("There's an
   issue with the selected model"). Another error, such as an expired login, does not keep it out. The ids in `LATEST`
-  are only the floor. A new family needs a new alias in both.
+  are only the floor. `state.json` keeps the models that the bridge found (`latest`), else each restart shows the floor
+  until the next read of the binary. A new family needs a new alias in both.
 
 ## A new agent
 
