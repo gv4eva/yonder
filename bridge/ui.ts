@@ -462,7 +462,7 @@ export function tryPage(look: Look, given?: object[]) {
   const mice = given ?? AGENTS.filter((a) => TRY.includes(a.num)).map((a) => {
     const at = now - a.minutes * 60_000;
     const context = a.context?.window ? Math.round((100 * a.context.used) / a.context.window) : undefined;
-    return { id: `play-${a.num}`, num: a.num, label: String(a.num), name: a.name, project: a.project, task: a.task, status: a.status, activity: a.activity ?? "", summary: a.summary, next: a.next, model: a.model, effort: a.effort, context, startedAt: at, createdAt: at, updatedAt: a.status === "running" ? now : at, unread: a.unread, attention: a.attention, avatar: a.avatar };
+    return { id: `play-${a.num}`, num: a.num, label: String(a.num), name: a.name, project: a.project, task: a.task, status: a.status, activity: a.activity ?? "", summary: a.summary, next: a.next, model: a.model, effort: a.effort, cli: a.cli, profile: a.profile, context, startedAt: at, createdAt: at, updatedAt: a.status === "running" ? now : at, unread: a.unread, attention: a.attention, avatar: a.avatar };
   });
   const turns = AGENTS.find((a) => a.num === TRY[0])!.turns.map(({ who, text }) => ({ who, text }));
   const limits = USAGE.plan.limits ?? [];

@@ -58,7 +58,7 @@ export function changed(what: keyof typeof subs) {
 // place of the number: "2", or the name in the names and projects modes, "Jack" or "Sundial 7" (`agentNaming`, src/names.ts).
 const slim = (w: Worker) => ({
   id: w.id, num: w.num, label: shown(w, host.workers()), name: w.name, project: w.project, task: w.task, status: w.status, activity: w.activity, summary: w.summary, next: w.next,
-  model: w.model, effort: w.effort, context: w.context?.window ? Math.round((100 * w.context.used) / w.context.window) : undefined,
+  model: w.model, effort: w.effort, cli: w.cli, profile: w.profile, context: w.context?.window ? Math.round((100 * w.context.used) / w.context.window) : undefined,
   startedAt: w.startedAt, createdAt: w.createdAt, updatedAt: w.updatedAt, unread: w.unread, attention: w.attention, avatar: w.avatar,
   owner: w.owner, saved: !!w.saved,
 });
