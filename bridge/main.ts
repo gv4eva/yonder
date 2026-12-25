@@ -3058,10 +3058,23 @@ const needs = (summary: string) => summary.split("\n").pop()!.replace(/^- /, "")
 // a failure of the one call of the app leaves "Summing up…" on the screen, because the app does not ask again.
 // The user sees it on agents that they started outside Yonder, which are often done when the user opens them.
 const failedAt = new Map<string, number>();
+// Claude Code writes all the summaries, so one with no answer (signed out, or no usage left) fails for each agent. Then
+// preload stops for all of them, for 5 minutes, and twice as long after each next failure, 1 hour at most. Else each
+// finished agent reads its chat and starts Claude Code again every 5 minutes. An answer or a sign-in ends the pause.
+let noAnswer = { until: 0, wait: 0 };
+function summaryFailed(e: unknown): never {
+  // The summaries that ran at the same time count as one failure.
+  if (Date.now() >= noAnswer.until) {
+    const wait = Math.min(noAnswer.wait * 2 || 300_000, 3_600_000);
+    noAnswer = { until: Date.now() + wait, wait };
+  }
+  throw e;
+}
 function summary(w: Worker, wait = 60_000): Promise<string> {
   const cached = state.summaries[w.sessionId];
   if (cached?.key === answerKey(w) || (cached && w.status === "running")) return Promise.resolve(cached.text);
-  if (w.status === "running" || !state.sumUp || !w.sessionId || Date.now() - (failedAt.get(w.sessionId) ?? 0) < wait) return Promise.resolve(cached?.text ?? "");
+  // A computer with only another CLI, such as Hermes, has no Claude Code, so it gets no summaries.
+  if (w.status === "running" || !state.sumUp || !existsSync(CLAUDE) || !w.sessionId || Date.now() - (failedAt.get(w.sessionId) ?? 0) < wait) return Promise.resolve(cached?.text ?? "");
   if (!summarizing.has(w.sessionId))
     summarizing.set(
       w.sessionId,
@@ -3076,7 +3089,7 @@ function summary(w: Worker, wait = 60_000): Promise<string> {
 // and the agents that finished before the bridge started. Three at a time, newest first. A closed agent has the
 // summary from before the user closed it.
 function preload(list: Worker[]) {
-  if (!state.sumUp) return;
+  if (!state.sumUp || Date.now() < noAnswer.until) return;
   for (const w of [...list].sort((a, b) => b.updatedAt - a.updatedAt)) {
     if (summarizing.size >= 3) return;
     // The screen of a program in herdr-core changes all the time, so it gets no summary.
@@ -3207,7 +3220,8 @@ async function summarize(w: Worker) {
       "as a short command: \"Next: Push it\", \"Next: Pick a token\", \"Next: Run migration, then push\", \"Next: Read the answer\", " +
       "\"Next: Test on the phone\". When the work is done and the user need not do anything, write \"Next: Done\"." + wordRule(),
     text,
-  ));
+  ).catch(summaryFailed));
+  noAnswer = { until: 0, wait: 0 };
   // The app shows the next step on one line, so a longer one loses its end words.
   const NEXT = /^\s*(?:[-*•]\s*)?\**Next\**:\**\s*(.+)$/i;
   const next = reply.split("\n").map((l) => l.match(NEXT)?.[1]).find(Boolean)?.replace(/\*\*/g, "").replace(/[.!]+$/, "").trim().split(/\s+/).slice(0, 5).join(" ");
@@ -3435,6 +3449,7 @@ function claudeSignIn(p?: Profile) {
     // The login of `claude auth login` does not set the onboarding as done, as `/login` in `claude` does. A
     // background session with no onboarding can stop at its first screens.
     editJson(claudeJson(p), (config) => (config.hasCompletedOnboarding = true));
+    noAnswer = { until: 0, wait: 0 };
     freeHeld(claudeKey(p));
     return true;
   });
