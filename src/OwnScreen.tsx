@@ -45,6 +45,7 @@ const SDK = `<script>(() => {
     mice,
     people: { list: () => ask("people.list"), scope: () => ask("people.scope"), setScope: (scope) => ask("people.setScope", { scope }) },
     chat: { get: (id) => ask("chat.get", { id }), subs: (id) => ask("chat.subs", { id }) },
+    media: { get: (src) => ask("media.get", { src }) },
     call: { state: () => ask("call.state"), on: (f) => on("call", f), start: () => ask("call.start"), end: () => ask("call.end"), mute: () => ask("call.mute") },
     dictation: { start: () => ask("dictation.start"), stop: () => ask("dictation.stop"), cancel: () => ask("dictation.cancel"), on: (f) => on("dictation", f) },
     level: (f) => on("level", f),
@@ -181,6 +182,13 @@ const gate = async (c: Ctx, ability: string) => {
 };
 // The paths of the files that a page attached with yonder.attach: a list of strings, else none.
 const paths = (v: unknown) => (Array.isArray(v) ? v.filter((p): p is string => typeof p === "string").slice(0, 20) : []);
+// The pictures that a turn of a chat names: the path and the time of its last change, so a page loads a new picture at
+// the same path again. A video, a sound or a PDF stays out, and the page gets the bytes with `media.get`.
+const pictures = (v: unknown) =>
+  (Array.isArray(v) ? v : [])
+    .filter((m): m is { src: string; kind: string; v?: number } => !!m && m.kind === "image" && typeof m.src === "string")
+    .slice(0, 8)
+    .map((m) => ({ src: m.src, ...(typeof m.v === "number" && { v: m.v }) }));
 const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> = {
   "mice.list": () => yonder.mice.list(),
   "people.list": () => yonder.people.list(),
@@ -199,8 +207,15 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   // The sub-agents of an agent, such as 21B: the bridge gives them for one agent at a time, not in the list of agents.
   "chat.subs": async (a) =>
     ((await yonder.chat.subagents(String(a.id))) as { id: string; num: number; letter?: string; name: string; status: string; activity?: string }[]).map((s) => ({ id: s.id, label: `${s.num}${s.letter ?? ""}`, name: s.name, status: s.status, activity: s.activity })),
+  // The pictures of a turn, so a screen shows them with `yonder.media.get`: a page has no network to load the file.
   "chat.get": async (a) =>
-    (await yonder.chat.get(String(a.id))).filter((t) => ["user", "assistant", "tool"].includes(t.who)).map((t) => ({ who: t.who, text: String(t.text ?? "").slice(0, 4000) })),
+    (await yonder.chat.get(String(a.id)))
+      .filter((t) => ["user", "assistant", "tool"].includes(t.who))
+      .map((t) => {
+        const media = pictures(t.media);
+        return { who: t.who, text: String(t.text ?? "").slice(0, 4000), ...(media.length && { media }) };
+      }),
+  "media.get": (a) => yonder.media.get(String(a.src)),
   "call.state": () => yonder.call.state(),
   "call.start": () => yonder.call.start(),
   "call.end": () => yonder.call.end(),

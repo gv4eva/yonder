@@ -142,6 +142,43 @@ async function openChat(id) {
 }
 ```
 
+## A picture in the chat
+
+A turn of `yonder.chat.get` carries the pictures that its text names, and
+`yonder.media.get` gives the bytes as a data URL. A page has no network, so this
+is the only way a picture of an agent shows in a screen. Load each one once, by
+its path and the time of its change, and keep the text when the call fails:
+
+```js
+const seen = new Map(); // src -> data URL
+function picture(src, v) {
+  const key = `${src}:${v ?? 0}`;
+  if (!seen.has(key)) seen.set(key, yonder.media.get(src).catch(() => ""));
+  return seen.get(key);
+}
+async function bubble(t) {
+  const box = Object.assign(document.createElement("div"), { className: "y-say" });
+  let text = t.text;
+  for (const m of t.media ?? []) {
+    const url = await picture(m.src, m.v);
+    if (!url) continue; // the bridge has no such file: the path stays in the text
+    box.append(Object.assign(document.createElement("img"), { className: "shot", alt: "", src: url }));
+    text = text.replace(m.src, "");
+  }
+  box.append(document.createTextNode(text.trim()));
+  return box;
+}
+```
+
+- Drop the path from the text when its picture shows, so the bubble reads as a
+  picture and not as a picture and a file name.
+- A tap opens it full size: a `<button class="shot">` around the `<img>`, and a
+  fixed layer over the page with the same data URL and a tap to close.
+- Keep the picture small in the bubble (`max-width: 100%; border-radius: 12px`),
+  and never drop the path when the call fails: that text is the answer.
+- Load the pictures once, outside the poll: `chat.get` runs every few seconds
+  while a chat shows, and a data URL of a photo is large.
+
 ## Own colors that follow the look
 
 ```css
