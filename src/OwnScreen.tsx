@@ -56,6 +56,7 @@ const SDK = `<script>(() => {
     approvals: { list: () => ask("approvals.list"), answer: (id, allow, extra) => ask("approvals.answer", { id, allow, extra }) },
     settings: { get: () => ask("settings.get"), schema: () => ask("settings.schema"), set: (key, value) => ask("settings.set", { key, value }), open: () => ask("settings.open") },
     screen: { list: () => ask("screen.list"), use: (id) => ask("screen.use", { id }), rename: (id, name) => ask("screen.rename", { id, name }) },
+    environment: { list: () => ask("environment.list"), switch: (name) => ask("environment.switch", { name }) },
     attach: { camera: () => ask("attach.camera"), photo: () => ask("attach.photo"), file: () => ask("attach.file"), paste: () => ask("attach.paste"), location: () => ask("attach.location"), version: () => ask("attach.version") },
     apps: {
       list: () => ask("apps.list"), archived: () => ask("apps.archived"), open: (id) => ask("apps.open", { id }),
@@ -245,6 +246,8 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   "screen.list": () => yonder.screen.list(),
   "screen.use": (a) => yonder.screen.use(String(a.id ?? DEFAULT)),
   "screen.rename": (a) => yonder.screen.rename(String(a.id ?? ""), String(a.name ?? "")),
+  "environment.list": () => yonder.environment.list(),
+  "environment.switch": (a) => yonder.environment.switch(String(a.name ?? "")),
   "apps.list": () => yonder.apps.list(),
   "apps.open": (a) => yonder.apps.open(String(a.id)),
   "attach.camera": () => yonder.attach.camera(),

@@ -1,7 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { WIRE, bridgeFetch, callTool, phone, type Project, type Worker } from "./bridge";
-import { guardedPost, linkFetch, loadPairing, loadPairings, macName, PEER_READ_MS, pickMac, renamePairing, type Pairing } from "./link";
+import { guardedPost, linkFetch, loadPairing, loadPairings, macName, PEER_READ_MS, pickMac, renamePairing, switchPairing, type Pairing } from "./link";
 
 // The agents of the other computers of the phone, with no switch: the phone asks each other paired computer for
 // list_workers, through a relay link and an MCP client of its own. Each bridge has list_workers, also an old one. The
@@ -64,6 +64,28 @@ export async function computers(all = false): Promise<{ mac: string; name: strin
       )
     : await viaBridge({}).then((r: { computers?: string[] }) => (r.computers ?? []).map((name) => ({ mac: name, name })), () => []);
   return list.filter((c) => all || !hidden().includes(c.mac));
+}
+
+// The environments of the phone for a screen of the user (docs/wiki/screens.md): the computers that this phone is
+// paired with, and a switch to one of them. A page has no pairings of its own, so it reaches them only through
+// `yonder.environment` (src/api.ts). The computer in use stays, as in the Show list of the Settings, and a computer
+// hidden there is left out. A computer lists its bridge's computers as a filter and cannot switch, so its list is empty.
+export async function environments(): Promise<{ name: string; current: boolean }[]> {
+  if (!phone) return [];
+  const [current, all] = await Promise.all([loadPairing().catch(() => undefined), loadPairings().catch(() => [] as Pairing[])]);
+  return all
+    .filter((p) => p.mac === current?.mac || !hidden().includes(p.mac))
+    .map((p) => ({ name: macName(p), current: p.mac === current?.mac }));
+}
+
+// Moves the phone to another computer: the same path as the environment dropdown of the title bar, the voice
+// (`switch_environment`) and the one-time `environment` order of phone.json (src/phone-config.ts). `restart` is true when
+// the page cannot load again safely, so the user closes and opens the app.
+export async function switchEnvironment(name: string): Promise<{ switched: true; restart: boolean }> {
+  if (!phone) throw new Error("Only the phone switches environments.");
+  const to = pickMac(name, await loadPairing().catch(() => undefined), await loadPairings().catch(() => [] as Pairing[]));
+  if (typeof to === "string") throw new Error(to);
+  return { switched: true, restart: await switchPairing(to) };
 }
 
 // One tool on each other computer that shows, at the same time. `data` is undefined for a computer that gives no answer

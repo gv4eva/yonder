@@ -4,6 +4,7 @@
 // is one front end among many, on the same API.
 import { invoke, type InvokeArgs, type InvokeOptions } from "@tauri-apps/api/core";
 import { bridgeFetch, call, callTool, onceMore, type Project, type Worker } from "./bridge";
+import { environments, switchEnvironment } from "./elsewhere";
 import { runAbility, setCalls } from "./abilities";
 import { syncPhoneConfig, KEYS } from "./phone-config";
 import { DEFAULT, loadMine, pickScreen, rename as renameScreen, SAMPLES } from "./look";
@@ -412,6 +413,12 @@ export const yonder = {
     list: async () => ({ samples: Object.entries(SAMPLES).map(([id, l]) => ({ id, name: l.name, about: l.about, kind: l.kind ?? "style" })), mine: await loadMine() }),
     use: (id: string) => pickScreen(id || DEFAULT),
     rename: (id: string, name: string) => renameScreen(id.split("@")[0], name),
+  },
+  // The environments of the phone: the computers that it is paired with, and a switch to one of them. A screen of the
+  // user shows them with `yonder.environment` (src/OwnScreen.tsx); the default screen has the same list in its title bar.
+  environment: {
+    list: (): Promise<{ name: string; current: boolean }[]> => environments(),
+    switch: (name: string) => switchEnvironment(String(name ?? "")),
   },
   // The apps of the agents (the Canvas tab, bridge/canvas.ts), the newest first, and one app over the screen in the viewer
   // of Yonder, so a page of a theme has the Canvas tab too, also each sample. An

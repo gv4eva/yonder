@@ -138,6 +138,8 @@ list again there.
 | `yonder.screen.list()` | `{ samples, mine }`: the samples and the screens of the user. |
 | `yonder.screen.use(id)` | Shows another screen. `"yonder"` is the default screen. |
 | `yonder.screen.rename(id, name)` | Gives a screen of the user a new name. It gives `{ n }`: the new version, or `null` when nothing changed. |
+| `yonder.environment.list()` | The computers that this phone is paired with: `{ name, current }`. A computer hidden in the Show list is left out, and the computer in use stays. On a computer the list is empty: a computer shows the environments as a filter and cannot switch. |
+| `yonder.environment.switch(name)` | Moves the phone to that computer, as the environment dropdown of the title bar does: `{ switched, restart }`. After a `restart`, the user closes and opens the app. The page is replaced by the screen of the new computer. |
 | `yonder.usage.get()` | The Claude Code usage: `{ week, session }` in percent, and `limits`. |
 | `yonder.apps.list()` | The apps of the agents that are not in the archive, the newest first: `{ id, title, icon, at, mouse, saved }`. `icon` is SVG markup, one emoji, or a picture as a data URL, or it is not there. Each screen has an Canvas tab. |
 | `yonder.apps.archived()` | The apps in the archive, with `archived`: the time when each one went there. Its files stay on the computer. |
@@ -146,6 +148,12 @@ list again there.
 | `yonder.apps.restore(id)` | Brings an app back from the archive. |
 | `yonder.apps.remove(id)` | Deletes an app and its files forever. Yonder asks the user first. Use it only for an app in the archive. |
 | `settings.appsView` | `"list"` or `"grid"`: how the user wants the Canvas tab, from `yonder.settings.get()`. Show the apps as a grid of icons with the name under each when it is `"grid"`, and change it with `yonder.settings.set("appsView", ...)`. |
+
+A screen that shows the environments draws the switch only when `yonder.environment.list()`
+gives another computer. The switch is the one of the environment dropdown of the default
+screen: the phone moves to that computer, and the page is replaced by the screen of the new
+computer, so the switch needs no state after the call. Show the computer in use with a tick,
+and hide the switch on a computer, where the list is empty.
 
 ## The phone and the tools
 
