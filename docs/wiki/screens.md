@@ -34,6 +34,10 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
 - **The gates:** a page uses a tool only when `tools` of its `theme.json` names it. It uses a phone ability only when
   `abilities` names it and the user says yes on the phone. A new pick of the screen asks again.
 - **A page changes only the settings of the phone, never a setting of the computer, such as the permission mode.**
+- **A page switches the phone's computer only through `yonder.environment`.** The page has no pairings of its own
+  (`src/elsewhere.ts`), so the app switches as the environment dropdown of the title bar does (`switchPairing`): a live
+  call goes on, and the page of the new computer loads. A page on a computer gets an empty list, because a computer
+  shows the environments as a filter and cannot switch.
 - **The default screen uses the same API.** So a new feature reaches each front end. `bun src/api-check.ts` counts
   the direct calls left in the default screen. The count is 0, and the check fails when it rises.
 - **A page is 4 MB or less, and 1 MB or less when gzipped.** The relay sends one answer in one frame of 1 MiB.
