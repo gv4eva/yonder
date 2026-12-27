@@ -23,6 +23,8 @@ export type Step = {
   done?: boolean; // The turn ended.
   error?: string;
   model?: string;
+  used?: number; // The tokens of the context in use, when the CLI reports it.
+  window?: number; // The size of the context window.
 };
 // A meter of the Usage tab, as the Claude Code usage gives it.
 export type Limit = { name: string; percent: number; resets_at: string | null };
@@ -194,6 +196,7 @@ export const KINDS: Record<string, string> = { execute: "Bash", edit: "Edit", de
 export function acpParse(e: Record<string, any>): Step[] {
   if (e.type === "session") return [{ session: e.id }];
   if (e.type === "model") return [{ model: e.model }];
+  if (e.type === "usage") return [{ used: e.used, window: e.window }];
   if (e.type === "text") return [{ text: e.text }];
   if (e.type === "tool") {
     const input = e.input ?? {};

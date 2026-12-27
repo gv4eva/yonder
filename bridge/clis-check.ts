@@ -171,6 +171,8 @@ try {
   assert(calls("prompt")[0].params.prompt[0].text.startsWith("Fix the README title"), "the prompt goes to the session");
   const done = await until(id, "done", 15);
   assert(/README title is fixed/.test(done.result), "the agent is done with the last text as its result");
+  const measured = await agent(id);
+  assert(measured.context?.used === 32_000 && measured.context?.window === 200_000, "the usage update of the session gives the context of the worker");
 
   await call("message_worker", { worker: id, message: "Add a test" });
   await until(id, "done", 15);
