@@ -161,6 +161,7 @@ and hide the switch on a computer, where the list is empty.
 |---|---|
 | `yonder.phone.ability(name, args)` | An ability of the phone. Name each one in `abilities` of theme.json. The user says yes once on the phone. See the list below. |
 | `yonder.tool(name, args)` | Any other MCP tool of Yonder, only when `tools` of theme.json names it. For the Canvas tab: `show_app`, `change_app` and `remove_app` (it archives a page; `forever` deletes it), and `preview` with `{ "action": "list" }` for the sites. |
+| `yonder.api(path, args)` | A call of this API by its name, such as `"mice.start"` or `"chat.subagents"`, only when `calls` of theme.json names it. `args` has the fields of that call. The host runs the same op, with its gates and its questions, so a page cannot skip them. A call that this table does not name reaches a page with no new build: add its name to `calls`. |
 
 ### The abilities of the phone
 

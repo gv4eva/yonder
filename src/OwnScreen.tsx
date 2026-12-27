@@ -64,6 +64,9 @@ const SDK = `<script>(() => {
     },
     phone: { ability: (name, args) => ask("phone.ability", { name, args }) },
     tool: (name, args) => ask("tool", { name, args }),
+    // Any call of the page API by its name, when "calls" of theme.json names it: a new call reaches a page with no new
+    // build, and the host keeps its gates (docs/wiki/screens.md).
+    api: (path, args) => ask("api", { path, args }),
     word: WORD_JSON,
     theme: () => document.documentElement.dataset.theme,
     icon: (name) => icons[name] || "",
@@ -271,6 +274,14 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   tool: async (a, c) => {
     if (!c.look.tools?.includes(a.name)) throw new Error(`This screen may not call ${a.name}. Add it to "tools" in its theme.json.`);
     return yonder.tool(String(a.name), a.args ?? {});
+  },
+  // A call of the page API by its name, such as "mice.start": the op above, with its gates and its shape, so a page
+  // reaches a call that the host has without a new build. The page names each call in `calls` of its theme.json.
+  api: (a, c) => {
+    const path = String(a.path ?? "");
+    if (!c.look.calls?.includes(path)) throw new Error(`This screen may not call ${path}. Add it to "calls" in its theme.json.`);
+    if (path === "api" || !Object.prototype.hasOwnProperty.call(OPS, path)) throw new Error(`yonder has no call ${path}.`);
+    return OPS[path](a.args && typeof a.args === "object" && !Array.isArray(a.args) ? a.args : {}, c);
   },
 };
 
