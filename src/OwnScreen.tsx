@@ -204,7 +204,7 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   "chat.subs": async (a) =>
     ((await yonder.chat.subagents(String(a.id))) as { id: string; num: number; letter?: string; name: string; status: string; activity?: string }[]).map((s) => ({ id: s.id, label: `${s.num}${s.letter ?? ""}`, name: s.name, status: s.status, activity: s.activity })),
   "chat.get": async (a) =>
-    (await yonder.chat.get(String(a.id))).filter((t) => ["user", "assistant", "tool"].includes(t.who)).map((t) => ({ who: t.who, text: String(t.text ?? "").slice(0, 4000) })),
+    (await yonder.chat.get(String(a.id))).filter((t) => ["user", "assistant", "tool"].includes(t.who)).map((t) => ({ who: t.who, text: String(t.text ?? "").slice(0, 4000), at: t.at })),
   "call.state": () => yonder.call.state(),
   "call.start": () => yonder.call.start(),
   "call.end": () => yonder.call.end(),
