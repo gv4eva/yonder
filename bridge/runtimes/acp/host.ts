@@ -5,8 +5,9 @@
 // log of any other CLI. All the CLIs share this one structure. "Agents in other CLIs" in docs/wiki/workers.md tells how it works.
 //
 // The lines of a log: {type: "session", id}, {type: "model", model}, {type: "text", text} (the pieces of one answer,
-// joined), {type: "tool", id, kind, title, input, path}, {type: "permission", id, title, allowed}, {type: "end",
-// stopReason} or {type: "error", message} at the end of the turn.
+// joined), {type: "tool", id, kind, title, input, path}, {type: "permission", id, title, allowed}, {type: "usage",
+// used, window} (the context in use, as the CLI reports it), {type: "end", stopReason} or {type: "error", message} at
+// the end of the turn.
 import { type ChildProcess, spawn } from "node:child_process";
 import { appendFileSync, existsSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
@@ -130,6 +131,7 @@ async function open(t: TurnRequest, sign: string): Promise<Agent> {
         if (a.loading || !a.base) return;
         if (u.sessionUpdate === "agent_message_chunk" && u.content?.type === "text") a.text += u.content.text;
         else if (u.sessionUpdate === "tool_call" || u.sessionUpdate === "tool_call_update") call(a, u);
+        else if (u.sessionUpdate === "usage_update") log(a, { type: "usage", used: u.used, window: u.size });
         else if (u.sessionUpdate === "config_option_update") {
           options(a, u.configOptions);
           if (a.options.model) log(a, { type: "model", model: a.options.model.value });

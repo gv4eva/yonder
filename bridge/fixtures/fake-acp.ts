@@ -43,6 +43,7 @@ new acp.AgentSideConnection(
       const update = (u: acp.SessionUpdate) => client.sessionUpdate({ sessionId: p.sessionId, update: u });
       let stopped = false;
       stops.set(p.sessionId, () => (stopped = true));
+      await update({ sessionUpdate: "usage_update", size: 200_000, used: 32_000 });
       await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "I read " } });
       await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "the README." } });
       await update({ sessionUpdate: "tool_call", toolCallId: "call-1", title: "Run", kind: "execute", status: "pending", rawInput: {} });
