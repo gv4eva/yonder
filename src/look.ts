@@ -11,6 +11,7 @@ import { swap } from "./names";
 import { THEMES } from "../themes";
 import type { Entry } from "../bridge/marketplace";
 import { readOrb, type OrbValues } from "./orbs";
+import { BUILTIN_TABS, routesOf, type Route } from "./routes";
 
 export type Look = {
   name: string;
@@ -82,18 +83,11 @@ export const copy = (key: string, fallback: string) => {
   const v = shown().look.copy?.[key];
   return typeof v === "string" && v.trim() ? swap(v.slice(0, 40)) : fallback;
 };
-// The tabs of the bar: with `tabs`, only the listed tabs show, in that order, with their titles. A tab of the Canvas or
-// a pinned page is not a value of a style.
-export const tabsOf = (ids: string[]) => {
-  const list = shown().look.tabs;
-  if (!Array.isArray(list) || !list.length) return ids;
-  const known = list.map((t) => t?.id).filter((id) => ids.includes(id));
-  return known.length ? known : ids;
-};
-export const tabTitle = (id: string, fallback: string) => {
-  const t = shown().look.tabs?.find?.((t) => t?.id === id);
-  return typeof t?.title === "string" && t.title.trim() ? swap(t.title.slice(0, 20)) : fallback;
-};
+// The tabs of the bar. The route table is in src/routes.ts, so that a test reads it with no page.
+export { BUILTIN_TABS, routesOf, type Route };
+export const routes = (): Route[] => routesOf(shown().look.tabs);
+export const tabTitle = (id: string, fallback: string) => routes().find((r) => r.id === id)?.title ?? fallback;
+export const tabIcon = (id: string, fallback: string) => routes().find((r) => r.id === id)?.icon ?? fallback;
 
 // The CSS of a look: its tokens over the light and the dark tokens of src/app.css, and its font. :root:root wins over
 // [data-theme="dark"] and over a stylesheet that loads later (the live CSS of src/front.ts).

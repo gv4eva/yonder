@@ -15,6 +15,9 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
 
 - **A style is data only (`themes/<name>/theme.json`).** So it cannot break the app: a value that is not valid keeps
   its default.
+- **The `tabs` list is the route table of the bar.** Each entry is a route: its `id` is the built-in view, and `title`
+  and `icon` are what the bar shows. The first route is the default tab on launch. An unknown id is ignored; a list
+  with no valid id keeps the default bar.
 - **Only the default screen has native controls on the iPhone (`themed()` in `src/look.ts`).** Each other theme draws
   all its controls itself, in its own look. The camera and the pickers of photos and files stay the ones of iOS.
 - **The screen in use loads from localStorage before the first render.** Else a native control of the default screen
