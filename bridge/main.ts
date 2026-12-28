@@ -17,7 +17,7 @@ import { pathToFileURL } from "node:url";
 import { dlopen } from "bun:ffi";
 import { clipboardFiles } from "./clipboard";
 import { closePanel, closePanels, openPanel, panelStep, watchScreen } from "./panel";
-import { findMedia, keepPages, keepShown, type Media, serve, shown, uncut } from "./media";
+import { findMedia, keepPages, keepShown, type Media, ofChat, serve, shown, uncut } from "./media";
 import { signed as signedRelease } from "./signed";
 import { logApproval, MAX_BYTES, openCanvas, parseElapsed } from "./canvas";
 import { shot } from "./shot";
@@ -8657,6 +8657,7 @@ Bun.serve({
         async (w) => {
           if (w.unread) (w.unread = false), save();
           let list = await turns(w, count, (4_000_000 * Math.max(count, 300)) / 300, true);
+          for (const t of list) for (const m of t.media ?? []) if (ofChat(m, t.who, w.createdAt ?? w.startedAt, IMAGES)) m.own = true;
           let body = JSON.stringify(list);
           while (Buffer.byteLength(body) > 900_000 && list.length > 1) (list = list.slice(Math.ceil(list.length / 10))), (body = JSON.stringify(list));
           return new Response(body, { headers: { "content-type": "application/json" } });

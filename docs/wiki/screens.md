@@ -38,6 +38,10 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
 - **A page reaches a call that the named calls do not cover only through `yonder.api`.** It names each call in `calls`
   of its theme.json, and the host runs the same op, with its gates and its questions. So a new call reaches a page with
   no new build, and no page skips a gate.
+- **A page gets only the pictures that belong to a chat (`ofChat` in `bridge/media.ts`).** They are the pictures that an
+  agent made since it started, and the ones that the user attached. `yonder.media.get` loads only what
+  `yonder.chat.get` gave to that page (`src/page-pictures.ts`). Limit: an older picture that an agent names, a web
+  address, a video and a PDF stay text in a page. The default screen shows them.
 - **A page changes only the settings of the phone, never a setting of the computer, such as the permission mode.**
 - **A page switches the phone's computer only through `yonder.environment`.** The page has no pairings of its own
   (`src/elsewhere.ts`), so the app switches as the environment dropdown of the title bar does (`switchPairing`): a live
