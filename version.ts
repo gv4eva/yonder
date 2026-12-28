@@ -43,4 +43,25 @@ export function needs(cwd = HERE) {
   return { ios: last("ios", PRIOR.ios), android: last("android", PRIOR.android) };
 }
 
+// The files that make the screen. A change in one of them gives a new dist/ (`buildFront` in bridge/main.ts), and each phone
+// app has a copy of the screen inside it.
+export const FRONT = ["src", "voice", "themes", "public", "index.html", "vite.config.ts", "version.ts", "channel.json", "package.json", "bun.lock", "bridge/talk.md", "bridge/settings"];
+
+// The files of the iPhone app that changed after an iPhone build ("3.0.N"), up to the commit `to`. An empty list says
+// that the build holds the same native code and the same screen. promote.ts sends no other build to Apple, because an
+// approved build goes to each iPhone and cannot come back.
+export function behind(build: string, to = "HEAD", cwd = HERE) {
+  const commit = commitOf(Number(build.split(".")[2]), cwd);
+  if (!commit) throw new Error(`No commit of this checkout has the version ${build}.`);
+  return git(cwd, "diff", "--name-only", commit, to, "--", "ios", ...FRONT, ":!ios/store", ":!*.test.ts", ":!*-check.ts").split("\n").filter(Boolean);
+}
+
+// The files of a version on its GitHub release, for each computer (release-app, release-omarchy and release-windows).
+export const filesOf = (platform: "mac" | "linux" | "windows", v: string) =>
+  ({
+    mac: [`Yonder-${v}.dmg`, `Yonder-${v}.app.tar.gz`],
+    linux: ["x64", "arm64"].flatMap((a) => [`yonder-linux-${a}-${v}.tar.gz`, `yonder-linux-${a}-${v}.tar.gz.sig`]),
+    windows: [`yonder-windows-x64-${v}.zip`, `yonder-windows-x64-${v}.zip.sig`],
+  })[platform];
+
 if (import.meta.main) console.log(version());

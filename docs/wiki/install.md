@@ -148,10 +148,14 @@ Linux and Windows, and the Android APK.
   testers. `main` is production: it only moves forward to a commit of `dev`, and no commit is made on it.
 - **The reason: production gets a build that staging ran, with the same version.** One commit has one N on the two
   branches (see "Versions"), and production skips the versions that it does not release.
-- **`bun run release` moves `main` to the newest `v*` tag on `dev`.** Only the release workflow pushes tags, after
-  a build that uploaded. A merge whose build still runs or failed has no tag, so it does not go to production.
+- **`bun run release` moves `main` to the newest `v*` tag on `dev`, or to an older one that you name.** Only the
+  release workflow pushes tags, after a build that uploaded. An older version can go out because each version keeps its
+  files on its GitHub release (`filesOf` in `version.ts`), so production can take a version that the testers ran for days. A merge whose build still runs or failed has no tag, so it does not go to production.
 - **A bad release reaches each user at once.** `bun run rollback production all` gives the version before back to
   the computers. The stores and Android cannot go back: revert the pull request on `dev`, and release again.
+- **The promotion sends Apple no iPhone build that is older than its version** (`behind` in `version.ts`). The iPhone
+  app builds only when its native shell changes, so the newest build can hold an older screen, and an approved build
+  cannot come back. The App Store step then stops, and it names the files.
 - **No MCP tool releases**, because a user of Yonder never releases Yonder. The release workflows and the `release`
   skill of the maintainers are outside this repository. `promote.ts` has the steps of production.
 

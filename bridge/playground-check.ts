@@ -1,7 +1,8 @@
 // The check of the playground (docs/wiki/playground.md): the app opens with ?playground at the size of the Mac window
 // and of the phone, goes to each tab, opens a chat and its sub-agents, and starts a new agent. It fails when the screen
 // asks for a path or a tool that src/playground/ does not answer, when the page throws, or when a request leaves the
-// page. So a new endpoint of the bridge gets its demo data before it merges. Run it with `bun run check-playground`.
+// page. So a new endpoint of the bridge gets its demo data before it merges. Run it with `bun run check-playground`,
+// or with `mac` or `phone` after it for one size only: check.yml runs the two side by side.
 // It needs Chrome for Testing: `bunx playwright-core install chromium`.
 import { chromium, type Page } from "playwright-core";
 import { mkdirSync } from "node:fs";
@@ -22,7 +23,8 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/6
 const SIZES = [
   { name: "mac", options: { viewport: { width: 1000, height: 664 } } },
   { name: "phone", options: { viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, userAgent: UA } },
-];
+].filter((s) => !process.argv[2] || s.name === process.argv[2]);
+if (!SIZES.length) throw new Error(`No size ${process.argv[2]}: use mac or phone.`);
 
 let failed = 0;
 const assert = (ok: unknown, what: string) => (ok ? console.log(`ok: ${what}`) : (failed++, console.log(`FAIL: ${what}`)));

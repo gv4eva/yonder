@@ -8,11 +8,13 @@
 //   3. The App Store: the editable App Store version gets the version of the newest TestFlight build at or under the
 //      version, the build, "After approval", and a submission for review. An approved version that waits for its
 //      release (PENDING_DEVELOPER_RELEASE) is released first. The step skips, with a note, when that build is live
-//      already (no new iPhone build) or when a version is still in review.
+//      already (no new iPhone build) or when a version is still in review. It stops when that build is older than the code
+//      of the version, because an approved build cannot come back.
 //   4. Google Play: the bundle of the version goes to the production track, for all users. It needs a service
 //      account: GOOGLE_PLAY_KEY (the JSON, or its base64) or ~/.config/yonder/google-play.json. With no production
 //      access yet, the step skips with a note.
-// "release" on the push of main to a version (promote.yml) runs it. --ios does only step 3.
+// "release" on the push of main to a version (promote.yml) runs it. --ios does only step 3, and --computers only step 2,
+// the one step that a rollback can undo.
 // --dry-run sends only the reads (GET), and prints each change that it does not send. A failed step does not stop the
 // steps after it, except the version, and the command then exits with 1.
 // See "Production" in docs/wiki/install.md.
@@ -20,11 +22,12 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { version as headVersion } from "./version";
+import { behind, filesOf, version as headVersion } from "./version";
 
 const root = import.meta.dir;
 const dry = process.argv.includes("--dry-run");
 const iosOnly = process.argv.includes("--ios");
+const computersOnly = process.argv.includes("--computers");
 const version = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? headVersion(root);
 const NOTES = "Fixes and small improvements."; // What's New of the App Store and the release notes of Google Play
 const APP_ID = "6818920603"; // the app in App Store Connect
@@ -74,17 +77,19 @@ async function call(token: string, method: string, url: string, body?: unknown, 
 
 async function updateServer() {
   const { register, read } = await import("./updates/state");
-  // Production gets only the build that staging runs: a staging build that failed on one platform has a tag (the first
-  // upload makes it), but that platform has no files of the version.
+  // Production gets only a build that staging ran: the one that it runs now, or an older one whose files are all on its
+  // GitHub release. A staging build that failed on one platform has a tag (the first upload makes it), but that platform
+  // has no files of the version.
   const staging = (await read()).staging ?? {};
-  const ready = (["mac", "linux", "windows"] as const).filter((p) => staging[p]?.version === version);
-  if (!ready.length) throw new Error(`Staging runs no build of ${version} on mac, linux or windows.`);
+  const { REPO } = await import("./github-release");
+  const assets: string[] = JSON.parse(execFileSync("gh", ["release", "view", `v${version}`, "--repo", REPO, "--json", "assets"], { encoding: "utf8" })).assets.map((a: { name: string }) => a.name);
+  const ready = (["mac", "linux", "windows"] as const).filter((p) => staging[p]?.version === version || filesOf(p, version).every((f) => assets.includes(f)));
+  if (!ready.length) throw new Error(`Staging ran no build of ${version} on mac, linux or windows.`);
   for (const p of ["mac", "linux", "windows"] as const) {
-    if (!ready.includes(p)) console.log(`  skipped ${p}: staging runs ${staging[p]?.version ?? "nothing"} there, not ${version}`);
+    if (!ready.includes(p)) console.log(`  skipped ${p}: its files of ${version} are not on the release`);
     else if (dry) console.log(`  would set production ${p} to ${version}`);
     else await register(p, version, "production", 100);
   }
-  const { REPO } = await import("./github-release");
   if (dry) console.log(`  would make the release v${version} of ${REPO} a full release`);
   else {
     // The notes of the stable release: each merged pull request since the last stable release (GitHub's generated
@@ -127,7 +132,15 @@ async function appStore() {
   const busy = versions.find((v) => ["WAITING_FOR_REVIEW", "IN_REVIEW", "PENDING_DEVELOPER_RELEASE", "PROCESSING_FOR_APP_STORE"].includes(v.attributes.appStoreState));
   if (busy) return console.log(`  skipped: the App Store version ${busy.attributes.versionString} is ${busy.attributes.appStoreState}. The next release sends the newer build.`);
   // The iPhone app builds only when ios/ changes, so most releases have no new iPhone build.
-  if (versions.some((v) => v.attributes.versionString === ios && v.attributes.appStoreState === "READY_FOR_SALE")) return console.log(`  skipped: ${ios} is live already, and no newer iPhone build is out`);
+  // A paired iPhone gets a newer screen over the air, so a live build is old only when its native code is.
+  const live = versions.some((v) => v.attributes.versionString === ios && v.attributes.appStoreState === "READY_FOR_SALE");
+  const old = behind(ios, tagged ? `v${version}` : "HEAD");
+  if (live && !old.some((f) => f.startsWith("ios/"))) return console.log(`  skipped: ${ios} is live already, and no newer iPhone build is out`);
+  if (old.length)
+    throw new Error(
+      `the newest iPhone build is ${ios}, and ${old.length} files of the iPhone app changed after it, such as ${old.slice(0, 3).join(", ")}. Nothing went to Apple. ` +
+        `Build the iPhone app of this version first (the dispatch with client_payload[phones]=true, see release.yml), then run the promotion again with --ios.`,
+    );
   // READY_FOR_REVIEW: the version is in a draft submission, for example with subscriptions. The
   // submission then sends the subscriptions with it.
   const editable = versions.find((v) => ["PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"].includes(v.attributes.appStoreState));
@@ -192,7 +205,7 @@ if (!tagged) {
 }
 let failed = false;
 const steps = [["The update server", updateServer], ["The App Store", appStore], ["Google Play", googlePlay]] as const;
-for (const [name, step] of steps.filter(([n]) => !iosOnly || n === "The App Store")) {
+for (const [name, step] of steps.filter(([n]) => (!iosOnly || n === "The App Store") && (!computersOnly || n === "The update server"))) {
   console.log(`${name}:`);
   try {
     await step();
