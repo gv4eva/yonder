@@ -21,7 +21,7 @@ export type Look = {
   theme?: string;
   look?: { light?: Record<string, string>; dark?: Record<string, string>; radius?: number; font?: string; density?: string; glass?: string; bubbles?: boolean; rows?: string; icons?: string; rail?: string };
   talk?: string;
-  tabs?: { id: string; title?: string; icon?: string }[];
+  tabs?: { id: string; screen?: string; title?: string; icon?: string }[];
   copy?: Record<string, string>;
   page?: string;
   tools?: string[];
@@ -163,6 +163,8 @@ async function fetchLook(id: string): Promise<Look | undefined> {
   return look;
 }
 const resolve = (id: string) => SAMPLES[id] ?? cached(id);
+// A screen of the user by its name, for a page tab: the same read as the screen in use, and the same cache.
+export const loadScreen = (name: string) => fetchLook(name);
 // The screen in use from localStorage at the start, before the first render: a theme then never shows the native tab
 // bar, buttons and switches of the default screen for a moment.
 // The bridge imports this file too, where there is no page.

@@ -103,6 +103,8 @@ through a relay, with QR pairing and end-to-end encryption. The code: `src/link.
 - **Each native button has its own small hosting view.** A hosting view takes the touches of its whole area.
 - **The page keeps its own controls in place, hidden (`data-native-on`).** So the layout does not move, and an older
   iOS, an older app and Android show them.
+- **A page tab keeps the native tab bar.** The shell draws the tab bar and the page fills the content area, so the
+  native chrome follows the shell's `.tablist` and a page tab needs no native control of its own.
 - **`native_chrome` returns a version, and the page sends a feature only to a version that has it.** The comment of
   `yonder_native_chrome` in `NativeChrome.swift` lists the versions. -1 means that the native side showed nothing.
 - **A native control cannot follow a view that moves.** It hides during a slide, a swipe back and a scroll, and the

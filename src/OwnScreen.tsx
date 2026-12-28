@@ -43,6 +43,9 @@ const SDK = `<script>(() => {
   });
   window.yonder = {
     ready: () => ask("ready"),
+    route: ROUTE_JSON,
+    context: Object.assign({}, CONTEXT_JSON || {}, { refresh: () => ask("context.refresh") }),
+    tab: { badge: (n) => ask("tab.badge", { n }) },
     mice,
     people: { list: () => ask("people.list"), scope: () => ask("people.scope"), setScope: (scope) => ask("people.setScope", { scope }) },
     chat: { get: (id) => ask("chat.get", { id }), subs: (id) => ask("chat.subs", { id }) },
@@ -152,7 +155,7 @@ const TOKENS = ["bg", "page", "panel", "hover", "text", "muted", "line", "accent
 
 // Each call of a page, to the same API as the default screen. `look` is the screen of the page, for its gates, and
 // `emit` sends an event to the page. `given` has the pictures of the chats that the page read, the only ones that it loads.
-type Ctx = { look: Look; id: string; given: Set<string>; emit: (event: string, value: unknown) => void };
+type Ctx = { look: Look; id: string; route: { id: string; screen: string; mode: string }; context: unknown; given: Set<string>; emit: (event: string, value: unknown) => void; badge: (n: number) => void };
 // The dictation of the page in front, as a promise, so a stop that comes before the microphone opens waits for it.
 let heard: Promise<Dictation> | undefined;
 // The loudness of a dictation or a call goes to the page as `level` events, 15 times a second, because a page has no
@@ -188,6 +191,8 @@ const gate = async (c: Ctx, ability: string) => {
 // The paths of the files that a page attached with yonder.attach: a list of strings, else none.
 const paths = (v: unknown) => (Array.isArray(v) ? v.filter((p): p is string => typeof p === "string").slice(0, 20) : []);
 const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> = {
+  "tab.badge": async (a, c) => (c.badge(Number(a.n) || 0), null),
+  "context.refresh": async (_, c) => c.context,
   "mice.list": () => yonder.mice.list(),
   "people.list": () => yonder.people.list(),
   "people.scope": async () => yonder.people.scope(),
@@ -320,18 +325,43 @@ const tokens = () => {
 const theme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
 const typing = (on: boolean) => void document.documentElement.toggleAttribute("data-frame-typing", on);
 
-export function OwnScreen({ id, look, mode }: { id: string; look: Look; mode: string }) {
+export function OwnScreen({
+  id,
+  look,
+  mode,
+  frame: frameMode = "full",
+  route,
+  context,
+  onBadge,
+  onError,
+  onReady,
+}: {
+  id: string;
+  look: Look;
+  mode: string;
+  frame?: "full" | "tab";
+  route?: { id: string; screen: string; mode: string };
+  context?: unknown;
+  onBadge?: (n: number) => void;
+  onError?: (error: string) => void;
+  onReady?: () => void;
+}) {
   const frame = useRef<HTMLIFrameElement>(null);
   const ready = useRef(false);
   const post = (m: object) => frame.current?.contentWindow?.postMessage(m, "*");
-  const ctx = useRef<Ctx>({ id, look, given: new Set(), emit: () => {} });
-  ctx.current = { id, look, given: ctx.current.given, emit: (event, value) => post({ event, value }) };
+  const routeNow = route ?? { id, screen: id, mode: frameMode };
+  const callbacks = useRef({ onBadge, onError, onReady });
+  callbacks.current = { onBadge, onError, onReady };
+  const first = useRef({ route: routeNow, context });
+  first.current = { route: routeNow, context };
+  const ctx = useRef<Ctx>({ id, look, route: routeNow, context, given: new Set(), emit: () => {}, badge: () => {} });
+  ctx.current = { id, look, route: routeNow, context, given: ctx.current.given, emit: (event, value) => post({ event, value }), badge: (n) => callbacks.current.onBadge?.(n) };
   // The tokens of the look in use, the kit, and the SDK, so a page follows the theme and looks like Yonder.
   const doc = useMemo(() => {
     // The page knows the look with data-theme on its <html> and the tokens, and both change live (the effect below).
-    const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">${CSP}<script>document.documentElement.dataset.theme=${JSON.stringify(theme())}</script><style id="yonder-tokens">${tokens()}</style><style>${KIT_CSS}${byName() ? KIT_NAMED : ""}</style>${SDK.replace("ICONS_JSON", JSON.stringify(ICONS)).replace("WORD_JSON", JSON.stringify({ one: word.one, many: word.many, One: word.One, Many: word.Many, naming: word.naming }))}`;
+    const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">${CSP}<script>document.documentElement.dataset.theme=${JSON.stringify(theme())}</script><style id="yonder-tokens">${tokens()}</style><style>${KIT_CSS}${byName() ? KIT_NAMED : ""}</style>${SDK.replace("ICONS_JSON", JSON.stringify(ICONS)).replace("WORD_JSON", JSON.stringify({ one: word.one, many: word.many, One: word.One, Many: word.Many, naming: word.naming })).replace("ROUTE_JSON", JSON.stringify(first.current.route)).replace("CONTEXT_JSON", JSON.stringify(first.current.context ?? null))}`;
     return withHead(look.page ?? "", head);
-  }, [id, look.page]);
+  }, [id, look.page, routeNow.id, routeNow.screen]);
 
   useEffect(() => {
     ready.current = false;
@@ -341,10 +371,14 @@ export function OwnScreen({ id, look, mode }: { id: string; look: Look; mode: st
       const { id: reply, op, args } = e.data as { id?: number; op: string; args?: Record<string, any> };
       if (op === "error") {
         console.error(`screen ${id}: ${args?.error}`);
-        if (!ready.current) void failed(id, String(args?.error ?? "error"));
+        if (!ready.current) {
+          const error = String(args?.error ?? "error");
+          if (frameMode === "tab" && callbacks.current.onError) callbacks.current.onError(error);
+          else void failed(id, error);
+        }
         return;
       }
-      if (op === "ready") return (ready.current = true), post({ reply, value: null });
+      if (op === "ready") return (ready.current = true), callbacks.current.onReady?.(), post({ reply, value: null });
       // A text field of the page took or lost the focus. The focus events of the app run the keyboard code of
       // src/main.tsx, as for a field of the app: the frame then covers only the part over the keyboard (app.css).
       if (op === "typing") return void (typing(!!args?.on), dispatchEvent(new FocusEvent(args?.on ? "focusin" : "focusout")));
@@ -363,7 +397,12 @@ export function OwnScreen({ id, look, mode }: { id: string; look: Look; mode: st
     const offCall = yonder.call.on((value) => (post({ event: "call", value }), hear(value), calling && dropDictation()));
     void yonder.call.state().then(hear);
     const offProject = yonder.projects.on((value) => post({ event: "project", value }));
-    const timer = setTimeout(() => ready.current || void failed(id, "The page did not call yonder.ready() in 5 seconds."), 5000);
+    const timer = setTimeout(() => {
+      if (ready.current) return;
+      const error = "The page did not call yonder.ready() in 5 seconds.";
+      if (frameMode === "tab" && callbacks.current.onError) callbacks.current.onError(error);
+      else void failed(id, error);
+    }, 5000);
     // A page that goes away with the keyboard open leaves no typing behind for the default screen.
     return () => (removeEventListener("message", onMessage), offMice(), offCall(), offProject(), clearTimeout(timer), dropDictation(), stopMeter(), typing(false));
   }, [id, doc]);
@@ -380,6 +419,6 @@ export function OwnScreen({ id, look, mode }: { id: string; look: Look; mode: st
     return () => (cancelAnimationFrame(f), removeEventListener("accent", send), keyboard.disconnect());
   }, [mode]);
 
-  return <iframe ref={frame} className="own-screen" title={look.name} sandbox="allow-scripts" srcDoc={doc} />;
+  return <iframe ref={frame} className={frameMode === "tab" ? "page-tab" : "own-screen"} title={look.name} sandbox="allow-scripts" srcDoc={doc} />;
 }
 

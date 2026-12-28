@@ -15,9 +15,13 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
 
 - **A style is data only (`themes/<name>/theme.json`).** So it cannot break the app: a value that is not valid keeps
   its default.
-- **The `tabs` list is the route table of the bar.** Each entry is a route: its `id` is the built-in view, and `title`
-  and `icon` are what the bar shows. The first route is the default tab on launch. An unknown id is ignored; a list
-  with no valid id keeps the default bar.
+- **The `tabs` list is the route table of the bar.** Each entry is a route: `id` is the tab, `screen` is what it shows
+  (a built-in view or an installed screen), and `title` and `icon` are what the bar shows. A built-in view is one tab
+  and takes its id; a page route keeps its own id. The first route is the default tab on launch. An unknown id with no
+  `screen` is ignored; a list with no valid route keeps the default bar.
+- **A page route shows an installed screen in the content area.** The shell keeps the tab bar and the title bar; the
+  page gets `yonder.route`, `yonder.context` and `yonder.tab.badge`. A page that fails shows an error in its tab, not
+  the whole app.
 - **Only the default screen has native controls on the iPhone (`themed()` in `src/look.ts`).** Each other theme draws
   all its controls itself, in its own look. The camera and the pickers of photos and files stay the ones of iOS.
 - **The screen in use loads from localStorage before the first render.** Else a native control of the default screen
