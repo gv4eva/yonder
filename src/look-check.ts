@@ -1,6 +1,8 @@
-// Checks which version of a screen of the user shows (src/look.ts): `bun src/look-check.ts`. src/screen-check.ts runs it
-// too. A start after an update paints the copy of the version before, and each pick shows the version that it names.
+// Checks which version of a screen of the user shows (src/look.ts), and which screens draw their own controls instead of
+// the native chrome of iOS: `bun src/look-check.ts`. src/screen-check.ts runs it too. A start after an update paints the
+// copy of the version before, and each pick shows the version that it names.
 import { mock } from "bun:test";
+import type { Look } from "./look";
 
 function assert(ok: unknown, what: string) {
   if (!ok) throw new Error(`FAIL: ${what}`);
@@ -54,3 +56,14 @@ L.loadLook();
 assert(L.shown().look.page !== "v10", "a way back from the computer never shows the newer version");
 await Bun.sleep(20);
 assert(now() === "inbox@9 v9", "a way back from the computer shows the version that it names");
+
+// The native chrome of iOS follows the shell, not the id of the screen (docs/wiki/screens.md): a style keeps it when it
+// asks for it, and an own screen never does.
+const style = (chrome?: string): Look => ({ name: "Terminal", chrome } as Look);
+assert(!L.themedOf("yonder", undefined), "the default screen keeps the native chrome");
+assert(L.themedOf("terminal@3", style()), "a style draws its own controls");
+assert(L.themedOf("terminal@3", style("page")), "a style that asks for the controls of the page draws them");
+assert(!L.themedOf("terminal@3", style("native")), "a style that asks for the native chrome keeps it");
+assert(L.themedOf("terminal@3", style("glass")), "a value that is not valid keeps the controls of the page");
+assert(L.themedOf("inbox@7", { ...style("native"), kind: "screen" }), "an own screen draws its own controls, also when it asks for the native ones");
+assert(L.themed(), "the screen in use is an own screen");

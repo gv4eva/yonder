@@ -15,8 +15,11 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
 
 - **A style is data only (`themes/<name>/theme.json`).** So it cannot break the app: a value that is not valid keeps
   its default.
-- **Only the default screen has native controls on the iPhone (`themed()` in `src/look.ts`).** Each other theme draws
-  all its controls itself, in its own look. The camera and the pickers of photos and files stay the ones of iOS.
+- **A screen draws its own controls unless it asks for the native ones (`themedOf` in `src/look.ts`).** A style that
+  sets `"chrome": "native"` keeps the tab bar, the buttons, the switches, the menus, the alerts and the attach sheet of
+  iOS, so a restyle of the default screen keeps the glass of the shell. Every other style draws them itself, in its own
+  look, and so does an own screen, because it covers the whole shell. The screen of Yonder is native. The camera and the
+  pickers of photos and files stay the ones of iOS.
 - **The screen in use loads from localStorage before the first render.** Else a native control of the default screen
   shows for a moment at the start. A screen of the user that got a new version paints from the copy of an older
   version, because the copy is kept by its id and an update changes it. Only the start does this, under the id of that
@@ -26,6 +29,34 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
   handler moves trails the text. With a scroll-driven animation, iOS WebKit drops the SVG filter of the copy.
 - **Terminal has no red live color.** Its switches and primary buttons take its green accent, and red means only a
   failure. Else the switches and Connect look like errors.
+
+## The tab bar
+
+- **A tab is a route to a built-in view (`src/routes.ts`).** The `tabs` of a theme gives the routes: `id`, `screen`,
+  `title` and `icon`. The app draws the bar, the panels, the counts, the keyboard, the swipes and the words of the voice
+  from them. The views are `agents`, `completed`, `saved`, `closed`, `preview` and `search`; `DEFAULT_ROUTES` is the bar
+  of the default screen, and its ids are the names of the views, so a saved view and a link open the same tab as before.
+- **A theme can order, rename and hide the tabs, and show one view twice.** Each route gets its own panel and its own
+  scroll. The count of a tab is the count of its view, so two tabs of one view count the same agents.
+- **The bridge and the app both check the routes.** A version keeps only the routes that a phone can draw (`withRoutes`
+  in `bridge/ui.ts`), because the app of another phone may be older. A tab with no view and no name of a screen goes, and
+  a theme with no route left keeps `DEFAULT_ROUTES`. So a theme never leaves the phone with no bar.
+- **A tab can show an own screen: a page tab (`PageTab` in `src/App.tsx`).** It is the same frame with the same gates as an
+  own screen over the whole screen (`src/OwnScreen.tsx`), and the app keeps the tab bar and the title bar. A page that
+  does not start shows the reason in its tab, and no version of it goes bad. Only the open tab has a frame, so 8 page tabs
+  cost the memory of one, and a page starts again at each visit. A copy of a page of 200 KB or less shows at once.
+- **A page that never gives the thread back stops the app,** in a tab and over the whole screen, because WebKit runs a
+  sandboxed frame on the thread of the app. The next start does not open a page tab that did this in its first 10 seconds
+  (`pageStart`), and the quick action "Default screen" of the iPhone takes the theme away before anything of it runs.
+- **`yonder.context` holds only what a page can read with its own calls (`snapshot` in `src/api.ts`).** So a new field
+  needs a call with a gate first. `bun src/page-check.ts` checks it.
+- **An own screen over the whole screen has no page tabs under it.** Its `tabs` do not count (`routes` in `src/look.ts`).
+- **A view that a theme hides still opens** from a link, the voice and the search key, with no tab in the bar (`tabFor`).
+  Only a start and a new bar go to the first tab. An icon that the app does not have keeps the icon of the view.
+- **`projects`, `calls`, `new` and `canvas` are not tabs.** They are views of the app with no tab in the bar, so a theme
+  cannot take their ids.
+- **The native tab bar of iOS mirrors the routes** of a style that keeps it (`chrome: "native"`), with the names, the counts and the icons of the theme, in the order
+  of the bar (`src/chrome.ts`).
 
 ## An own screen
 

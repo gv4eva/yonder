@@ -9,8 +9,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FILES, expand, hasPointer, index, installSkills, pointer, rule, skills } from "./skill";
 import { adoptTools } from "./tools";
-import { SAMPLES } from "./ui";
+import { SAMPLES, tryPage } from "./ui";
 import { SIZES } from "./screen-lint";
+import { iconFor } from "../src/icons";
+import { routesOf, SCREENS, tabFor } from "../src/routes";
 
 const ROOT = join(import.meta.dir, "..");
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
@@ -28,7 +30,9 @@ const strings = (list: string) => [...list.matchAll(/"([^"]+)"/g)].map((m) => m[
 // The calls of a page: the SDK runs with a stand-in parent window, and the walk lists each function and value.
 const sdk = match("src/OwnScreen.tsx", /const SDK = `<script>([\s\S]*?)<\/script>`;/)
   .replace("ICONS_JSON", "{}")
-  .replace("WORD_JSON", JSON.stringify({ one: "", many: "", One: "", Many: "" }));
+  .replace("WORD_JSON", JSON.stringify({ one: "", many: "", One: "", Many: "" }))
+  .replace("ROUTE_JSON", JSON.stringify({ id: "", screen: "", mode: "full" }))
+  .replace("CONTEXT_JSON", "null");
 const win: Record<string, any> = { parent: { postMessage() {} }, addEventListener() {} };
 new Function("window", "parent", "addEventListener", sdk)(win, win.parent, win.addEventListener);
 // `calls`: each function and each value of the top, which the skill must name. `known`: also the fields of a value,
@@ -43,6 +47,11 @@ const walk = (value: any, path: string, top: boolean) => {
 };
 for (const key of Object.keys(win.yonder)) walk(win.yonder[key], `yonder.${key}`, true);
 for (const c of calls) need("the call", c);
+// The stand-in SDK of tryPage (bridge/ui.ts) has each of them too: the check of a new version runs the page on it, and a
+// page with a call that it does not have never becomes a version.
+const stand: Record<string, any> = { addEventListener() {} };
+new Function("window", "document", /<script>([\s\S]*?)<\/script>/.exec(tryPage({} as never))![1])(stand, { title: "" });
+for (const path of known) if (path.split(".").slice(1).reduce((v, k) => v?.[k], stand.yonder) === undefined) missing.push(`(not in the stand-in SDK of tryPage) ${path}`);
 // The events of `yonder.on(event, fn)`: each event that the SDK listens for.
 for (const event of new Set([...sdk.matchAll(/\bon\("([a-z]+)"|subs\.([a-z]+)/g)].map((m) => m[1] ?? m[2]))) need("the event", `yonder.on("${event}"`);
 // The space of the home bar, which the host gives each page next to the tokens.
@@ -55,7 +64,7 @@ for (const c of new Set(read("src/kit/kit.css").match(/\.y-[a-z-]+/g))) need("th
 const abilities = match("src/abilities.ts", /const ABILITIES[^\n]*\n([\s\S]*?)\n\};/);
 for (const a of [...[...abilities.matchAll(/^ {2}([a-z_]+):/gm)].map((m) => m[1]), ...strings(/Object\.fromEntries\(\[([^\]]+)\]/.exec(abilities)?.[1] ?? "")])
   need("the ability", `\`${a}\``);
-for (const t of strings(match("src/App.tsx", /const TABS = \[([^\]]+)\]/))) need("the tab", `\`${t}\``);
+for (const t of SCREENS) need("the tab", `\`${t}\``);
 for (const k of [...match("src/look.ts", /export type Look = \{([\s\S]*?)\n\};/).matchAll(/^ {2}([a-z]+)\??:/gm)].map((m) => m[1])) if (k !== "page") need("the key", `\`${k}\``);
 for (const k of [...match("src/look.ts", /look\?: \{([^}]+)\}/).matchAll(/([a-z]+)\??:/g)].map((m) => m[1])) need("the look key", `\`look.${k}\``);
 for (const f of Object.keys(Object.fromEntries([...match("src/look.ts", /const FONTS[^=]*= \{([\s\S]*?)\n\};/).matchAll(/^ {2}([a-z]+):/gm)].map((m) => [m[1], 1])))) need("the font", `\`${f}\``);
@@ -71,6 +80,21 @@ if (missing.length) {
   process.exit(1);
 }
 console.log(`ok: the skill names each of the ${calls.size} calls of a page, and each call that it names is real`);
+
+// The tabs of a style (src/routes.ts): a value that is not valid never breaks the bar.
+const bar = (tabs?: object[]) => routesOf(tabs).map((r) => r.id).join();
+const three = routesOf([{ id: "work", screen: "agents" }, { id: "completed" }, { id: "preview" }]);
+for (const [got, want, what] of [
+  [bar(), SCREENS.join(), "a style with no tabs keeps the bar of the app"],
+  [bar([{ id: "nope" }]), SCREENS.join(), "a style with no real tab keeps the bar of the app"],
+  [bar([{ id: "search" }, { id: "nope" }, { id: "agents" }, { id: "search" }]), "search,agents", "a style orders and hides the tabs, and an unknown or a second one goes"],
+  [routesOf([{ id: "inbox", screen: "inbox" }, { id: "x", screen: "../y" }, { id: "projects", screen: "inbox" }, { id: "saved", screen: "inbox" }]).map((r) => `${r.id}:${r.screen}`).join(), "inbox:inbox,saved:saved", "a tab shows an installed screen, and a name that no screen can have goes"],
+  [["agents", "search", "closed"].map((v) => tabFor(three, v as (typeof SCREENS)[number])).join(), "work,search,closed", "a view opens on its tab, and a view that the style hides opens too"],
+  [["layers", "nope", "toString", "constructor", ""].map((i) => iconFor(i, "check")).join(), "layers,check,check,check,check", "a tab whose icon the app does not have keeps the icon of the app"],
+]) {
+  if (got === want) console.log(`ok: ${what}`);
+  else (console.error(`FAIL: ${what}: got ${got}, want ${want}`), process.exit(1));
+}
 
 // The folders of the skills (bridge/skill.ts, bridge/tools.ts), in a home folder of this check: an install of an older
 // bridge, with its skills in the folders of Claude Code and of The Mind, and the skills of the user next to them.

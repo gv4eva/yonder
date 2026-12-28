@@ -20,6 +20,18 @@ user. Each `on...(fn)` gives a function that stops the listener.
 | `yonder.icon(name)` | The SVG of an icon of Yonder as text, such as `mic`, `phone`, `settings`, `check`, `back`, `plus`, `search` or `message`. |
 | `yonder.icons` | The names of all the icons. |
 
+## The route and the tab
+
+A page that a tab shows (`tabs[].screen` in the theme.json of a style) gets its route, and a snapshot to draw at once. An own
+screen over the whole screen gets the same calls, with `mode` `"full"`.
+
+| Call | What it does |
+|---|---|
+| `yonder.route` | `{ id, screen, mode }`: the id of the tab, the screen it shows, and `"tab"` or `"full"`. |
+| `yonder.context` | What the app has at the first paint, with no wait: `workers` and `closed` (as `yonder.mice.list()` and `yonder.mice.closed()`), `projects`, `approvals`, `usage`, `people`, `environment` and `call` (as the calls of these names), `theme` as `{ mode }`, `device` as `{ phone, mac }`, `counts` with the number of agents of each list, and `at`, the time of the snapshot. Each other value comes from its own call. |
+| `yonder.context.refresh()` | The latest snapshot, after the page has drawn. |
+| `yonder.tab.badge(n)` | The number on the tab of the page, 999 at most, or `0` for none. An own screen over the whole screen has no tab, so there it does nothing. |
+
 ## The agents (the tasks)
 
 | Call | What it does |

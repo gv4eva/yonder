@@ -161,7 +161,7 @@ export type IconName = Drawn | `svg-${string}`;
 const MARKUP = new Map<string, string>();
 // `icon` is SVG markup or the name of an icon of the app. Else, and for markup that is not an SVG, the icon is `fallback`.
 export function iconFor(icon: string | undefined, fallback: Drawn): IconName {
-  if (icon && icon in PATHS) return icon as Drawn;
+  if (icon && Object.hasOwn(PATHS, icon)) return icon as Drawn;
   if (!icon?.trim().startsWith("<svg")) return fallback;
   let hash = 0;
   for (let i = 0; i < icon.length; i++) hash = (hash * 31 + icon.charCodeAt(i)) | 0;
@@ -185,7 +185,7 @@ export function Icon({ name, size = 16, filled }: { name: IconName; size?: numbe
     const mask = `url("${dataUrl(markup)}") center / contain no-repeat`;
     return <svg className="svg-icon" width={size} height={size} style={{ background: "currentColor", WebkitMask: mask, mask }} aria-hidden />;
   }
-  if (!(name in PATHS)) return null;
+  if (!Object.hasOwn(PATHS, name)) return null;
   const n = name as Drawn;
   return (
     <svg
@@ -217,7 +217,7 @@ const pngs = new Map<IconName, Promise<string>>();
 export function iconPng(name: IconName): Promise<string> {
   const known = pngs.get(name);
   if (known) return known;
-  const n = (name in PATHS ? name : "bird") as Drawn;
+  const n = (Object.hasOwn(PATHS, name) ? name : "bird") as Drawn;
   const [x, y, w, h] = (VIEW[n] ?? "0 0 24 24").split(" ").map(Number);
   const pad = w / 10;
   const lines = PATHS[n].map((d) => `<path d="${d}"/>`);

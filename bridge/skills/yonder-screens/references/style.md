@@ -71,7 +71,8 @@ areas.
 | `look.icons` | `plain` shows each app of the Canvas tab as an icon of Yonder on a plain tile, picked from its name, as in Terminal. An icon that the user picked or uploaded still shows. Leave it out for the icons that the agents draw. |
 | `look.rail` | `starred` shows a column of icons at the left, as the servers of Discord: All projects, then Yonder and the starred projects. A tap selects the project. Leave it out for no rail. |
 | `talk` | `bar` or `big`. `big` gives a large call screen. |
-| `tabs` | A list of `{ "id", "title" }`. Only these tabs show, in this order. The ids are `agents` (Tasks), `completed` (Done), `closed` (Closed), `preview` (Apps) and `search`. |
+| `tabs` | The tab bar, as a list of `{ "id", "screen", "title", "icon" }`. `id` names the tab, `screen` is what it shows, `title` renames it, and `icon` gives it an icon (a name of an icon of Yonder, or SVG markup). `screen` is a built-in view (`agents`, `completed`, `saved`, `closed`, `preview` or `search`), or the name of an installed own screen: a page tab. Only these tabs show, in this order, at most 8. The first one opens at the start. Leave it out for the six tabs of Yonder. |
+| `chrome` | `native` keeps the native tab bar, the glass buttons, the switches and the menus of the iPhone, with the routes, the counts, the badge and the accent of the style. Leave it out, or use `page`, for the controls that the page draws. An own screen always draws its own. |
 | `copy` | Other words for `title`, `call`, `endCall` and `message`. |
 | `tools` | Own screen: the MCP tools of Yonder that `yonder.tool` can call. |
 | `abilities` | Own screen: the abilities of the phone that `yonder.phone.ability` can use. |
@@ -80,6 +81,23 @@ areas.
 A value that is not valid keeps its default, and an unknown key does
 nothing. A tab title or a `copy` value with "agent" or "agents" gets the
 word of the user.
+
+A tab with only an `id` shows the view of that name. A tab with the `id` of a
+view and a `screen` that is no view keeps that view. A tab with no view and
+no page goes, and a theme with no tab left keeps the six tabs of Yonder. The
+ids `projects`, `calls`, `new` and `canvas` are not tabs, so a theme cannot
+use them.
+
+A page tab shows an own screen in the content area, with the same gates as
+over the whole screen: `tools`, `abilities` and `calls` of its own
+theme.json. The page gets `yonder.route`, `yonder.context` and
+`yonder.tab.badge` (references/api.md). It starts again each time its tab
+opens, so it keeps nothing between two visits. A page that does not start
+shows the reason in its tab. It draws under the tab bar, as the lists do, so
+it pads its own bottom: `--under` is the home bar, and the bar adds about 80 px.
+
+A style with `chrome: "native"` and `look.glass: "off"` keeps the flat bar
+and buttons of the page, and only the switches are those of iOS.
 
 ## Example: a style
 
@@ -94,10 +112,10 @@ word of the user.
     "density": "normal"
   },
   "tabs": [
-    { "id": "agents", "title": "Agents" },
-    { "id": "completed", "title": "Done" },
-    { "id": "closed", "title": "Closed" },
-    { "id": "preview", "title": "Apps" }
+    { "id": "agents", "screen": "agents", "title": "Agents" },
+    { "id": "completed", "screen": "completed", "title": "Done" },
+    { "id": "closed", "screen": "closed", "title": "Closed" },
+    { "id": "preview", "screen": "preview", "title": "Apps" }
   ]
 }
 ```
