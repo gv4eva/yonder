@@ -2941,7 +2941,7 @@ export function App() {
   const [later, setLater] = useState<string[]>([]);
   const [front, setFront] = useState("");
   const needs = workers.filter((w) => w.ask && w.status !== "closed" && !replied.includes(w.ask.id));
-  // The snapshot that a page tab gets at first paint (yonder.context): the state the shell already has, so the page
+  // The snapshot that a page gets at first paint (yonder.context): the state that the shell keeps live, so the page
   // draws at once and calls the API only for what it needs. A page refreshes it with yonder.context.refresh().
   const pageContext = useMemo(
     () => ({
@@ -2949,12 +2949,17 @@ export function App() {
       closed: lists.closed,
       projects,
       approvals: needs.map((w) => ({ id: w.id, num: w.num, name: w.name, ask: w.ask })),
+      usage: { claude, grok: xai },
+      people,
+      environment: { name: hereName || HERE, others: envs },
+      call: { phase, muted, since: live ? live.connectedAt : null },
       theme: { mode: shownTheme },
       device: { phone, mac: !phone },
       counts: { agents: lists.agents.length, completed: lists.completed.length, saved: lists.saved.length, closed: lists.closed.length },
+      version: { source, build: __BUILD_ID__ },
       at: Date.now(),
     }),
-    [workers, lists.closed, projects, needs, shownTheme],
+    [workers, lists.closed, projects, needs, shownTheme, claude, xai, people, hereName, envs, phase, muted, live, phone, source],
   );
   const asker = needs.find((w) => w.ask!.id === front && !later.includes(front)) ?? needs.find((w) => !later.includes(w.ask!.id));
   // Review blurs the field, because a tap on a button of iOS leaves the focus in the field, and `typing` holds the sheet.
@@ -3172,7 +3177,8 @@ export function App() {
   const chromeTabs = barRoutes.map((r) => {
     const t = r.id;
     const page = !(BUILTIN_TABS as readonly string[]).includes(r.screen);
-    if (page) return { id: t, title: `${badges[t] ? `${badges[t]} ` : ""}${tabTitle(t, r.title ?? t)}`, icon: tabIcon(t, "layers") as IconName, ...(badges[t] && { badge: badges[t] }) };
+    // A page tab sets its own badge; a native chrome before version 5 has no badge, so it keeps the count in the title.
+    if (page) return { id: t, title: `${badges[t] && chromeVersion < 5 ? `${badges[t]} ` : ""}${tabTitle(t, r.title ?? t)}`, icon: tabIcon(t, "layers") as IconName, ...(badges[t] && { badge: badges[t] }) };
     // The Done tab counts all its agents, as the bar of the page.
     // The Canvas tab shows the count of the approvals that wait as a badge, so that it does not read "1 Apps". A native
     // chrome before version 5 has no badge, so it keeps the count in the title.
@@ -3443,7 +3449,7 @@ export function App() {
       {error && <Toast key={error} text={signedOut ? `${signedOut.name} is not signed in.` : error} action={toastAction} onClose={() => setError("")} />}
       {/* An own screen over the whole default screen, and the bar of a preview (src/look.ts). */}
       {look.look.kind === "screen" && (
-        <OwnScreen id={look.id} look={look.look} mode={shownTheme} />
+        <OwnScreen id={look.id} look={look.look} mode={shownTheme} context={pageContext} />
       )}
       {/* An attached picture: in the viewer of the chat after a tap, and large over the screen while a hold lasts. */}
       <Dialog.Root open={!!big} onOpenChange={(o) => !o && setBig(undefined)}>
