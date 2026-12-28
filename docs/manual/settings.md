@@ -48,7 +48,9 @@ another computer, read [Back up and move](backup.md).
   **Ask again** on the iPhone: Immediately, or After 1, 5 or 10 minutes.
 - **General › Face ID for the relay** (iPhone): away from the network of
   the computer, the computer answers only after Face ID.
-- **Appearance › Summaries** (on by default): off hides the Summary tab.
+- **Appearance › Summaries** (on by default): off hides the Summary tab, and
+  Yonder makes no summaries (`"sumUp": false` in `config.json`). Claude Code
+  writes the summaries, so a computer without it gets none.
 - **Sounds**: the pack of each sound, as `sound.start`, `sound.send`,
   `sound.done`, `sound.finish`, `sound.ask`, `sound.call-start` and
   `sound.call-end` in `phone.json`. The value is the name of a pack, such

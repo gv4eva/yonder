@@ -24,7 +24,7 @@ user. Each `on...(fn)` gives a function that stops the listener.
 
 | Call | What it does |
 |---|---|
-| `yonder.mice.list()` | The open agents: `{ id, num, label, name, project, task, status, activity, summary, next, model, effort, context, startedAt, createdAt, updatedAt, unread, attention, avatar, owner, saved }`. `owner` is there only when two people share the computer (see The people). `status` is `running`, `waiting`, `done` or `failed`. `context` is a percent. `next` is the question of an agent that waits. `label` is what the screen shows for an agent: its number, such as `2`, or its name, such as `Jack`. Show `label`, not `num`. `saved` is true when the user saved the agent for later: the default screen shows it on the Saved tab. `star_worker` in `tools` saves it or unsaves it. `avatar` is `{ shape, color }` when the user picked a picture for the agent, else it is not there. The calls take `id`. |
+| `yonder.mice.list()` | The open agents: `{ id, num, label, name, project, task, status, activity, summary, next, model, effort, cli, profile, context, startedAt, createdAt, updatedAt, unread, attention, avatar, owner, saved }`. `cli` is the CLI of the agent, such as `codex` or `hermes`; no value means Claude Code, or a program in a terminal of herdr-core. `profile` is the name of its profile; no value means the CLI itself. Draw the person or the tool of an agent from them at the first paint, so a row never guesses and no second call is needed. `owner` is there only when two people share the computer (see The people). `status` is `running`, `waiting`, `done` or `failed`. `context` is a percent. `next` is the question of an agent that waits. `label` is what the screen shows for an agent: its number, such as `2`, or its name, such as `Jack`. Show `label`, not `num`. `saved` is true when the user saved the agent for later: the default screen shows it on the Saved tab. `star_worker` in `tools` saves it or unsaves it. `avatar` is `{ shape, color }` when the user picked a picture for the agent, else it is not there. The calls take `id`. |
 | `yonder.mice.closed()` | The closed agents, for the Closed tab, in the same shape. |
 | `yonder.mice.on(fn)` | `fn(list)` on each change of the open agents. |
 | `yonder.mice.start(task, project?, images?, opts?)` | A new agent. With no project, Yonder picks one from the task. `images` are the paths from `yonder.attach`. `opts` is `{ model, effort, mode }` from `yonder.mice.choices()`. Gives `{ num, id }`. |
@@ -138,6 +138,8 @@ list again there.
 | `yonder.screen.list()` | `{ samples, mine }`: the samples and the screens of the user. |
 | `yonder.screen.use(id)` | Shows another screen. `"yonder"` is the default screen. |
 | `yonder.screen.rename(id, name)` | Gives a screen of the user a new name. It gives `{ n }`: the new version, or `null` when nothing changed. |
+| `yonder.environment.list()` | The computers that this phone is paired with: `{ name, current }`. A computer hidden in the Show list is left out, and the computer in use stays. On a computer the list is empty: a computer shows the environments as a filter and cannot switch. |
+| `yonder.environment.switch(name)` | Moves the phone to that computer, as the environment dropdown of the title bar does: `{ switched, restart }`. After a `restart`, the user closes and opens the app. The page is replaced by the screen of the new computer. |
 | `yonder.usage.get()` | The Claude Code usage: `{ week, session }` in percent, and `limits`. |
 | `yonder.apps.list()` | The apps of the agents that are not in the archive, the newest first: `{ id, title, icon, at, mouse, saved }`. `icon` is SVG markup, one emoji, or a picture as a data URL, or it is not there. Each screen has an Canvas tab. |
 | `yonder.apps.archived()` | The apps in the archive, with `archived`: the time when each one went there. Its files stay on the computer. |
@@ -147,12 +149,19 @@ list again there.
 | `yonder.apps.remove(id)` | Deletes an app and its files forever. Yonder asks the user first. Use it only for an app in the archive. |
 | `settings.appsView` | `"list"` or `"grid"`: how the user wants the Canvas tab, from `yonder.settings.get()`. Show the apps as a grid of icons with the name under each when it is `"grid"`, and change it with `yonder.settings.set("appsView", ...)`. |
 
+A screen that shows the environments draws the switch only when `yonder.environment.list()`
+gives another computer. The switch is the one of the environment dropdown of the default
+screen: the phone moves to that computer, and the page is replaced by the screen of the new
+computer, so the switch needs no state after the call. Show the computer in use with a tick,
+and hide the switch on a computer, where the list is empty.
+
 ## The phone and the tools
 
 | Call | What it does |
 |---|---|
 | `yonder.phone.ability(name, args)` | An ability of the phone. Name each one in `abilities` of theme.json. The user says yes once on the phone. See the list below. |
 | `yonder.tool(name, args)` | Any other MCP tool of Yonder, only when `tools` of theme.json names it. For the Canvas tab: `show_app`, `change_app` and `remove_app` (it archives a page; `forever` deletes it), and `preview` with `{ "action": "list" }` for the sites. |
+| `yonder.api(path, args)` | A call of this API by its name, such as `"mice.start"` or `"chat.subagents"`, only when `calls` of theme.json names it. `args` has the fields of that call. The host runs the same op, with its gates and its questions, so a page cannot skip them. A call that this table does not name reaches a page with no new build: add its name to `calls`. |
 
 ### The abilities of the phone
 

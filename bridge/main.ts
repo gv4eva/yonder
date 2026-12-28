@@ -41,7 +41,7 @@ import { answer, install as installRun, loginOf, logins, type SignIn, signedOut,
 import { type Added, BUILT_IN, install, registry } from "./runtimes/acp/registry";
 import { acpHost } from "./runtimes/acp/client";
 import * as Herdr from "./runtimes/herdr";
-import { type Agent, CLAUDE, CLAUDE_INSTALL, CLAUDE_SIGN_IN, control as claudeControl, fetchUsage, newestModels, OWN_FLAGS, sessionsIn, SIGNED_OUT_CLAUDE, storedLogin } from "./runtimes/claude";
+import { type Agent, CLAUDE, CLAUDE_INSTALL, CLAUDE_SIGN_IN, control as claudeControl, fetchUsage, newerModel, newestModels, OWN_FLAGS, sessionsIn, SIGNED_OUT_CLAUDE, storedLogin } from "./runtimes/claude";
 import { type Effort, isTrigger, type Mode, nextRun, type Reminder, type Schedule, schedules } from "./schedule";
 import { judge } from "./judge";
 import { keepOpen } from "./keep-open";
@@ -415,6 +415,7 @@ const state: {
   hidden: string[];
   scan: boolean;
   windows: Record<string, number>;
+  latest?: Record<string, string>; // LATEST as learnModels last moved it, so that a restart does not go back to the ids of the code.
   names: Record<string, string>;
   avatars: Record<string, Avatar>;
   numbers: Record<string, number>;
@@ -471,6 +472,8 @@ const state: {
   // A broken state.json, such as one that a crash cut short, moves aside, and its .bak applies (bridge/backup.ts).
   ...(readSafe(STATE).data ?? {}),
 };
+// The models that learnModels found before the restart. A newer id in the code of a new Yonder wins.
+for (const [family, id] of Object.entries(state.latest ?? {})) if (family in LATEST && newerModel(id, LATEST[family])) LATEST[family] = id;
 // An old state.json has one Agent model (`model`): an alias becomes a range of one model.
 {
   const old = (state as { model?: string }).model;
@@ -1764,6 +1767,7 @@ type Hunk = { old: number; new: number; lines: string[] };
 type Turn = {
   who: "user" | "assistant" | "tool" | "thinking";
   text: string;
+  at?: number; // The start of the turn for the user, and its end for the agent.
   diff?: Hunk[];
   media?: Media[];
   running?: true;
@@ -1856,13 +1860,23 @@ const textOf = (path: string) => {
 async function runTurns(w: Worker, count: number, bytes = 512_000) {
   const cli = CLIS[w.cli!];
   const out: Turn[] = [];
+  // The prompt file gives the start of a turn and its log file the end, so a page shows how long each reply took.
+  const timeOf = (file: string) => {
+    try {
+      return statSync(file).mtimeMs;
+    } catch {
+      return undefined;
+    }
+  };
   for (const base of w.runs ?? []) {
+    const started = timeOf(`${base}.txt`);
+    const ended = timeOf(`${base}.jsonl`) ?? started;
     const prompt = textOf(`${base}.txt`);
-    if (prompt) out.push({ who: "user", text: typed(prompt).trim().slice(0, 20_000), media: findMedia(clips(prompt)) });
+    if (prompt) out.push({ who: "user", text: typed(prompt).trim().slice(0, 20_000), media: findMedia(clips(prompt)), at: started });
     for (const s of cli ? await runSteps(cli, `${base}.jsonl`, bytes) : []) {
-      if (s.text?.trim()) out.push({ who: "assistant", text: s.text.trim().slice(0, 20_000), media: findMedia(s.text) });
-      else if (s.tool) out.push({ who: "tool", text: describe(w.path, s.tool) });
-      else if (s.error) out.push({ who: "assistant", text: `${cli!.name}: ${s.error}` });
+      if (s.text?.trim()) out.push({ who: "assistant", text: s.text.trim().slice(0, 20_000), media: findMedia(s.text), at: ended });
+      else if (s.tool) out.push({ who: "tool", text: describe(w.path, s.tool), at: ended });
+      else if (s.error) out.push({ who: "assistant", text: `${cli!.name}: ${s.error}`, at: ended });
     }
   }
   const attached = new Set(out.filter((t) => t.who === "user").flatMap((t) => t.media ?? []).map(printOf));
@@ -2110,7 +2124,8 @@ async function followRun(w: Worker) {
   const step = lastOf(list, (s) => s.text?.trim() || s.tool);
   const model = lastOf(list, (s) => s.model)?.model ?? "";
   const activity = step?.tool ? describe(w.path, step.tool) : (step?.text?.trim().split("\n")[0].slice(0, 120) ?? "");
-  const last = { text, activity, used: 0, model, cwd: "", prompt: textOf(`${base}.txt`) };
+  const usage = lastOf(list, (s) => s.used != null);
+  const last = { text, activity, used: usage?.used ?? 0, window: usage?.window, model, cwd: "", prompt: textOf(`${base}.txt`) };
   if (live) return settle(w, "running", last);
   // Each CLI ends a good turn with an end event, so a turn with no end failed, also with some text, and so did a turn
   // with no text. The result is the error of the CLI, else the end of its stderr.
@@ -2158,7 +2173,7 @@ async function workedIn(w: Worker): Promise<Project | undefined> {
 const progressAt = new Map<string, number>();
 // The end of a follow: the new status and result, the dots, a push to the phones, and the next turn of the queue.
 // `failure` is the result of a failed turn.
-async function settle(w: Worker, status: Status, last: { text: string; activity: string; used: number; model: string; cwd: string; prompt: string; apiError?: boolean; monitoring?: Worker["monitoring"]; compactedAt?: number }, failure = "") {
+async function settle(w: Worker, status: Status, last: { text: string; activity: string; used: number; window?: number; model: string; cwd: string; prompt: string; apiError?: boolean; monitoring?: Worker["monitoring"]; compactedAt?: number }, failure = "") {
   const before = JSON.stringify(w);
   // A run of a schedule whose session died is a failed run, not a close: it gets a retry and a push (below). A session can
   // die with its daemon (freeDaemon), and else the run shows as closed, with no push. Each
@@ -2168,7 +2183,7 @@ async function settle(w: Worker, status: Status, last: { text: string; activity:
   // "API Error: Your computer went to sleep mid-response" while the Mac sleeps. Else it closes with no retry.
   if (status === "done" && w.schedule && w.status === "running" && last.apiError) [status, failure] = ["failed", last.text];
   let closing: { failed?: boolean } | undefined; // The turn ended, and the agent must close when done.
-  if (last.used) w.context = { used: last.used, window: state.windows[last.model] ?? w.context?.window };
+  if (last.used) w.context = { used: last.used, window: last.window ?? state.windows[last.model] ?? w.context?.window };
   // An alias such as "fable" becomes the full name of the model.
   if (last.model) w.model = last.model;
   w.cwd = last.cwd && last.cwd !== w.path ? last.cwd : undefined;
@@ -3076,10 +3091,23 @@ const needs = (summary: string) => summary.split("\n").pop()!.replace(/^- /, "")
 // a failure of the one call of the app leaves "Summing up…" on the screen, because the app does not ask again.
 // The user sees it on agents that they started outside Yonder, which are often done when the user opens them.
 const failedAt = new Map<string, number>();
+// Claude Code writes all the summaries, so one with no answer (signed out, or no usage left) fails for each agent. Then
+// preload stops for all of them, for 5 minutes, and twice as long after each next failure, 1 hour at most. Else each
+// finished agent reads its chat and starts Claude Code again every 5 minutes. An answer or a sign-in ends the pause.
+let noAnswer = { until: 0, wait: 0 };
+function summaryFailed(e: unknown): never {
+  // The summaries that ran at the same time count as one failure.
+  if (Date.now() >= noAnswer.until) {
+    const wait = Math.min(noAnswer.wait * 2 || 300_000, 3_600_000);
+    noAnswer = { until: Date.now() + wait, wait };
+  }
+  throw e;
+}
 function summary(w: Worker, wait = 60_000): Promise<string> {
   const cached = state.summaries[w.sessionId];
   if (cached?.key === answerKey(w) || (cached && w.status === "running")) return Promise.resolve(cached.text);
-  if (w.status === "running" || !state.sumUp || !w.sessionId || Date.now() - (failedAt.get(w.sessionId) ?? 0) < wait) return Promise.resolve(cached?.text ?? "");
+  // A computer with only another CLI, such as Hermes, has no Claude Code, so it gets no summaries.
+  if (w.status === "running" || !state.sumUp || !existsSync(CLAUDE) || !w.sessionId || Date.now() - (failedAt.get(w.sessionId) ?? 0) < wait) return Promise.resolve(cached?.text ?? "");
   if (!summarizing.has(w.sessionId))
     summarizing.set(
       w.sessionId,
@@ -3094,7 +3122,7 @@ function summary(w: Worker, wait = 60_000): Promise<string> {
 // and the agents that finished before the bridge started. Three at a time, newest first. A closed agent has the
 // summary from before the user closed it.
 function preload(list: Worker[]) {
-  if (!state.sumUp) return;
+  if (!state.sumUp || Date.now() < noAnswer.until) return;
   for (const w of [...list].sort((a, b) => b.updatedAt - a.updatedAt)) {
     if (summarizing.size >= 3) return;
     // The screen of a program in herdr-core changes all the time, so it gets no summary.
@@ -3225,7 +3253,8 @@ async function summarize(w: Worker) {
       "as a short command: \"Next: Push it\", \"Next: Pick a token\", \"Next: Run migration, then push\", \"Next: Read the answer\", " +
       "\"Next: Test on the phone\". When the work is done and the user need not do anything, write \"Next: Done\"." + wordRule(),
     text,
-  ));
+  ).catch(summaryFailed));
+  noAnswer = { until: 0, wait: 0 };
   // The app shows the next step on one line, so a longer one loses its end words.
   const NEXT = /^\s*(?:[-*•]\s*)?\**Next\**:\**\s*(.+)$/i;
   const next = reply.split("\n").map((l) => l.match(NEXT)?.[1]).find(Boolean)?.replace(/\*\*/g, "").replace(/[.!]+$/, "").trim().split(/\s+/).slice(0, 5).join(" ");
@@ -3453,6 +3482,7 @@ function claudeSignIn(p?: Profile) {
     // The login of `claude auth login` does not set the onboarding as done, as `/login` in `claude` does. A
     // background session with no onboarding can stop at its first screens.
     editJson(claudeJson(p), (config) => (config.hasCompletedOnboarding = true));
+    noAnswer = { until: 0, wait: 0 };
     freeHeld(claudeKey(p));
     return true;
   });
@@ -3875,7 +3905,8 @@ setTimeout(() => void refreshHarnesses().catch((e) => console.error("Harness upd
 setInterval(() => void refreshHarnesses().catch((e) => console.error("Harness update:", e)), 6 * 60 * 60 * 1000);
 
 // Moves LATEST to the newest models of Claude Code, which updates itself, after each update of its binary. A new model
-// that does not answer, such as one that the account cannot run yet, stays out, and the next hour tries it again.
+// that Claude Code refuses, such as one that the account cannot run yet, stays out, and the next check tries it again.
+// Another error, such as an expired login, does not keep it out: the binary already has it in its model menu.
 let modelsOf = "";
 async function learnModels() {
   const binary = existsSync(CLAUDE) ? realpathSync(CLAUDE) : "";
@@ -3883,14 +3914,16 @@ async function learnModels() {
   if (!key || key === modelsOf) return;
   for (const [family, id] of Object.entries(await newestModels(binary, LATEST))) {
     if (id === LATEST[family]) continue;
-    if (!(await ask("Answer with the word OK.", "OK", id).then(() => true, () => false))) return;
+    if (!(await ask("Answer with the word OK.", "OK", id).then(() => true, (e) => !String(e).includes("issue with the selected model")))) return;
     console.log(`Models: ${family} is now ${id}`);
     LATEST[family] = id;
+    state.latest = { ...LATEST };
+    save();
   }
   modelsOf = key;
 }
 if (!TEST) setTimeout(() => void learnModels().catch((e) => console.error("Models:", e)), 20_000);
-if (!TEST) setInterval(() => void learnModels().catch((e) => console.error("Models:", e)), 3_600_000);
+if (!TEST) setInterval(() => void learnModels().catch((e) => console.error("Models:", e)), 600_000);
 
 // Starts a turn of an agent in another CLI (runtimes/): a detached process in its own process group, with its JSON lines
 // in a log of RUNS, so that it keeps running when the bridge restarts. A new agent waits up to 5 seconds for its

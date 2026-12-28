@@ -52,6 +52,12 @@ screen and each agent are its MCP clients. The code: `bridge/main.ts` (each `reg
   `--bare` cannot work, because it reads only an API key. Thinking is off: on low effort, Haiku thought for 30 seconds.
 - **`/summary` never answers with an error, and the screen asks again.** Else one failure, such as the weekly limit
   of Claude, leaves the agent with no summary until the user opens it again.
+- **With no Claude Code on the computer, the bridge makes no summary.** It does not use another CLI, because a key of
+  that CLI can pay for each token.
+- **A failure of Claude Code pauses the summaries of all the agents, not of one.** A signed-out Claude Code fails for
+  each agent. Before, each finished agent tried again every 5 minutes, and each try read the chat again.
+- **`OPENROUTER_API_KEY` has no part in the summaries.** It is the key of the judge (`bridge/judge.ts`). With no key, the
+  judge stops at once and does not try again.
 
 ## Start, restart and rebuild
 

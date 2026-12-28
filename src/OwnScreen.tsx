@@ -56,6 +56,7 @@ const SDK = `<script>(() => {
     approvals: { list: () => ask("approvals.list"), answer: (id, allow, extra) => ask("approvals.answer", { id, allow, extra }) },
     settings: { get: () => ask("settings.get"), schema: () => ask("settings.schema"), set: (key, value) => ask("settings.set", { key, value }), open: () => ask("settings.open") },
     screen: { list: () => ask("screen.list"), use: (id) => ask("screen.use", { id }), rename: (id, name) => ask("screen.rename", { id, name }) },
+    environment: { list: () => ask("environment.list"), switch: (name) => ask("environment.switch", { name }) },
     attach: { camera: () => ask("attach.camera"), photo: () => ask("attach.photo"), file: () => ask("attach.file"), paste: () => ask("attach.paste"), location: () => ask("attach.location"), version: () => ask("attach.version") },
     apps: {
       list: () => ask("apps.list"), archived: () => ask("apps.archived"), open: (id) => ask("apps.open", { id }),
@@ -63,6 +64,9 @@ const SDK = `<script>(() => {
     },
     phone: { ability: (name, args) => ask("phone.ability", { name, args }) },
     tool: (name, args) => ask("tool", { name, args }),
+    // Any call of the page API by its name, when "calls" of theme.json names it: a new call reaches a page with no new
+    // build, and the host keeps its gates (docs/wiki/screens.md).
+    api: (path, args) => ask("api", { path, args }),
     word: WORD_JSON,
     theme: () => document.documentElement.dataset.theme,
     icon: (name) => icons[name] || "",
@@ -200,7 +204,7 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   "chat.subs": async (a) =>
     ((await yonder.chat.subagents(String(a.id))) as { id: string; num: number; letter?: string; name: string; status: string; activity?: string }[]).map((s) => ({ id: s.id, label: `${s.num}${s.letter ?? ""}`, name: s.name, status: s.status, activity: s.activity })),
   "chat.get": async (a) =>
-    (await yonder.chat.get(String(a.id))).filter((t) => ["user", "assistant", "tool"].includes(t.who)).map((t) => ({ who: t.who, text: String(t.text ?? "").slice(0, 4000) })),
+    (await yonder.chat.get(String(a.id))).filter((t) => ["user", "assistant", "tool"].includes(t.who)).map((t) => ({ who: t.who, text: String(t.text ?? "").slice(0, 4000), at: t.at })),
   "call.state": () => yonder.call.state(),
   "call.start": () => yonder.call.start(),
   "call.end": () => yonder.call.end(),
@@ -245,6 +249,8 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   "screen.list": () => yonder.screen.list(),
   "screen.use": (a) => yonder.screen.use(String(a.id ?? DEFAULT)),
   "screen.rename": (a) => yonder.screen.rename(String(a.id ?? ""), String(a.name ?? "")),
+  "environment.list": () => yonder.environment.list(),
+  "environment.switch": (a) => yonder.environment.switch(String(a.name ?? "")),
   "apps.list": () => yonder.apps.list(),
   "apps.open": (a) => yonder.apps.open(String(a.id)),
   "attach.camera": () => yonder.attach.camera(),
@@ -268,6 +274,14 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   tool: async (a, c) => {
     if (!c.look.tools?.includes(a.name)) throw new Error(`This screen may not call ${a.name}. Add it to "tools" in its theme.json.`);
     return yonder.tool(String(a.name), a.args ?? {});
+  },
+  // A call of the page API by its name, such as "mice.start": the op above, with its gates and its shape, so a page
+  // reaches a call that the host has without a new build. The page names each call in `calls` of its theme.json.
+  api: (a, c) => {
+    const path = String(a.path ?? "");
+    if (!c.look.calls?.includes(path)) throw new Error(`This screen may not call ${path}. Add it to "calls" in its theme.json.`);
+    if (path === "api" || !Object.prototype.hasOwnProperty.call(OPS, path)) throw new Error(`yonder has no call ${path}.`);
+    return OPS[path](a.args && typeof a.args === "object" && !Array.isArray(a.args) ? a.args : {}, c);
   },
 };
 

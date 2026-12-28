@@ -25,6 +25,7 @@ export type Look = {
   page?: string;
   tools?: string[];
   abilities?: string[];
+  calls?: string[];
 };
 // One version of a screen of the user, as the bridge lists it (bridge/ui.ts).
 export type Version = { n: number; at: number; note?: string; by?: string; bad?: boolean };
