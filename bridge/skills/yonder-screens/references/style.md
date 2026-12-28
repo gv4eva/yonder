@@ -71,7 +71,7 @@ areas.
 | `look.icons` | `plain` shows each app of the Canvas tab as an icon of Yonder on a plain tile, picked from its name, as in Terminal. An icon that the user picked or uploaded still shows. Leave it out for the icons that the agents draw. |
 | `look.rail` | `starred` shows a column of icons at the left, as the servers of Discord: All projects, then Yonder and the starred projects. A tap selects the project. Leave it out for no rail. |
 | `talk` | `bar` or `big`. `big` gives a large call screen. |
-| `tabs` | A list of `{ "id", "title", "icon" }`. Only these tabs show, in this order. The ids are `agents` (Tasks), `completed` (Done), `saved` (Saved), `closed` (Closed), `preview` (Canvas) and `search`. The first tab is the default on launch. An unknown id is ignored; a list with no valid id keeps the default bar. |
+| `tabs` | A list of `{ "id", "screen", "title", "icon" }`. Only these tabs show, in this order. `screen` is a built-in view (`agents`, `completed`, `saved`, `closed`, `preview`, `search`) or an installed screen (`inbox`). A built-in view is one tab and takes its id; a page route keeps its own id. The first tab is the default on launch. An unknown id with no `screen` is ignored; a list with no valid route keeps the default bar. |
 | `copy` | Other words for `title`, `call`, `endCall` and `message`. |
 | `tools` | Own screen: the MCP tools of Yonder that `yonder.tool` can call. |
 | `abilities` | Own screen: the abilities of the phone that `yonder.phone.ability` can use. |
@@ -80,6 +80,11 @@ areas.
 A value that is not valid keeps its default, and an unknown key does
 nothing. A tab title or a `copy` value with "agent" or "agents" gets the
 word of the user.
+
+A page route shows an installed screen in the content area, under the tab
+bar. The page gets `yonder.route`, `yonder.context` and `yonder.tab.badge`
+(references/api.md). A page that fails shows an error in its tab, not the
+whole app.
 
 ## Example: a style
 

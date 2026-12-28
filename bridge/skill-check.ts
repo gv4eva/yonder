@@ -28,7 +28,9 @@ const strings = (list: string) => [...list.matchAll(/"([^"]+)"/g)].map((m) => m[
 // The calls of a page: the SDK runs with a stand-in parent window, and the walk lists each function and value.
 const sdk = match("src/OwnScreen.tsx", /const SDK = `<script>([\s\S]*?)<\/script>`;/)
   .replace("ICONS_JSON", "{}")
-  .replace("WORD_JSON", JSON.stringify({ one: "", many: "", One: "", Many: "" }));
+  .replace("WORD_JSON", JSON.stringify({ one: "", many: "", One: "", Many: "" }))
+  .replace("ROUTE_JSON", JSON.stringify({ id: "", screen: "", mode: "full" }))
+  .replace("CONTEXT_JSON", "null");
 const win: Record<string, any> = { parent: { postMessage() {} }, addEventListener() {} };
 new Function("window", "parent", "addEventListener", sdk)(win, win.parent, win.addEventListener);
 // `calls`: each function and each value of the top, which the skill must name. `known`: also the fields of a value,

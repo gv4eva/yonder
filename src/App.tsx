@@ -44,7 +44,7 @@ import { Panel } from "./Panel";
 import { dropSync, giveSync, giveTunnel, onAccount, refreshAccount, saved, signOut, SITE, speech, staff, superuser } from "./account";
 import { ACCENTS, accentPicks, applyAccent, applyFonts, Dropdown, type Keys, DEFAULT_KEYS, KEY_SETTINGS, Settings, applyShortcuts, hit } from "./Settings";
 import { syncPhoneConfig } from "./phone-config";
-import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, marketLink, nameOf as screenName, onLook, onNotice, pickScreen, routes, shown as shownLook, tabIcon, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
+import { BUILTIN_TABS, copy, DEFAULT as DEFAULT_SCREEN, loadLook, loadScreen, marketLink, nameOf as screenName, onLook, onNotice, pickScreen, routes, shown as shownLook, tabIcon, tabTitle, themed, undoable, undoScreen, useLook, type Look as ScreenLook, type Route } from "./look";
 import { PreviewBar } from "./Looks";
 import { LookBubble } from "./LookBubble";
 import { attach as attachApi, changed as apiChanged, ownerName, yonder } from "./api";
@@ -248,6 +248,48 @@ type Link = { fetch: typeof bridgeFetch; call: (tool: string, args: Record<strin
 const HERE_LINK: Link = { fetch: bridgeFetch, call: callTool, act };
 const LinkOf = createContext<Link>(HERE_LINK);
 
+// A tab that shows an installed screen in the content area (docs/wiki/screens.md). The page gets the route, the
+// context snapshot and the tab badge. A page that fails shows an error in its tab, not the whole app.
+function PageTab({ route, context, onBadge }: { route: Route; context: unknown; onBadge: (n: number) => void }) {
+  const [look, setLook] = useState<ScreenLook>();
+  const [error, setError] = useState("");
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setLook(undefined);
+    setError("");
+    loadScreen(route.screen).then(
+      (l) => live && (l ? setLook(l) : setError(`The screen "${route.screen}" is not installed.`)),
+      (e) => live && setError((e as Error)?.message ?? String(e)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [route.screen, reload]);
+  if (error)
+    return (
+      <div className="page-error">
+        <p>{error}</p>
+        <button className="y-button" onClick={() => setReload((n) => n + 1)}>
+          Try again
+        </button>
+      </div>
+    );
+  if (!look) return <div className="page-loading">Loading {route.title ?? route.screen}…</div>;
+  return (
+    <OwnScreen
+      id={route.screen}
+      look={look}
+      mode="tab"
+      frame="tab"
+      route={{ id: route.id, screen: route.screen, mode: "tab" }}
+      context={context}
+      onBadge={onBadge}
+      onError={setError}
+    />
+  );
+}
+
 export function App() {
   // `theme` is the choice: light, dark or system. `shownTheme` is the theme on the screen, and system follows the device.
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") ?? systemTheme());
@@ -412,6 +454,8 @@ export function App() {
   useEffect(() => {
     if (tab !== "projects" && tab !== "calls" && !routeIds.includes(tab)) setTab(routeIds[0] ?? "agents");
   }, [routeKey]);
+  // The badge that a page tab sets on its tab (yonder.tab.badge).
+  const [badges, setBadges] = useState<Record<string, string>>({});
   // The Projects view has no tab in the bar, so Base UI cannot find its side, and it slid in from the right. The
   // Projects view is at the left of the Agents tab, so it slides in from the left, and the tab after it from the right.
   const [slide, setSlide] = useState({ from: tab, dir: "" });
@@ -2897,6 +2941,21 @@ export function App() {
   const [later, setLater] = useState<string[]>([]);
   const [front, setFront] = useState("");
   const needs = workers.filter((w) => w.ask && w.status !== "closed" && !replied.includes(w.ask.id));
+  // The snapshot that a page tab gets at first paint (yonder.context): the state the shell already has, so the page
+  // draws at once and calls the API only for what it needs. A page refreshes it with yonder.context.refresh().
+  const pageContext = useMemo(
+    () => ({
+      workers,
+      closed: lists.closed,
+      projects,
+      approvals: needs.map((w) => ({ id: w.id, num: w.num, name: w.name, ask: w.ask })),
+      theme: { mode: shownTheme },
+      device: { phone, mac: !phone },
+      counts: { agents: lists.agents.length, completed: lists.completed.length, saved: lists.saved.length, closed: lists.closed.length },
+      at: Date.now(),
+    }),
+    [workers, lists.closed, projects, needs, shownTheme],
+  );
   const asker = needs.find((w) => w.ask!.id === front && !later.includes(front)) ?? needs.find((w) => !later.includes(w.ask!.id));
   // Review blurs the field, because a tap on a button of iOS leaves the focus in the field, and `typing` holds the sheet.
   const review = (id: string) => ((document.activeElement as HTMLElement | null)?.blur(), setFront(id), setLater((l) => l.filter((x) => x !== id)));
@@ -3112,6 +3171,8 @@ export function App() {
   const barRoutes = routes();
   const chromeTabs = barRoutes.map((r) => {
     const t = r.id;
+    const page = !(BUILTIN_TABS as readonly string[]).includes(r.screen);
+    if (page) return { id: t, title: `${badges[t] ? `${badges[t]} ` : ""}${tabTitle(t, r.title ?? t)}`, icon: tabIcon(t, "layers") as IconName, ...(badges[t] && { badge: badges[t] }) };
     // The Done tab counts all its agents, as the bar of the page.
     // The Canvas tab shows the count of the approvals that wait as a badge, so that it does not read "1 Apps". A native
     // chrome before version 5 has no badge, so it keeps the count in the title.
@@ -3424,21 +3485,26 @@ export function App() {
         >
           {barRoutes.map((r, i) => {
             const t = r.id;
+            const page = !(BUILTIN_TABS as readonly string[]).includes(r.screen);
             // The Done tab counts all its agents, as "2 Done", in a plain color.
             // With another computer picked in the environment dropdown, the count is of its agents.
             const n = t === "closed" || !(t in lists) ? 0 : showHere ? lists[t as keyof typeof lists].length : others.flatMap(farWs).filter((w: Worker) => tabOf(w) === t).length;
             const count = n > 0 && n;
-            // A dot when approvals wait: "1 Apps" would read as one app.
+            // A page tab sets its own badge (yonder.tab.badge); a dot when approvals wait: "1 Apps" would read as one app.
+            const badge = page ? badges[t] : "";
             const dot = t === "preview" && needs.length > 0;
+            const icon = page ? tabIcon(t, "layers") : tabIcon(t, TAB_ICON[t as keyof typeof TAB_ICON]);
+            const title = page ? tabTitle(t, r.title ?? t) : tabTitle(t, t === "preview" ? "Canvas" : t === "search" ? "Search" : TAB_NAME[t]);
             return (
               <Tabs.Tab key={t} value={t} style={{ order: i }}>
-                {phone && <Icon name={tabIcon(t, TAB_ICON[t as keyof typeof TAB_ICON]) as IconName} size={24} />}
+                {phone && <Icon name={icon as IconName} size={24} />}
                 {/* The count is in front of the name, as "2 Agents". The Closed tab is a trash bin, so it shows no
                     count. */}
                 {/* One span, so the count and the name stay on one line under the icon of the phone. */}
                 <span>
                   {count && <>{count} </>}
-                  {tabTitle(t, t === "preview" ? "Canvas" : t === "search" ? "Search" : TAB_NAME[t])}
+                  {badge && <>{badge} </>}
+                  {title}
                   {dot && <i className="tab-dot" aria-label={`${needs.length} waiting`} />}
                 </span>
               </Tabs.Tab>
@@ -3925,6 +3991,12 @@ export function App() {
           )}
           {tab === "search" && convoSheet}
         </Tabs.Panel>
+
+        {barRoutes.filter((r) => !(BUILTIN_TABS as readonly string[]).includes(r.screen)).map((r) => (
+          <Tabs.Panel key={r.id} className="panel" value={r.id}>
+            <PageTab route={r} context={pageContext} onBadge={(n) => setBadges((b) => ({ ...b, [r.id]: n > 0 ? String(n) : "" }))} />
+          </Tabs.Panel>
+        ))}
 
         <Tabs.Panel className="panel" value="calls">
           {(phone || !openedCall) && (
@@ -7788,8 +7860,11 @@ function screen({ tab, project, agents, images, videos = [], pastes = 0, uploadi
         `They go to the agent with your next start_worker or message_worker call, with the words of their sound and frames. ` +
         `When the user says "the video" or "this", they mean them. You cannot see them, and you do not need to: the agent reads them.`
       : "");
+  const page = routes().find((r) => r.id === tab && !(BUILTIN_TABS as readonly string[]).includes(r.screen));
   const shown = tab === "calls"
     ? "The user looks at the calls of the past, the transcripts of past voice calls."
+    : page
+    ? `The user looks at the ${page.title ?? page.id} tab.`
     : tab === "search"
     ? "The user looks at the Search tab: a field that finds agents in all the workspaces, also the done and closed ones."
     : tab === "preview"
