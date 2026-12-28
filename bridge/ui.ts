@@ -6,6 +6,7 @@
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { THEMES } from "../themes";
+import { routesOf } from "../src/routes";
 import { lintScreen } from "./screen-lint";
 import { REACT_STARTER } from "./starter-react";
 import { AGENTS, PROJECTS, USAGE } from "../src/playground/data";
@@ -115,6 +116,12 @@ export function list(root: string) {
     .sort((a, b) => b.versions[0].at - a.versions[0].at);
 }
 
+// The tabs of a theme are routes to a built-in view (src/routes.ts, docs/wiki/screens.md). A version keeps only the
+// routes that the phone can draw: an unknown `screen` takes the view of the same name as its `id`, a tab with neither is
+// dropped, and a theme with no route left keeps the default bar. So an older phone draws a bar, and the app of a phone
+// checks the routes again, because it may hold an older copy of the theme.
+const withRoutes = (look: Look): Look => (look.tabs === undefined ? look : { ...look, tabs: routesOf(look.tabs) });
+
 const sized = (look: Look) => {
   if (typeof look.page === "string" && look.page.length > MAX_PAGE) throw new Error("The page is larger than 4 MB.");
   if (Bun.gzipSync(JSON.stringify(look)).length > MAX_ZIP) throw new Error("The page is larger than 1 MB when gzipped. Make the pictures and the scripts smaller.");
@@ -123,6 +130,7 @@ const sized = (look: Look) => {
 // A new version: the next number, with the page of an own screen in its own file.
 export function save(root: string, name: string, look: Look, m: Meta = {}) {
   if (!look || typeof look !== "object" || Array.isArray(look)) throw new Error("A screen is a JSON object.");
+  look = withRoutes(look);
   const dir = dirOf(root, name);
   mkdirSync(dir, { recursive: true });
   const n = (numbers(dir)[0] ?? 0) + 1;
@@ -270,9 +278,9 @@ function pack(dir: string, built: boolean): Look {
   const base = built ? join(src, String(conf.dist ?? "dist")) : src;
   const html = join(base, "index.html");
   const kind = conf.kind ?? (existsSync(html) ? "screen" : "style");
-  if (kind !== "screen") return { ...conf, kind };
+  if (kind !== "screen") return withRoutes({ ...conf, kind });
   if (!existsSync(html)) throw new Error(`The screen has no ${built ? `${String(conf.dist ?? "dist")}/` : ""}index.html.`);
-  return { ...conf, kind, page: inline(readFileSync(html, "utf8"), base, src) };
+  return withRoutes({ ...conf, kind, page: inline(readFileSync(html, "utf8"), base, src) });
 }
 
 // Saves a version of a source folder, only when the version changed. The answer is its number.

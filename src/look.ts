@@ -11,6 +11,10 @@ import { swap } from "./names";
 import { THEMES } from "../themes";
 import type { Entry } from "../bridge/marketplace";
 import { readOrb, type OrbValues } from "./orbs";
+import { DEFAULT_ROUTES, routesOf, type Route, type Screen } from "./routes";
+
+// The tab bar of the default screen, and the shape of a route of it (src/routes.ts).
+export { DEFAULT_ROUTES, type Route, type Screen } from "./routes";
 
 export type Look = {
   name: string;
@@ -20,7 +24,8 @@ export type Look = {
   theme?: string;
   look?: { light?: Record<string, string>; dark?: Record<string, string>; radius?: number; font?: string; density?: string; glass?: string; bubbles?: boolean; rows?: string; icons?: string; rail?: string };
   talk?: string;
-  tabs?: { id: string; title?: string; icon?: string }[];
+  // The tabs of the bar, as routes to a built-in view (src/routes.ts). An older theme gives only `id`.
+  tabs?: { id: string; screen?: string; title?: string; icon?: string }[];
   copy?: Record<string, string>;
   page?: string;
   tools?: string[];
@@ -82,18 +87,22 @@ export const copy = (key: string, fallback: string) => {
   const v = shown().look.copy?.[key];
   return typeof v === "string" && v.trim() ? swap(v.slice(0, 40)) : fallback;
 };
-// The tabs of the bar: with `tabs`, only the listed tabs show, in that order, with their titles. A tab of the Canvas or
-// a pinned page is not a value of a style.
-export const tabsOf = (ids: string[]) => {
-  const list = shown().look.tabs;
-  if (!Array.isArray(list) || !list.length) return ids;
-  const known = list.map((t) => t?.id).filter((id) => ids.includes(id));
-  return known.length ? known : ids;
+// The routes of the bar of the screen now: each tab shows one built-in view, in the order of the theme, with its names
+// (src/routes.ts). With no `tabs`, they are the tabs of the default screen.
+export const routes = (): Route[] => routesOf(shown().look.tabs);
+// The tab that shows a built-in view: the first route of it, else the first tab of the bar. The app never lands on a
+// tab that the theme does not have.
+export const tabOfScreen = (screen: Screen) => {
+  const list = routes();
+  return (list.find((r) => r.screen === screen) ?? list[0] ?? DEFAULT_ROUTES[0]).id;
 };
-export const tabTitle = (id: string, fallback: string) => {
-  const t = shown().look.tabs?.find?.((t) => t?.id === id);
-  return typeof t?.title === "string" && t.title.trim() ? swap(t.title.slice(0, 20)) : fallback;
-};
+// The ids of the tabs of the bar, in their order.
+export const tabIds = () => routes().map((r) => r.id);
+// The view that a tab shows, else nothing for the list of workspaces, the calls and the New agent view.
+export const screenOfTab = (id: string): Screen | undefined => routes().find((r) => r.id === id)?.screen;
+// The name of a tab: the title of the theme, with the word of the user for an agent, else the name of its view.
+export const tabTitle = (route: Route, fallback: string) =>
+  typeof route.title === "string" && route.title.trim() ? swap(route.title.slice(0, 20)) : fallback;
 
 // The CSS of a look: its tokens over the light and the dark tokens of src/app.css, and its font. :root:root wins over
 // [data-theme="dark"] and over a stylesheet that loads later (the live CSS of src/front.ts).

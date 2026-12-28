@@ -55,7 +55,7 @@ for (const c of new Set(read("src/kit/kit.css").match(/\.y-[a-z-]+/g))) need("th
 const abilities = match("src/abilities.ts", /const ABILITIES[^\n]*\n([\s\S]*?)\n\};/);
 for (const a of [...[...abilities.matchAll(/^ {2}([a-z_]+):/gm)].map((m) => m[1]), ...strings(/Object\.fromEntries\(\[([^\]]+)\]/.exec(abilities)?.[1] ?? "")])
   need("the ability", `\`${a}\``);
-for (const t of strings(match("src/App.tsx", /const TABS = \[([^\]]+)\]/))) need("the tab", `\`${t}\``);
+for (const t of strings(match("src/routes.ts", /export const SCREENS = \[([^\]]+)\]/))) need("the tab", `\`${t}\``);
 for (const k of [...match("src/look.ts", /export type Look = \{([\s\S]*?)\n\};/).matchAll(/^ {2}([a-z]+)\??:/gm)].map((m) => m[1])) if (k !== "page") need("the key", `\`${k}\``);
 for (const k of [...match("src/look.ts", /look\?: \{([^}]+)\}/).matchAll(/([a-z]+)\??:/g)].map((m) => m[1])) need("the look key", `\`look.${k}\``);
 for (const f of Object.keys(Object.fromEntries([...match("src/look.ts", /const FONTS[^=]*= \{([\s\S]*?)\n\};/).matchAll(/^ {2}([a-z]+):/gm)].map((m) => [m[1], 1])))) need("the font", `\`${f}\``);

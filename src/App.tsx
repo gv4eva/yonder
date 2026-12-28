@@ -27,7 +27,7 @@ import { Levels, size } from "./Levels";
 import { Orb } from "./Orb";
 import { orbFor } from "./orbs";
 import { dictate, dropMic, warmMic, type Dictation } from "./dictate";
-import { Icon, iconFor } from "./icons";
+import { Icon, iconFor, type IconName } from "./icons";
 import { lockOn, unlock } from "./Lock";
 import { byName, callName, nameOf, setWord, shown, stripNoun, swap, voiceRef, word } from "./names";
 import { chromeVersion, menus, useNativeChrome, type ChromeMenuItem } from "./chrome";
@@ -44,7 +44,8 @@ import { Panel } from "./Panel";
 import { dropSync, giveSync, giveTunnel, onAccount, refreshAccount, saved, signOut, SITE, speech, staff, superuser } from "./account";
 import { ACCENTS, accentPicks, applyAccent, applyFonts, Dropdown, type Keys, DEFAULT_KEYS, KEY_SETTINGS, Settings, applyShortcuts, hit } from "./Settings";
 import { syncPhoneConfig } from "./phone-config";
-import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, marketLink, nameOf as screenName, onLook, onNotice, pickScreen, shown as shownLook, tabsOf, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
+import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, marketLink, nameOf as screenName, onLook, onNotice, pickScreen, routes as routesNow, screenOfTab, shown as shownLook, tabIds, tabOfScreen, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
+import { isScreen, type Route, type Screen } from "./routes";
 import { PreviewBar } from "./Looks";
 import { LookBubble } from "./LookBubble";
 import { attach as attachApi, changed as apiChanged, ownerName, yonder } from "./api";
@@ -80,7 +81,6 @@ const needsYou = (w: Worker) => w.status === "waiting" || (!!w.attention && w.st
 // The Agents tab has the word of the user for agents, such as "Helpers" (`agentName` in config.json, src/names.ts).
 // All the agents of this computer, for the names of the projects mode (`callName` in src/names.ts).
 let openAgents: Worker[] = [];
-const TAB_NAME: Record<string, string> = { get agents() { return word.Many; }, completed: "Done", saved: "Saved", closed: "Closed" };
 // The row label of a Claude Code session that Yonder did not start, so that it does not look like a Yonder agent.
 const KIND: Record<NonNullable<Worker["kind"]>, { label: string; tip: string }> = {
   terminal: { label: "Own terminal", tip: "A Claude Code session in a terminal of this Mac. Yonder did not start it." },
@@ -88,18 +88,38 @@ const KIND: Record<NonNullable<Worker["kind"]>, { label: string; tip: string }> 
   herdr: { label: "herdr", tip: "A program in a terminal of herdr-core. A message goes into that terminal. Answer its questions in herdr." },
 };
 // What the user sees in the window, so that Grok knows what "this project" and "these agents" mean.
-// The tabs in the order of the screen. The calls of the past open from the history button in the title bar
-// (the settings on the phone), not from a tab. Canvas (the value "preview") lists the approvals that wait for the user,
-// then the apps: the pages of the agents and the web sites that run on the Mac (src/Canvas.tsx).
+// The tabs are routes to a built-in view (src/routes.ts, src/look.ts): the `tabs` of the theme give the order, the
+// names and the views, and a theme can show two tabs of one view. The calls of the past open from the history button in
+// the title bar (the settings on the phone), not from a tab. Canvas (the value "preview") lists the approvals that wait
+// for the user, then the apps: the pages of the agents and the web sites that run on the Mac (src/Canvas.tsx).
 // The projects open from the name of the project in the title bar, not from a tab.
 // Search finds an agent in all the projects, by its name, task, project or summary.
-// The tabs with a list of agents (tabOf).
+// The views with a list of agents (tabOf).
 const LISTS = ["agents", "completed", "saved", "closed"] as const;
-const TABS = [...LISTS, "preview", "search"];
 
-// The icon of each tab in the tab bar of the phone.
-// The icon of the Agents tab is the icon of `agentName` in config.json, and else the bird.
-const TAB_ICON = { get agents() { return iconFor(word.icon, "bird"); }, completed: "check", saved: "bookmark", closed: "door", preview: "layers", search: "search" } as const;
+// The name of each tab, when the theme gives no title for its route.
+const TAB_NAME: Record<Screen, string> = { get agents() { return word.Many; }, completed: "Done", saved: "Saved", closed: "Closed", preview: "Canvas", search: "Search" };
+// The icon of each view in the tab bar of the phone, when the theme gives no icon for its route: an icon of the app.
+type FallbackIcon = Parameters<typeof iconFor>[1];
+// The icon of the Agents view is the icon of `agentName` in config.json (src/names.ts), and else the bird.
+const agentsIcon = (): IconName => iconFor(word.icon, "bird");
+const TAB_ICON: Record<Screen, FallbackIcon> = { agents: "bird", completed: "check", saved: "bookmark", closed: "door", preview: "layers", search: "search" };
+// The name of a route: the title of the theme, else the name of its view.
+const nameOfRoute = (r: Route) => tabTitle(r, TAB_NAME[r.screen]);
+// The icon of a route: the icon of the theme, which can be an icon of the app or SVG markup, else the icon of its view.
+const iconOfRoute = (r: Route): IconName => (r.icon ? iconFor(r.icon, TAB_ICON[r.screen]) : r.screen === "agents" ? agentsIcon() : TAB_ICON[r.screen]);
+// The view of the name of a tab: an id of a route of the theme, the name of a view (a tab of before), or nothing for
+// the Projects view, the Calls view and the New agent view.
+const viewOf = (name: string): Screen | undefined => screenOfTab(name) ?? (isScreen(name) ? name : undefined);
+// The name of the tab that shows a view, for the voice: its own route in the theme, or a tab of the same view.
+const nameOfScreen = (view: Screen, tab = "") => {
+  const list = routesNow();
+  const route = list.find((r) => r.id === tab) ?? list.find((r) => r.screen === view);
+  return route ? nameOfRoute(route) : TAB_NAME[view];
+};
+// The tabs of the bar, with the name that the theme gives each one and the view that it shows, for the prompt of the
+// voice. The voice calls show_tab with the view, which is the same word on each theme.
+const tabsOnScreen = () => routesNow().map((r) => `${nameOfRoute(r)} (${r.screen})`).join(", ");
 // The first row of the Projects tab. With it selected, the Agents, Done and Closed tabs show the agents of all the projects.
 const ALL: Project = { name: "All workspaces", path: "*", starred: false, pinned: true };
 // The name of the computer of the app in the environment dropdown. The Mac has no pairing, so no name of its own.
@@ -361,8 +381,8 @@ export function App() {
       .then((r) => r.json())
       .then((r: { id?: string; error?: string }) => {
         if (!r.id) return failed(r.error ?? "The task did not start.");
-        if (viewRef.current.tab === "agents" && selectedRef.current === ALL.path) setOpened(r.id);
-        else ((openNext.current = r.id), setSelected(ALL.path), setTab("agents"));
+        if (viewOf(viewRef.current.tab) === "agents" && selectedRef.current === ALL.path) setOpened(r.id);
+        else ((openNext.current = r.id), setSelected(ALL.path), setTab(tabOfScreen("agents")));
       }, (e: Error) => failed(e.message));
   };
   const [workers, setWorkers] = useState<Worker[]>([]);
@@ -399,11 +419,22 @@ export function App() {
     const r = JSON.parse(localStorage.getItem("resume") || "{}");
     return r.tab ? r : JSON.parse(localStorage.getItem("view") || "{}");
   });
-  const [tab, setTab] = useState(resumed.tab ?? "agents");
+  // The routes of the bar, as the theme gives them (src/routes.ts): the tab bar, the panels and the counts follow them.
+  const routes = routesNow();
+  // Is this the id of a tab of the bar, and not the Projects view or the Calls view?
+  const inBar = (id: string) => routes.some((r) => r.id === id);
+  // A saved view gives the tab that shows its view, or a tab of the bar. A view that the theme does not show, and no
+  // view at all, give the first tab.
+  const [tab, setTab] = useState(() =>
+    resumed.tab === "projects" || resumed.tab === "calls" ? resumed.tab : tabOfScreen(viewOf(resumed.tab ?? "") ?? "agents"));
+  // A new screen brings a new bar: a tab that the routes no longer have goes to the first one.
+  if (tab !== "projects" && tab !== "calls" && !routes.some((r) => r.id === tab)) setTab(routes[0].id);
   // The Projects view has no tab in the bar, so Base UI cannot find its side, and it slid in from the right. The
   // Projects view is at the left of the Agents tab, so it slides in from the left, and the tab after it from the right.
   const [slide, setSlide] = useState({ from: tab, dir: "" });
-  if (slide.from !== tab) setSlide({ from: tab, dir: tab === "projects" ? "left" : slide.from === "projects" ? "right" : "" });
+  // The first tab of the bar is at the left of the Projects view, so the view slides in from the right of it.
+  if (slide.from !== tab)
+    setSlide({ from: tab, dir: tab === "projects" ? "left" : slide.from === "projects" ? "right" : "" });
   // A scroll down the projects hides the search and shrinks the call row, and a scroll up shows them again.
   const [scrolled, setScrolled] = useState(false);
   const lastTop = useRef(0);
@@ -641,10 +672,13 @@ export function App() {
           requestAnimationFrame(() => document.querySelector<HTMLElement>(`.panel:not([hidden]) .row[data-id="${CSS.escape(back)}"]`)?.focus());
           return;
         }
-        setTab((tab) => TABS[TABS.indexOf(tab) + step] ?? tab);
+        const ids = tabIds();
+        setTab((tab) => ids[ids.indexOf(tab) + step] ?? tab);
         return;
       }
-      const next = e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && TABS[Number(e.key) - 1];
+      // Command 1 to the last tab opens the tab in that place, in the order of the bar of the theme.
+      const ids = tabIds();
+      const next = e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && ids[Number(e.key) - 1];
       if (!next) return;
       e.preventDefault();
       setTab(next);
@@ -766,7 +800,7 @@ export function App() {
       const open = e.key === "Enter" || (e.key === " " && !filter);
       if (open && (filter || el === document.body) && selectedRef.current) {
         e.preventDefault();
-        setTab("agents");
+        setTab(tabOfScreen("agents"));
       }
     };
     window.addEventListener("keydown", key);
@@ -1422,7 +1456,7 @@ export function App() {
     setFarSites(far.flat());
   };
   useEffect(() => {
-    if (tab !== "preview") return;
+    if (viewOf(tab) !== "preview") return;
     const load = () => (loadSites(), void loadFarSites().catch(() => {}));
     load();
     const timer = setInterval(load, 5000);
@@ -1603,12 +1637,23 @@ export function App() {
           setTheme(next);
           return `The app now uses the ${next === "system" ? "theme of the system" : `${next} theme`}.`;
         },
+        // show_tab: the id of a route of the theme, the name of a tab ("Inbox"), or the name of a view ("completed"),
+        // because the theme names the tabs.
         showTab: (next) => {
-          if (![...TABS, "projects", "calls"].includes(next)) return `Error: the tab must be one of ${[...TABS, "projects", "calls"].join(", ")}.`;
-          setTab(next);
+          const want = next.trim().toLowerCase();
+          const list = routesNow();
+          const route =
+            list.find((r) => r.id === next) ??
+            list.find((r) => nameOfRoute(r).toLowerCase() === want) ??
+            list.find((r) => r.screen === want) ??
+            list.find((r) => TAB_NAME[r.screen].toLowerCase() === want);
+          const views = ["projects", "calls"];
+          if (!route && !views.includes(next))
+            return `Error: the tab must be one of ${[...list.map((r) => `${r.id} (${nameOfRoute(r)})`), "projects (the workspaces)", "calls (the calls of the past)"].join(", ")}.`;
+          setTab(route?.id ?? next);
           // On the same tab, an open conversation or call stays open, so close it.
           setOpened("");
-          return `The screen now shows the ${next} tab.`;
+          return `The screen now shows the ${route ? `${nameOfRoute(route)} tab` : next}.`;
         },
         pairPhone: () => {
           setPairing(true);
@@ -1681,7 +1726,7 @@ export function App() {
     if (!word || !near.length) return `No workspace matches "${name}".`;
     if (near.length > 1) return `Several workspaces match "${name}": ${near.map((p) => p.name).join(", ")}. Ask the user which one.`;
     setSelected(near[0].path);
-    setTab("agents");
+    setTab(tabOfScreen("agents"));
     return `The screen now shows the agents of the workspace ${near[0].name}.`;
   }
 
@@ -1697,9 +1742,9 @@ export function App() {
     setTyped(chat);
     if (!chat) callRef.current ? callRef.current.hangUp() : warmMic();
     if (opened !== "new") back.current = { tab, selected: selectedRef.current, opened };
-    if (tab === "agents") return setOpened("new");
+    if (viewOf(tab) === "agents") return setOpened("new");
     openNext.current = "new";
-    setTab("agents");
+    setTab(tabOfScreen("agents"));
   }
   // The key of the voice note (talk-key of the Mac app) with no agent open starts a new agent in the talk view,
   // as the + button does. A hold sends at the release (keyPress).
@@ -1752,7 +1797,7 @@ export function App() {
   const [leaving, setLeaving] = useState<{ id: string; tab: string }>();
   useEffect(() => {
     if (opened) return void (woke.current = openedAgentStatus === "running" ? opened : "");
-    if (woke.current && tab !== "agents") {
+    if (woke.current && viewOf(tab) !== "agents") {
       setLeaving({ id: woke.current, tab });
       setTimeout(() => setLeaving(undefined), LEAVE_MS);
     }
@@ -1765,22 +1810,22 @@ export function App() {
   function showAgent(num: string, stay = false) {
     const w = stateRef.current.workers.find((w) => String(w.num) === stripNoun(num));
     if (!w) return `No agent has the number ${num}.`;
-    const tab = tabOf(w);
-    const on = viewRef.current.tab;
-    if (stay && tab !== on && on !== "projects")
-      return `The screen stays on the ${on} tab, because the user goes through it. Agent ${w.num} is on the ${tab} tab: do NOT tell about it. Tell about the next agent of the ${on} tab, or say that there are no more.`;
+    const view = tabOf(w);
+    const on = viewOf(viewRef.current.tab);
+    if (stay && view !== on && viewRef.current.tab !== "projects")
+      return `The screen stays on the ${on ? TAB_NAME[on] : "workspaces"} tab, because the user goes through it. Agent ${w.num} is on the ${TAB_NAME[view]} tab: do NOT tell about it. Tell about the next agent of the ${on ? TAB_NAME[on] : "workspaces"} tab, or say that there are no more.`;
     openWorker(w);
-    return `The screen now shows the conversation of agent ${w.num}, "${w.name}", on the ${TAB_NAME[tab]} tab.`;
+    return `The screen now shows the conversation of agent ${w.num}, "${w.name}", on the ${TAB_NAME[view]} tab.`;
   }
   // The conversation of an agent, on its tab and in its project: show_agent, and a past run of a schedule in the Settings.
   function openWorker(w: Worker) {
     const project = selectedRef.current === ALL.path ? ALL.path : projectOfRef.current.get(w.id) ?? w.path;
-    const tab = tabOf(w);
-    if (tab === viewRef.current.tab && project === selectedRef.current) setOpened(w.id);
+    const view = tabOf(w);
+    if (view === viewOf(viewRef.current.tab) && project === selectedRef.current) setOpened(w.id);
     else {
       openNext.current = w.id;
       setSelected(project);
-      setTab(tab);
+      setTab(tabOfScreen(view));
     }
   }
 
@@ -1865,7 +1910,7 @@ export function App() {
     projectsEdited.current = Date.now();
     setProjects((list) => (list.some((p) => p.path === path) ? list : [...list, { name: path.split("/").pop() ?? path, path, starred: false }]));
     setSelected(path);
-    setTab("agents");
+    setTab(tabOfScreen("agents"));
     yonder.tool(tool, args)
       .catch((e) => setError(`Yonder cannot add ${path}: ${(e as Error).message}`))
       .finally(loadProjects);
@@ -2015,7 +2060,8 @@ export function App() {
   // The name of a computer, the key on the Mac, can have spaces, as "Mac mini". The ID of an agent has none.
   const [farMac, farId] = opened.startsWith("@") ? [opened.slice(1, opened.lastIndexOf(" ")), opened.slice(opened.lastIndexOf(" ") + 1)] : [];
   useEffect(() => {
-    if (selected !== ALL.path || (tab !== "agents" && tab !== "completed" && tab !== "saved")) return;
+    const view = viewOf(tab);
+    if (selected !== ALL.path || !view || !["agents", "completed", "saved"].includes(view)) return;
     let live = true;
     const load = () => document.visibilityState === "visible" && void elsewhere().then((e) => live && setOthers(e), () => {});
     load();
@@ -2053,7 +2099,7 @@ export function App() {
     setFarPath("");
     const far = v !== "" && v !== "here";
     if (far && phone) void openFar(v, ALL.path);
-    else if (far) (setSelected(ALL.path), setTab("agents"));
+    else if (far) (setSelected(ALL.path), setTab(tabOfScreen("agents")));
     const pick = far && phone ? "here" : v;
     setEnv(pick);
     localStorage.setItem("environmentPick", pick);
@@ -2109,7 +2155,7 @@ export function App() {
     if (!p) return;
     await switchPairing(p);
     setSelected(path);
-    setTab("agents");
+    setTab(tabOfScreen("agents"));
   };
   // While that computer gives no answer, the last known agent stays open. An agent that left its list, as a closed one,
   // goes back to the list. An agent of a link stays in the list when it closes (linkedAgents in src/elsewhere.ts).
@@ -2140,8 +2186,8 @@ export function App() {
         if (!o || !fw) return lost();
         setOthers(e);
         const at = `@${o.mac} ${id}`;
-        if (tabOf(fw) === viewRef.current.tab && selectedRef.current === ALL.path) setOpened(at);
-        else ((openNext.current = at), setSelected(ALL.path), setTab(tabOf(fw)));
+        if (tabOf(fw) === viewOf(viewRef.current.tab) && selectedRef.current === ALL.path) setOpened(at);
+        else ((openNext.current = at), setSelected(ALL.path), setTab(tabOfScreen(tabOf(fw))));
       }, lost);
     };
     openLinked();
@@ -2223,7 +2269,7 @@ export function App() {
       setOpened("");
       setOpenSub(undefined);
       setSelected(ALL.path);
-      setTab("agents");
+      setTab(tabOfScreen("agents"));
       showAfter.current = 0;
       seenRef.current = Date.now();
       moved.current = true; // The next poll gives Grok the agents of the new Mac at once.
@@ -2340,7 +2386,7 @@ export function App() {
   };
   // On the Mac, a letter typed on the Canvas tab goes into its search.
   useEffect(() => {
-    if (phone || tab !== "preview" || opened || settings) return;
+    if (phone || viewOf(tab) !== "preview" || opened || settings) return;
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       if (e.key.length !== 1 || e.metaKey || e.ctrlKey || e.altKey || e.key === " " || el.closest("input, textarea, [contenteditable]")) return;
@@ -2455,7 +2501,7 @@ export function App() {
       e.preventDefault();
       if (!settingsRef.current) {
         if (tab === "projects") setScrolled(false);
-        else if (tab !== "search") setTab("search");
+        else if (viewOf(tab) !== "search") setTab(tabOfScreen("search"));
       }
       const field = settingsRef.current ? ".page input[type=search]" : ".panel:not([hidden]) :is(.tools, .add-site) input";
       requestAnimationFrame(() => [...document.querySelectorAll<HTMLInputElement>(field)].pop()?.select());
@@ -2590,7 +2636,7 @@ export function App() {
   const openedAgent = workers.find((w) => w.id === opened) ?? far.current?.w;
   agentOpen.current = !!openedAgent;
   // The + button opens a new agent on the Agents tab: the user types the task, and Enter starts the agent.
-  const drafting = opened === "new" && tab === "agents" && !!current;
+  const drafting = opened === "new" && viewOf(tab) === "agents" && !!current;
   const sheet = openedAgent || drafting;
   // The talk view of a new agent or of a conversation hides the call button and the + button, when no call is on.
   const [convoTalking, setConvoTalking] = useState(false);
@@ -2910,18 +2956,19 @@ export function App() {
       .then((j: { ok?: boolean; error?: string }) => j.error && (back(), setError(j.error)), back);
   };
   // The pages of the agents in the Canvas tab. The pages that came since the last visit of the tab glow until the next visit.
-  const pages = useCanvas(tab === "preview");
+  const pages = useCanvas(viewOf(tab) === "preview");
   const [pagesSeen, setPagesSeen] = useState(0);
   useEffect(() => {
-    if (tab !== "preview") return;
+    if (viewOf(tab) !== "preview") return;
     setPagesSeen(Number(localStorage.getItem("canvasSeen")) || 0);
     localStorage.setItem("canvasSeen", String(Date.now()));
   }, [tab]);
   const onList = useRef(false);
-  onList.current = (LISTS as readonly string[]).includes(tab) && !opened && !settings;
+  const view = viewOf(tab);
+  onList.current = !!view && (LISTS as readonly string[]).includes(view) && !opened && !settings;
   // On the Canvas tab, a shake brings back the app that the user deleted last (remove_app).
   const onApps = useRef(false);
-  onApps.current = tab === "preview" && !opened && !settings;
+  onApps.current = viewOf(tab) === "preview" && !opened && !settings;
   useEffect(() => {
     (window as any).yonderShake = () => {
       // A change of the screen (src/look.ts) comes back first. An own screen that hides its way out goes to the default.
@@ -3002,8 +3049,9 @@ export function App() {
   // The tab one step before or after the open tab. One step before the Agents tab is the Projects view, which has no
   // tab in the bar. One step after the Projects view is the Agents tab.
   const tabBy = (step: number) => {
-    const i = TABS.indexOf(tab) + step;
-    return i === -1 ? "projects" : TABS[i];
+    const ids = tabIds();
+    const i = ids.indexOf(tab) + step;
+    return i === -1 ? "projects" : ids[i];
   };
 
   // On the phone, a drag along the tab bar opens the tab under the finger, as the tab bar of iOS. A short swipe
@@ -3020,15 +3068,17 @@ export function App() {
       const r = b.getBoundingClientRect();
       return t.clientX >= r.left && t.clientX < r.right;
     });
-    if (!bar.current || i < 0 || TABS[i] === tab) return;
+    const id = routes[i]?.id;
+    if (!bar.current || !id || id === tab) return;
     bar.current.moved = true;
-    setTab(TABS[i]);
+    setTab(id);
   };
   const onBarEnd = (e: ReactTouchEvent) => {
     const s = bar.current;
     bar.current = null;
     const dx = e.changedTouches[0].clientX - (s?.x ?? 0);
-    const next = s && !s.moved && Math.abs(dx) > 30 && TABS[TABS.indexOf(tab) + Math.sign(dx)];
+    const ids = tabIds();
+    const next = s && !s.moved && Math.abs(dx) > 30 && ids[ids.indexOf(tab) + Math.sign(dx)];
     if (next) setTab(next);
   };
 
@@ -3037,7 +3087,7 @@ export function App() {
   // tab bar, a text field and an open conversation keep theirs.
   const onPanStart = (e: ReactTouchEvent) => {
     const el = e.target as HTMLElement;
-    const skip = e.touches.length > 1 || sheet || !(TABS.includes(tab) || tab === "projects") || el.closest(".tablist, .reach, .app-row, input, textarea, [role=menu]");
+    const skip = e.touches.length > 1 || sheet || !(inBar(tab) || tab === "projects") || el.closest(".tablist, .reach, .app-row, input, textarea, [role=menu]");
     pan.current = skip ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY };
   };
   const onPanEnd = (e: ReactTouchEvent) => {
@@ -3096,17 +3146,17 @@ export function App() {
 
   // On the iPhone with iOS 26, the tab bar and the round buttons over it are native Liquid Glass (src/chrome.ts), with
   // the same names, counts and icons as the bar of the page.
-  // A style can hide, order and name the tabs (src/look.ts).
-  const barTabs = tabsOf(TABS);
-  const chromeTabs = barTabs.map((t) => {
+  // A theme can hide, order and name the tabs (src/routes.ts).
+  const chromeTabs = routes.map((r) => {
     // The Done tab counts all its agents, as the bar of the page.
     // The Canvas tab shows the count of the approvals that wait as a badge, so that it does not read "1 Apps". A native
     // chrome before version 5 has no badge, so it keeps the count in the title.
-    if (t === "preview") return { id: t, title: `${needs.length && chromeVersion < 5 ? `${needs.length} ` : ""}${tabTitle(t, "Canvas")}`, icon: TAB_ICON.preview, ...(needs.length && { badge: String(needs.length) }) };
-    const n = t in lists && t !== "closed" ? lists[t as keyof typeof lists].length : 0;
-    return { id: t, title: `${n ? `${n} ` : ""}${tabTitle(t, t === "search" ? "Search" : TAB_NAME[t])}`, icon: TAB_ICON[t as keyof typeof TAB_ICON] };
+    if (r.screen === "preview") return { id: r.id, title: `${needs.length && chromeVersion < 5 ? `${needs.length} ` : ""}${nameOfRoute(r)}`, icon: iconOfRoute(r), ...(needs.length && { badge: String(needs.length) }) };
+    const key = r.screen as keyof typeof lists;
+    const n = key in lists && r.screen !== "closed" ? lists[key].length : 0;
+    return { id: r.id, title: `${n ? `${n} ` : ""}${nameOfRoute(r)}`, icon: iconOfRoute(r) };
   });
-  useNativeChrome(chromeTabs, TABS.includes(tab) ? tab : "", (id) => (id === tab ? setOpened("") : setTab(id)));
+  useNativeChrome(chromeTabs, inBar(tab) ? tab : "", (id) => (id === tab ? setOpened("") : setTab(id)));
 
   // The open conversation. It shows over the list of its tab, and over the results of the Search tab.
   const sheetLink = farLink;
@@ -3158,6 +3208,335 @@ export function App() {
       return <Offer title="Use Yonder from Claude" text="The Claude app can start and check your tasks." act="Connect" onAct={() => (nextOffer("done"), setSettings("mcp"))} onClose={() => nextOffer("done")} />;
     return null;
   };
+  // The panel of a view with a list of agents (tabOf): its rows, and the words of its empty state. Two tabs of one view
+  // (src/routes.ts) get one panel each, and each shows the rows of its own view.
+  const listPanel = (r: Route) => {
+    const t = r.screen as (typeof LISTS)[number];
+    return (
+      <>
+        {t === "agents" && <Logins others={others} />}
+        {t === "agents" && !unpaired && offerCard()}
+        {/* The way into the demo, and in the demo the way out. */}
+        {t === "agents" && offerDemo && (
+          <Offer title="Demo" text={`See Yonder with sample ${word.many}.`} act="Try the demo" onAct={enterPlayground} second={unpaired ? undefined : { act: `Connect an ${word.one}`, onAct: () => setSettings("agents") }} />
+        )}
+        {t === "agents" && playground && <Offer title="Demo" text={`Sample ${word.many}. Nothing runs.`} act="Leave" onAct={leavePlayground} />}
+        {!current ? (
+          <Empty title="No workspace">Tap the name at the top to select a workspace.</Empty>
+        ) : (
+          <>
+            {/* On the phone, the list stays under the conversation, so the swipe back shows it, as on iOS. */}
+            {(phone || !(r.id === tab && sheet)) && (
+              <>
+                {(!showHere || lists[t].length === 0) &&
+                  !(current === ALL && farIn(t)) &&
+                  (t === "agents" && unpaired ? (
+                    <Empty art="agents" title="No computer yet">
+                      Pair your computer to see its {word.many}.
+                    </Empty>
+                  ) : t === "agents" ? (
+                    <Empty art="agents" title="All quiet">
+                      No {word.many} at work in {current.name}. {phone ? "Start a call, or click" : "Click"} the microphone for a new {word.one}.
+                    </Empty>
+                  ) : t === "completed" ? (
+                    <Empty art="completed" title="All caught up">
+                      No completed {word.many} in {current.name}.
+                    </Empty>
+                  ) : t === "saved" ? (
+                    <Empty art="closed" title="Nothing saved">
+                      No saved {word.many} in {current.name}.
+                    </Empty>
+                  ) : (
+                    <Empty art="closed" title="Nothing in here">
+                      No closed {word.many} in {current.name}.
+                    </Empty>
+                  ))}
+                <div
+                  className="list"
+                  inert={(r.id === tab && !!sheet) || undefined}
+                  onDragOver={(e) => {
+                    const p = dropOf(e);
+                    setDropOn(p?.path ?? "");
+                    if (p) e.preventDefault(), (e.dataTransfer.dropEffect = "move");
+                  }}
+                  onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDropOn("")}
+                  onDrop={(e) => {
+                    const p = dropOf(e);
+                    if (p && dragged) e.preventDefault(), moveAgent(dragged, p);
+                    // The moved row leaves its group, so it gets no dragend.
+                    dragged = undefined;
+                    setDropOn("");
+                  }}
+                  onDragEnd={() => setDropOn("")}
+                >
+                  {/* All projects puts the agents under a title for each project, in the order of the Projects tab.
+                      The Closed tab keeps the order of the closes (byClose). When agents of another computer show
+                      too, each title names its computer first, as "Studio · sundial". */}
+                  {(!showHere
+                    ? []
+                    : current === ALL
+                    ? t === "closed"
+                      ? byClose(lists.closed)
+                      : list.slice(1).map((p) => ({ p, ws: lists[t].filter((w) => projectOf.get(w.id) === p.path) })).filter((g) => g.ws.length)
+                    : [{ p: current, ws: lists[t] }]
+                  ).map(({ p, ws }) => (
+                    <Fragment key={ws[0] ? keyOf(ws[0]) : p.path}>
+                      {current === ALL && (
+                        <div className={p.path === dropOn ? "list-title drop" : "list-title"} data-project={p.path}>
+                          <Favicon path={p.path} loading="lazy" />
+                          {farIn(t) && `${hereName || HERE} · `}
+                          {p.name}
+                        </div>
+                      )}
+                      <LinkOf.Provider value={HERE_LINK}>
+                        {ws.map((w) => (
+                          <WorkerRow key={keyOf(w)} w={w} now={now} leaving={w.id === leaving?.id} onOpen={() => setOpened(w.id)} moves={movesOf(w)} />
+                        ))}
+                      </LinkOf.Provider>
+                    </Fragment>
+                  ))}
+                  {/* The other computers of the phone, each under its name. A computer with no answer does not show
+                      here: the Environment section of the Settings marks it "Offline". */}
+                  {current === ALL && t !== "closed" &&
+                    others.map((o) => {
+                      const ws = farWs(o).filter((w) => tabOf(w) === t);
+                      if (!ws.length) return null;
+                      return (
+                        <LinkOf.Provider key={o.mac} value={linkTo(o.mac)}>
+                          {[...new Set(ws.map((w) => w.project))].map((name) => (
+                            <Fragment key={name}>
+                              <div className="list-title">
+                                {/* shortcut: an agent in a worktree has no project path here, so its title has no favicon; take the path from list_projects if it matters. */}
+                                <Favicon path={ws.find((w) => w.project === name)!.path} loading="lazy" />
+                                {o.name} · {name}
+                              </div>
+                              {ws.filter((w) => w.project === name).map((w) => <ElsewhereRow key={`${o.mac}/${w.id}`} w={w} onOpen={() => setOpened(`@${o.mac} ${w.id}`)} />)}
+                            </Fragment>
+                          ))}
+                        </LinkOf.Provider>
+                      );
+                    })}
+                </div>
+                {t === "closed" && emptyClosed()}
+              </>
+            )}
+            {r.id === tab && convoSheet}
+            {r.id === tab && drafting && (
+              <div className="sheet fade">
+                <NewAgent
+                  typed={typed}
+                  onTalk={() => (warmMic(), setTyped(false))}
+                  project={current}
+                  far={farPickLink && { link: farPickLink, name: envs.find((c) => c.mac === farPick)?.name ?? farPick, project: farProject }}
+                  onBack={closeNew}
+                  onStarted={openStarted}
+                  onFail={setError}
+                  // The paper clip gives files of this Mac, so an agent of another computer gets only a pasted or dropped image, as in its chat.
+                  images={{ paths: attachments, sent: detach, waits }}
+                  attached={strip}
+                  clip={!farPickLink && talkClip}
+                  promptClip={!farPickLink && promptClip}
+                  calling={callOn}
+                  model={agentModel}
+                  mode={agentMode}
+                  clis={clis}
+                />
+              </div>
+            )}
+          </>
+        )}
+      </>
+    );
+  };
+  // The panel of the Canvas view (src/Canvas.tsx): the search, the approvals that wait, then one list of the pages of the
+  // agents and the web sites of each computer, the starred ones first, then the newest first. A tap on a site opens it:
+  // the phone shows it in a browser inside Yonder, and the Mac in its own browser. A star keeps an item at the top, and
+  // the search always shows.
+  const canvasPanel = () => (
+    <>
+      {(() => {
+        const q = siteFilter.trim().toLowerCase();
+        const has = (...words: (string | number | undefined)[]) => !q || words.join(" ").toLowerCase().includes(q);
+        const here = !siteMac || siteMac === siteHere?.mac;
+        const far = farSites.filter((f) => (!siteMac || f.mac === siteMac) && farOn(f.mac));
+        const now = Date.now();
+        const when = (at: number) => (now - at < 60_000 ? "now" : `${ago(now - at)} ago`);
+        const apps: { key: string; at: number; saved: boolean; row: (i: number) => ReactNode }[] = [];
+        if (here)
+          for (const a of pages.filter((x) => !x.archived && has(x.title))) {
+            const by = workers.find((w) => w.id === a.worker);
+            const who = a.call && !a.worker ? "Your call" : by ? callName(by, workers) : a.num ? callName({ num: a.num, project: "" }) : "";
+            apps.push({
+              key: `page/${a.id}`,
+              at: a.at,
+              saved: !!a.saved,
+              row: (i) => (
+                <AppRow key={`page/${a.id}`} id={`page/${a.id}`} i={i} title={a.title} sub={[who, when(a.at)].filter(Boolean).join(" · ")} icon={<AppIcon icon={a.icon} name={a.title} />} saved={!!a.saved} fresh={a.at > pagesSeen} act={pageActs(a)} grid={appsGrid} onOpen={() => showArtifact({ path: a.path, title: a.title })} />
+              ),
+            });
+          }
+        // A site looks as an app: its favicon, its name, and a second line with its computer, its agent and the start
+        // of its server. The name is the name of the user, else the name from Haiku, else the title of its page, else
+        // its port, or the host of an added address. It has no switch: its tunnel opens when the user opens it, and
+        // ends when nobody uses it (IDLE in bridge/preview.ts). A site that the user deleted hides until its server
+        // starts again (remove_app).
+        const siteName = (s: Site) => s.name ?? s.auto ?? (s.title || (!s.url || isLocal(s.url) ? `:${s.port}` : s.project));
+        const siteRow = (s: Site, i: number, key: string, onOpen: () => void, mac?: string, where?: string, root?: string) => (
+          <AppRow
+            key={key}
+            id={key}
+            i={i}
+            title={siteName(s)}
+            sub={[where, s.num ? callName({ num: s.num, project: "" }) : "", s.seen ? when(s.seen) : ""].filter(Boolean).join(" · ")}
+            icon={
+              <AppIcon icon={s.icon} name={siteName(s)}>
+                {/* The favicon of the project of the site, over the letter, which shows when the site has no favicon. */}
+                {root && <Favicon className="fav" path={root} loading="lazy" onError={(e) => (e.currentTarget.parentElement!.dataset.failed = "")} />}
+              </AppIcon>
+            }
+            saved={!!s.saved}
+            act={siteActs(s, mac)}
+            grid={appsGrid}
+            onOpen={onOpen}
+          />
+        );
+        // On the Mac a site of this computer opens in the viewer of the apps, from localhost, with no tunnel. A site
+        // that does not let a frame show it, or an address of another host, opens in the browser of the Mac. The
+        // phone opens it in the browser inside Yonder, through its tunnel: in a frame, the phone would block the
+        // cookie of the tunnel.
+        const openHere = (s: Site) =>
+          !phone && s.frame !== false && (!s.url || isLocal(s.url))
+            ? showArtifact({ path: s.url ?? `http://localhost:${s.port}`, title: siteName(s) })
+            : openSite({ worker: s.label }).catch((e) => setError(`Yonder cannot open the site: ${(e as Error).message}`));
+        if (here && previewOn)
+          for (const s of (sites ?? []).filter((x) => has(x.name, x.auto, x.label, x.title, x.project, `:${x.port}`)))
+            apps.push({
+              key: `site/${s.label}`,
+              at: s.seen ?? 0,
+              saved: !!s.saved,
+              row: (i) =>
+                siteRow(s, i, `site/${s.label}`, () => void openHere(s), undefined, farSites.length ? siteHere?.name : undefined,
+                  // A site can run in a worktree or a sub-folder of its project.
+                  list.filter((p) => s.path === p.path || s.path.startsWith(`${p.path}/`)).sort((a, b) => b.path.length - a.path.length)[0]?.path),
+            });
+        for (const f of far)
+          for (const s of f.sites.filter((x) => has(x.name, x.auto, x.label, x.title, x.project, `:${x.port}`, f.name)))
+            apps.push({
+              key: `${f.mac}/${s.label}`,
+              at: s.seen ?? 0,
+              saved: !!s.saved,
+              row: (i) => siteRow(s, i, `${f.mac}/${s.label}`, () => showSite({ worker: s.label }, ask, undefined, true, reach(f.mac).call).catch((e) => setError(`Yonder cannot open the site: ${(e as Error).message}`)), f.mac, f.name),
+            });
+        apps.sort((x, y) => Number(y.saved) - Number(x.saved) || y.at - x.at);
+        // The archive, under the apps and closed at first: the newest archive first.
+        const old = here ? pages.filter((x) => x.archived && has(x.title)).sort((x, y) => y.archived! - x.archived!) : [];
+        const oldRow = (a: Artifact, i: number) => (
+          <AppRow key={`old/${a.id}`} id={`page/${a.id}`} i={i} title={a.title} sub={when(a.archived!)} icon={<AppIcon icon={a.icon} name={a.title} />} saved={false} archived grid={appsGrid} act={pageActs(a)} onOpen={() => showArtifact({ path: a.path, title: a.title })} />
+        );
+        const inGrid = (rows: ReactNode[]) => (appsGrid ? <div className="app-grid">{rows}</div> : rows);
+        const address = isAddress(siteFilter) ? siteFilter.trim() : "";
+        return (
+          <>
+            <div className="list apps">
+              {/* The search always shows, as the first part of the list, sticky at its top, so the page keeps its
+                  height and the tab bar never moves. Else the search above the list pushes the tab bar under the
+                  corners of the iPhone. */}
+              <div className="search-wrap">
+                <div className="add-site">
+                  <input
+                    placeholder="Search, or localhost:3000"
+                    value={siteFilter}
+                    onChange={(e) => setSiteFilter(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") setSiteFilter("");
+                      else if (e.key === "Enter" && isAddress(siteFilter)) addTyped();
+                    }}
+                    aria-label="Search the apps, or add an address"
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="go"
+                  />
+                  {farSites.length > 0 && (
+                    <Dropdown
+                      value={siteMac}
+                      onChange={setSiteMac}
+                      options={[{ value: "", label: "All" }, ...(siteHere ? [{ value: siteHere.mac, label: siteHere.name }] : []), ...farSites.map((f) => ({ value: f.mac, label: f.name }))]}
+                    />
+                  )}
+                  {siteFilter && (
+                    <button className="add" data-native="clear-sites" data-icon="x" data-glyph="20" onClick={() => setSiteFilter("")} title="Clear" aria-label="Clear the search">
+                      <Icon name="x" size={20} />
+                    </button>
+                  )}
+                </div>
+              </div>
+              {!apps.length && !needs.length && !old.length && !q && <Empty title="Nothing yet">Ask {swap("an agent")} for a page, such as the weather in Paris.</Empty>}
+              {needs.length > 0 && (
+                <>
+                  <div className="list-title">
+                    Needs you<span>{needs.length}</span>
+                  </div>
+                  {needs.map((w) => (
+                    <AskRow key={w.ask!.id} w={w} who={callName(w, workers)} review={() => review(w.ask!.id)} />
+                  ))}
+                  {apps.length > 0 && <div className="list-title">Canvas</div>}
+                </>
+              )}
+              {address && (
+                <div className="worker row app-row" role="button" tabIndex={0} onClick={addTyped} onKeyDown={(e) => e.key === "Enter" && addTyped()}>
+                  <AppIcon icon="plus" name={address} />
+                  <span className="name app-add">Open {address}</span>
+                  <span className="what">Adds it to the Canvas</span>
+                </div>
+              )}
+              {inGrid(apps.map((x, i) => x.row(i)))}
+              {old.length > 0 && (
+                <button className={`list-title archived-title${showArchived ? " open" : ""}`} onClick={() => setShowArchived(!showArchived)} aria-expanded={showArchived}>
+                  Archived<span>{old.length}</span>
+                  <Icon name="down" size={14} />
+                </button>
+              )}
+              {old.length > 0 && showArchived && inGrid(old.map(oldRow))}
+              {/* A computer with its Tunnel off has no sites to show, so the list names it with "Off". A site of
+                  another computer names its computer in its second line. */}
+              {[...(here && !previewOn && farSites.length && siteHere ? [{ mac: siteHere.mac, name: siteHere.name }] : []), ...far.filter((f) => !f.on)].map((f) => (
+                <div key={`off/${f.mac}`} className="list-title">
+                  {f.name} · Off
+                </div>
+              ))}
+            </div>
+          </>
+        );
+      })()}
+    </>
+  );
+  // The panel of the Search view: a field, and the agents of all the workspaces that match it.
+  const searchPanel = (r: Route) => (
+    <>
+      {(phone || !openedAgent) && (
+        <>
+          {/* The field looks like the search of the Projects view. */}
+          <div className="tools">
+            <input placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label={`Search ${word.many}`} autoFocus={!phone} />
+            {query && (
+              <button className="add" data-native="clear-search" data-icon="x" data-glyph="20" onClick={() => setQuery("")} title="Clear" aria-label="Clear search">
+                <Icon name="x" size={20} />
+              </button>
+            )}
+          </div>
+          {query.trim().length > 1 && found.length === 0 && <Empty title={`No ${word.many}`}>No {word.one} matches "{query.trim()}".</Empty>}
+          <div className="list" inert={!!openedAgent || undefined}>
+            {found.map((w) => (
+              <WorkerRow key={keyOf(w)} w={w} now={now} onOpen={() => setOpened(w.id)} moves={movesOf(w)} />
+            ))}
+          </div>
+        </>
+      )}
+      {r.id === tab && convoSheet}
+    </>
+  );
+
   if (welcome) return <Welcome onDone={endWelcome} />;
   if (setup) return <Setup ask={setup.ask} from={setup.from} connect={<Logins others={others} />} onDone={endSetup} />;
   if (setupWait) return <Wait />;
@@ -3206,7 +3585,7 @@ export function App() {
               // so they fit beside the usage. The project shows its favicon, else the folder. The environment opens its
               // choices in the card from the bottom.
               <>
-                <button className="icon" aria-expanded={tab === "projects"} aria-label={`Workspace: ${current?.name ?? "none"}. ${tab === "projects" ? "Close" : "Show"} the workspaces`} onClick={() => setTab(tab === "projects" ? "agents" : "projects")}>
+                <button className="icon" aria-expanded={tab === "projects"} aria-label={`Workspace: ${current?.name ?? "none"}. ${tab === "projects" ? "Close" : "Show"} the workspaces`} onClick={() => setTab(tab === "projects" ? tabOfScreen("agents") : "projects")}>
                   {titleIcon}
                   <Icon name="folder" />
                 </button>
@@ -3227,7 +3606,7 @@ export function App() {
                 className="select"
                 aria-expanded={tab === "projects"}
                 aria-label={`Workspace: ${farProject?.name ?? current?.name ?? "none"}. ${tab === "projects" ? "Close" : "Show"} the workspaces`}
-                onClick={() => setTab(tab === "projects" ? "agents" : "projects")}
+                onClick={() => setTab(tab === "projects" ? tabOfScreen("agents") : "projects")}
               >
                 {titleIcon}
                 <span>{farProject?.name ?? (current === ALL ? copy("title", ALL.name) : current?.name)}</span>
@@ -3272,7 +3651,7 @@ export function App() {
               in the New agent view: an attach before the start of the agent is odd. */}
           {/* The phone has no menu bar, so its settings open from the top right, with a glyph of 18 px. */}
           {/* The switch of the Canvas tab between the list and the grid (yonder.settings, appsView). */}
-          {tab === "preview" && !drafting && (
+          {viewOf(tab) === "preview" && !drafting && (
             <button
               className="icon"
               data-native="apps-view"
@@ -3403,44 +3782,35 @@ export function App() {
           inert={cover || undefined}
           // On the Mac, an open conversation hides the tabs. Not with a :has() rule of app.css: WebKit sometimes keeps them
           // hidden after the conversation closes, and the user sees an empty Done tab with no tabs.
-          hidden={(!phone && !!openedAgent && TABS.includes(tab) && tab !== "preview" && (tab === "search" || !!current)) || undefined}
+          hidden={(!phone && !!openedAgent && inBar(tab) && viewOf(tab) !== "preview" && (viewOf(tab) === "search" || !!current)) || undefined}
           activateOnFocus
           loopFocus={false}
           onClick={(e) => (e.target as HTMLElement).closest('[aria-selected="true"]') && setOpened("")}
           {...(phone && { onTouchStart: onBarStart, onTouchMove: onBarMove, onTouchEnd: onBarEnd })}
         >
-          {LISTS.filter((t) => barTabs.includes(t)).map((t) => {
-            // The Done tab counts all its agents, as "2 Done", in a plain color.
-            // With another computer picked in the environment dropdown, the count is of its agents.
-            const n = t === "closed" ? 0 : showHere ? lists[t].length : others.flatMap(farWs).filter((w) => tabOf(w) === t).length;
+          {routes.map((r, at) => {
+            // The counts of a view: the Done tab counts all its agents, as "2 Done", in a plain color, and the Closed
+            // tab counts none. With another computer picked in the environment dropdown, the count is of its agents.
+            const key = r.screen as keyof typeof lists;
+            const n = r.screen === "closed" || !(key in lists) ? 0 : showHere ? lists[key].length : others.flatMap(farWs).filter((w) => tabOf(w) === r.screen).length;
             const count = n > 0 && n;
             return (
-              <Tabs.Tab key={t} value={t} style={{ order: barTabs.indexOf(t) }}>
-                {phone && <Icon name={TAB_ICON[t]} size={24} />}
+              <Tabs.Tab key={r.id} value={r.id} style={{ order: at }}>
+                {phone && <Icon name={iconOfRoute(r)} size={24} />}
                 {/* The count is in front of the name, as "2 Agents". The Closed tab is a trash bin, so it shows no
                     count. */}
                 {/* One span, so the count and the name stay on one line under the icon of the phone. */}
                 <span>
                   {count && <>{count} </>}
-                  {tabTitle(t, TAB_NAME[t])}
+                  {nameOfRoute(r)}
+                  {/* A dot when approvals wait: "1 Apps" would read as one app. */}
+                  {r.screen === "preview" && needs.length > 0 && <i className="tab-dot" aria-label={`${needs.length} waiting`} />}
                 </span>
               </Tabs.Tab>
             );
           })}
-          {/* A dot when approvals wait: "1 Apps" would read as one app. */}
-          {barTabs.includes("preview") && <Tabs.Tab value="preview" style={{ order: barTabs.indexOf("preview") }}>
-            {phone && <Icon name={TAB_ICON.preview} size={24} />}
-            <span>
-              {tabTitle("preview", "Canvas")}
-              {needs.length > 0 && <i className="tab-dot" aria-label={`${needs.length} waiting`} />}
-            </span>
-          </Tabs.Tab>}
-          {barTabs.includes("search") && <Tabs.Tab value="search" style={{ order: barTabs.indexOf("search") }}>
-            {phone && <Icon name={TAB_ICON.search} size={24} />}
-            {tabTitle("search", "Search")}
-          </Tabs.Tab>}
           {/* The Projects and Calls views have no tab in the bar, so the bar then shows no selected tab. */}
-          {TABS.includes(tab) && <Tabs.Indicator className="indicator" />}
+          {inBar(tab) && <Tabs.Indicator className="indicator" />}
         </Tabs.List>
         {/* On the phone, the + button is a round glass button that floats above the right end of the tab bar. A tap
             opens the New agent view, which listens at once. At its left, a smaller glass button opens a new chat. The
@@ -3522,7 +3892,7 @@ export function App() {
                   className="pick"
                   onClick={() => {
                     setSelected(p.path);
-                    setTab("agents");
+                    setTab(tabOfScreen("agents"));
                   }}
                 >
                   {p === ALL ? (
@@ -3600,326 +3970,12 @@ export function App() {
           </ul>
         </Tabs.Panel>
 
-        {LISTS.map((t) => (
-          <Tabs.Panel key={t} className="panel" value={t}>
-            {t === "agents" && <Logins others={others} />}
-            {t === "agents" && !unpaired && offerCard()}
-            {/* The way into the demo, and in the demo the way out. */}
-            {t === "agents" && offerDemo && (
-              <Offer title="Demo" text={`See Yonder with sample ${word.many}.`} act="Try the demo" onAct={enterPlayground} second={unpaired ? undefined : { act: `Connect an ${word.one}`, onAct: () => setSettings("agents") }} />
-            )}
-            {t === "agents" && playground && <Offer title="Demo" text={`Sample ${word.many}. Nothing runs.`} act="Leave" onAct={leavePlayground} />}
-            {!current ? (
-              <Empty title="No workspace">Tap the name at the top to select a workspace.</Empty>
-            ) : (
-              <>
-                {/* On the phone, the list stays under the conversation, so the swipe back shows it, as on iOS. */}
-                {(phone || !(t === tab && sheet)) && (
-                  <>
-                    {(!showHere || lists[t].length === 0) &&
-                      !(current === ALL && farIn(t)) &&
-                      (t === "agents" && unpaired ? (
-                        <Empty art="agents" title="No computer yet">
-                          Pair your computer to see its {word.many}.
-                        </Empty>
-                      ) : t === "agents" ? (
-                        <Empty art="agents" title="All quiet">
-                          No {word.many} at work in {current.name}. {phone ? "Start a call, or click" : "Click"} the microphone for a new {word.one}.
-                        </Empty>
-                      ) : t === "completed" ? (
-                        <Empty art="completed" title="All caught up">
-                          No completed {word.many} in {current.name}.
-                        </Empty>
-                      ) : t === "saved" ? (
-                        <Empty art="closed" title="Nothing saved">
-                          No saved {word.many} in {current.name}.
-                        </Empty>
-                      ) : (
-                        <Empty art="closed" title="Nothing in here">
-                          No closed {word.many} in {current.name}.
-                        </Empty>
-                      ))}
-                    <div
-                      className="list"
-                      inert={(t === tab && !!sheet) || undefined}
-                      onDragOver={(e) => {
-                        const p = dropOf(e);
-                        setDropOn(p?.path ?? "");
-                        if (p) e.preventDefault(), (e.dataTransfer.dropEffect = "move");
-                      }}
-                      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDropOn("")}
-                      onDrop={(e) => {
-                        const p = dropOf(e);
-                        if (p && dragged) e.preventDefault(), moveAgent(dragged, p);
-                        // The moved row leaves its group, so it gets no dragend.
-                        dragged = undefined;
-                        setDropOn("");
-                      }}
-                      onDragEnd={() => setDropOn("")}
-                    >
-                      {/* All projects puts the agents under a title for each project, in the order of the Projects tab.
-                          The Closed tab keeps the order of the closes (byClose). When agents of another computer show
-                          too, each title names its computer first, as "Studio · sundial". */}
-                      {(!showHere
-                        ? []
-                        : current === ALL
-                        ? t === "closed"
-                          ? byClose(lists.closed)
-                          : list.slice(1).map((p) => ({ p, ws: lists[t].filter((w) => projectOf.get(w.id) === p.path) })).filter((g) => g.ws.length)
-                        : [{ p: current, ws: lists[t] }]
-                      ).map(({ p, ws }) => (
-                        <Fragment key={ws[0] ? keyOf(ws[0]) : p.path}>
-                          {current === ALL && (
-                            <div className={p.path === dropOn ? "list-title drop" : "list-title"} data-project={p.path}>
-                              <Favicon path={p.path} loading="lazy" />
-                              {farIn(t) && `${hereName || HERE} · `}
-                              {p.name}
-                            </div>
-                          )}
-                          <LinkOf.Provider value={HERE_LINK}>
-                            {ws.map((w) => (
-                              <WorkerRow key={keyOf(w)} w={w} now={now} leaving={w.id === leaving?.id} onOpen={() => setOpened(w.id)} moves={movesOf(w)} />
-                            ))}
-                          </LinkOf.Provider>
-                        </Fragment>
-                      ))}
-                      {/* The other computers of the phone, each under its name. A computer with no answer does not show
-                          here: the Environment section of the Settings marks it "Offline". */}
-                      {current === ALL && t !== "closed" &&
-                        others.map((o) => {
-                          const ws = farWs(o).filter((w) => tabOf(w) === t);
-                          if (!ws.length) return null;
-                          return (
-                            <LinkOf.Provider key={o.mac} value={linkTo(o.mac)}>
-                              {[...new Set(ws.map((w) => w.project))].map((name) => (
-                                <Fragment key={name}>
-                                  <div className="list-title">
-                                    {/* shortcut: an agent in a worktree has no project path here, so its title has no favicon; take the path from list_projects if it matters. */}
-                                    <Favicon path={ws.find((w) => w.project === name)!.path} loading="lazy" />
-                                    {o.name} · {name}
-                                  </div>
-                                  {ws.filter((w) => w.project === name).map((w) => <ElsewhereRow key={`${o.mac}/${w.id}`} w={w} onOpen={() => setOpened(`@${o.mac} ${w.id}`)} />)}
-                                </Fragment>
-                              ))}
-                            </LinkOf.Provider>
-                          );
-                        })}
-                    </div>
-                    {t === "closed" && emptyClosed()}
-                  </>
-                )}
-                {t === tab && convoSheet}
-                {t === tab && drafting && (
-                  <div className="sheet fade">
-                    <NewAgent
-                      typed={typed}
-                      onTalk={() => (warmMic(), setTyped(false))}
-                      project={current}
-                      far={farPickLink && { link: farPickLink, name: envs.find((c) => c.mac === farPick)?.name ?? farPick, project: farProject }}
-                      onBack={closeNew}
-                      onStarted={openStarted}
-                      onFail={setError}
-                      // The paper clip gives files of this Mac, so an agent of another computer gets only a pasted or dropped image, as in its chat.
-                      images={{ paths: attachments, sent: detach, waits }}
-                      attached={strip}
-                      clip={!farPickLink && talkClip}
-                      promptClip={!farPickLink && promptClip}
-                      calling={callOn}
-                      model={agentModel}
-                      mode={agentMode}
-                      clis={clis}
-                    />
-                  </div>
-                )}
-              </>
-            )}
+        {/* One panel for each tab of the bar (src/routes.ts): a view with two tabs gets a panel for each of them. */}
+        {routes.map((r) => (
+          <Tabs.Panel key={r.id} className="panel" value={r.id}>
+            {LISTS.includes(r.screen as (typeof LISTS)[number]) ? listPanel(r) : r.screen === "preview" ? canvasPanel() : searchPanel(r)}
           </Tabs.Panel>
         ))}
-
-        {/* The Canvas tab (src/Canvas.tsx): the search, the approvals that
-            wait, then one list of the pages of the agents and the web sites of each computer, the starred ones first, then
-            the newest first. A tap on a site opens it: the phone shows it in a browser inside Yonder, and the Mac in its
-            own browser. A star keeps an item at the top, and the search always shows. */}
-        <Tabs.Panel className="panel" value="preview">
-          {(() => {
-            const q = siteFilter.trim().toLowerCase();
-            const has = (...words: (string | number | undefined)[]) => !q || words.join(" ").toLowerCase().includes(q);
-            const here = !siteMac || siteMac === siteHere?.mac;
-            const far = farSites.filter((f) => (!siteMac || f.mac === siteMac) && farOn(f.mac));
-            const now = Date.now();
-            const when = (at: number) => (now - at < 60_000 ? "now" : `${ago(now - at)} ago`);
-            const apps: { key: string; at: number; saved: boolean; row: (i: number) => ReactNode }[] = [];
-            if (here)
-              for (const a of pages.filter((x) => !x.archived && has(x.title))) {
-                const by = workers.find((w) => w.id === a.worker);
-                const who = a.call && !a.worker ? "Your call" : by ? callName(by, workers) : a.num ? callName({ num: a.num, project: "" }) : "";
-                apps.push({
-                  key: `page/${a.id}`,
-                  at: a.at,
-                  saved: !!a.saved,
-                  row: (i) => (
-                    <AppRow key={`page/${a.id}`} id={`page/${a.id}`} i={i} title={a.title} sub={[who, when(a.at)].filter(Boolean).join(" · ")} icon={<AppIcon icon={a.icon} name={a.title} />} saved={!!a.saved} fresh={a.at > pagesSeen} act={pageActs(a)} grid={appsGrid} onOpen={() => showArtifact({ path: a.path, title: a.title })} />
-                  ),
-                });
-              }
-            // A site looks as an app: its favicon, its name, and a second line with its computer, its agent and the start
-            // of its server. The name is the name of the user, else the name from Haiku, else the title of its page, else
-            // its port, or the host of an added address. It has no switch: its tunnel opens when the user opens it, and
-            // ends when nobody uses it (IDLE in bridge/preview.ts). A site that the user deleted hides until its server
-            // starts again (remove_app).
-            const siteName = (s: Site) => s.name ?? s.auto ?? (s.title || (!s.url || isLocal(s.url) ? `:${s.port}` : s.project));
-            const siteRow = (s: Site, i: number, key: string, onOpen: () => void, mac?: string, where?: string, root?: string) => (
-              <AppRow
-                key={key}
-                id={key}
-                i={i}
-                title={siteName(s)}
-                sub={[where, s.num ? callName({ num: s.num, project: "" }) : "", s.seen ? when(s.seen) : ""].filter(Boolean).join(" · ")}
-                icon={
-                  <AppIcon icon={s.icon} name={siteName(s)}>
-                    {/* The favicon of the project of the site, over the letter, which shows when the site has no favicon. */}
-                    {root && <Favicon className="fav" path={root} loading="lazy" onError={(e) => (e.currentTarget.parentElement!.dataset.failed = "")} />}
-                  </AppIcon>
-                }
-                saved={!!s.saved}
-                act={siteActs(s, mac)}
-                grid={appsGrid}
-                onOpen={onOpen}
-              />
-            );
-            // On the Mac a site of this computer opens in the viewer of the apps, from localhost, with no tunnel. A site
-            // that does not let a frame show it, or an address of another host, opens in the browser of the Mac. The
-            // phone opens it in the browser inside Yonder, through its tunnel: in a frame, the phone would block the
-            // cookie of the tunnel.
-            const openHere = (s: Site) =>
-              !phone && s.frame !== false && (!s.url || isLocal(s.url))
-                ? showArtifact({ path: s.url ?? `http://localhost:${s.port}`, title: siteName(s) })
-                : openSite({ worker: s.label }).catch((e) => setError(`Yonder cannot open the site: ${(e as Error).message}`));
-            if (here && previewOn)
-              for (const s of (sites ?? []).filter((x) => has(x.name, x.auto, x.label, x.title, x.project, `:${x.port}`)))
-                apps.push({
-                  key: `site/${s.label}`,
-                  at: s.seen ?? 0,
-                  saved: !!s.saved,
-                  row: (i) =>
-                    siteRow(s, i, `site/${s.label}`, () => void openHere(s), undefined, farSites.length ? siteHere?.name : undefined,
-                      // A site can run in a worktree or a sub-folder of its project.
-                      list.filter((p) => s.path === p.path || s.path.startsWith(`${p.path}/`)).sort((a, b) => b.path.length - a.path.length)[0]?.path),
-                });
-            for (const f of far)
-              for (const s of f.sites.filter((x) => has(x.name, x.auto, x.label, x.title, x.project, `:${x.port}`, f.name)))
-                apps.push({
-                  key: `${f.mac}/${s.label}`,
-                  at: s.seen ?? 0,
-                  saved: !!s.saved,
-                  row: (i) => siteRow(s, i, `${f.mac}/${s.label}`, () => showSite({ worker: s.label }, ask, undefined, true, reach(f.mac).call).catch((e) => setError(`Yonder cannot open the site: ${(e as Error).message}`)), f.mac, f.name),
-                });
-            apps.sort((x, y) => Number(y.saved) - Number(x.saved) || y.at - x.at);
-            // The archive, under the apps and closed at first: the newest archive first.
-            const old = here ? pages.filter((x) => x.archived && has(x.title)).sort((x, y) => y.archived! - x.archived!) : [];
-            const oldRow = (a: Artifact, i: number) => (
-              <AppRow key={`old/${a.id}`} id={`page/${a.id}`} i={i} title={a.title} sub={when(a.archived!)} icon={<AppIcon icon={a.icon} name={a.title} />} saved={false} archived grid={appsGrid} act={pageActs(a)} onOpen={() => showArtifact({ path: a.path, title: a.title })} />
-            );
-            const inGrid = (rows: ReactNode[]) => (appsGrid ? <div className="app-grid">{rows}</div> : rows);
-            const address = isAddress(siteFilter) ? siteFilter.trim() : "";
-            return (
-              <>
-                <div className="list apps">
-                  {/* The search always shows, as the first part of the list, sticky at its top, so the page keeps its
-                      height and the tab bar never moves. Else the search above the list pushes the tab bar under the
-                      corners of the iPhone. */}
-                  <div className="search-wrap">
-                    <div className="add-site">
-                      <input
-                        placeholder="Search, or localhost:3000"
-                        value={siteFilter}
-                        onChange={(e) => setSiteFilter(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Escape") setSiteFilter("");
-                          else if (e.key === "Enter" && isAddress(siteFilter)) addTyped();
-                        }}
-                        aria-label="Search the apps, or add an address"
-                        autoCapitalize="off"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        enterKeyHint="go"
-                      />
-                      {farSites.length > 0 && (
-                        <Dropdown
-                          value={siteMac}
-                          onChange={setSiteMac}
-                          options={[{ value: "", label: "All" }, ...(siteHere ? [{ value: siteHere.mac, label: siteHere.name }] : []), ...farSites.map((f) => ({ value: f.mac, label: f.name }))]}
-                        />
-                      )}
-                      {siteFilter && (
-                        <button className="add" data-native="clear-sites" data-icon="x" data-glyph="20" onClick={() => setSiteFilter("")} title="Clear" aria-label="Clear the search">
-                          <Icon name="x" size={20} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  {!apps.length && !needs.length && !old.length && !q && <Empty title="Nothing yet">Ask {swap("an agent")} for a page, such as the weather in Paris.</Empty>}
-                  {needs.length > 0 && (
-                    <>
-                      <div className="list-title">
-                        Needs you<span>{needs.length}</span>
-                      </div>
-                      {needs.map((w) => (
-                        <AskRow key={w.ask!.id} w={w} who={callName(w, workers)} review={() => review(w.ask!.id)} />
-                      ))}
-                      {apps.length > 0 && <div className="list-title">Canvas</div>}
-                    </>
-                  )}
-                  {address && (
-                    <div className="worker row app-row" role="button" tabIndex={0} onClick={addTyped} onKeyDown={(e) => e.key === "Enter" && addTyped()}>
-                      <AppIcon icon="plus" name={address} />
-                      <span className="name app-add">Open {address}</span>
-                      <span className="what">Adds it to the Canvas</span>
-                    </div>
-                  )}
-                  {inGrid(apps.map((x, i) => x.row(i)))}
-                  {old.length > 0 && (
-                    <button className={`list-title archived-title${showArchived ? " open" : ""}`} onClick={() => setShowArchived(!showArchived)} aria-expanded={showArchived}>
-                      Archived<span>{old.length}</span>
-                      <Icon name="down" size={14} />
-                    </button>
-                  )}
-                  {old.length > 0 && showArchived && inGrid(old.map(oldRow))}
-                  {/* A computer with its Tunnel off has no sites to show, so the list names it with "Off". A site of
-                      another computer names its computer in its second line. */}
-                  {[...(here && !previewOn && farSites.length && siteHere ? [{ mac: siteHere.mac, name: siteHere.name }] : []), ...far.filter((f) => !f.on)].map((f) => (
-                    <div key={`off/${f.mac}`} className="list-title">
-                      {f.name} · Off
-                    </div>
-                  ))}
-                </div>
-              </>
-            );
-          })()}
-        </Tabs.Panel>
-
-        <Tabs.Panel className="panel" value="search">
-          {(phone || !openedAgent) && (
-            <>
-              {/* The field looks like the search of the Projects view. */}
-              <div className="tools">
-                <input placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label={`Search ${word.many}`} autoFocus={!phone} />
-                {query && (
-                  <button className="add" data-native="clear-search" data-icon="x" data-glyph="20" onClick={() => setQuery("")} title="Clear" aria-label="Clear search">
-                    <Icon name="x" size={20} />
-                  </button>
-                )}
-              </div>
-              {query.trim().length > 1 && found.length === 0 && <Empty title={`No ${word.many}`}>No {word.one} matches "{query.trim()}".</Empty>}
-              <div className="list" inert={!!openedAgent || undefined}>
-                {found.map((w) => (
-                  <WorkerRow key={keyOf(w)} w={w} now={now} onOpen={() => setOpened(w.id)} moves={movesOf(w)} />
-                ))}
-              </div>
-            </>
-          )}
-          {tab === "search" && convoSheet}
-        </Tabs.Panel>
 
         <Tabs.Panel className="panel" value="calls">
           {(phone || !openedCall) && (
@@ -7783,23 +7839,26 @@ function screen({ tab, project, agents, images, videos = [], pastes = 0, uploadi
         `They go to the agent with your next start_worker or message_worker call, with the words of their sound and frames. ` +
         `When the user says "the video" or "this", they mean them. You cannot see them, and you do not need to: the agent reads them.`
       : "");
+  // The view and the name of the tab on the screen: the theme names its tabs, and two tabs can show one view.
+  const view = viewOf(tab);
+  const title = nameOfScreen(view ?? "agents", tab);
   const shown = tab === "calls"
     ? "The user looks at the calls of the past, the transcripts of past voice calls."
-    : tab === "search"
-    ? "The user looks at the Search tab: a field that finds agents in all the workspaces, also the done and closed ones."
-    : tab === "preview"
-    ? "The user looks at the Canvas tab: a search, the approvals that wait for the user, then one list of the pages that the agents made (artifacts) and the web sites of the agents that run on the Mac, each site with a name that says what it is. A site has no switch: its tunnel opens when the user opens it. The starred ones are at the top. When the user asks to clean up or clear the tunnels, call preview with action clean. When the user asks to open a site, call preview with action open and its label from preview list as the worker. When the user asks to close one or to turn its tunnel off, call preview with action stop and its name. When the user asks to tunnel or add an address, such as localhost:3000, call preview with action add and the address as url. When the user asks to open an address, call preview with action open and the address as url. To open a page again, call show_app with its name as id. When the user asks to rename, star, save, keep, unstar or unsave an app, or to give it a new icon, call change_app. When the user asks to delete, remove or archive an app, call remove_app: it goes to the archive. Only when the user says to delete it forever or permanently, call remove_app with forever. When the user asks to restore or unarchive an app, call change_app with archived false. To learn the names of the sites, call preview with action list."
+    : view === "search"
+    ? `The user looks at the ${title} tab: a field that finds agents in all the workspaces, also the done and closed ones.`
+    : view === "preview"
+    ? `The user looks at the ${title} tab: a search, the approvals that wait for the user, then one list of the pages that the agents made (artifacts) and the web sites of the agents that run on the Mac, each site with a name that says what it is. A site has no switch: its tunnel opens when the user opens it. The starred ones are at the top. When the user asks to clean up or clear the tunnels, call preview with action clean. When the user asks to open a site, call preview with action open and its label from preview list as the worker. When the user asks to close one or to turn its tunnel off, call preview with action stop and its name. When the user asks to tunnel or add an address, such as localhost:3000, call preview with action add and the address as url. When the user asks to open an address, call preview with action open and the address as url. To open a page again, call show_app with its name as id. When the user asks to rename, star, save, keep, unstar or unsave an app, or to give it a new icon, call change_app. When the user asks to delete, remove or archive an app, call remove_app: it goes to the archive. Only when the user says to delete it forever or permanently, call remove_app with forever. When the user asks to restore or unarchive an app, call change_app with archived false. To learn the names of the sites, call preview with action list.`
     : !project
     ? "The user has not selected a workspace in the app."
     : (project.path === ALL.path
-        ? `The user selected "All workspaces" in the app, so the Agents, Done and Closed tabs show the agents of all the workspaces, and the user looks at the ${tab} tab. "Here" or "these agents" mean the agents of that tab in all the workspaces. When the user asks for new work and names no workspace, give start_worker an empty workspace: Yonder picks the workspace from the task, or the default folder of the user.`
-        : tab === "completed" || tab === "saved" || tab === "closed"
-        ? `The user looks at the ${TAB_NAME[tab]} tab of the workspace ${project.name}: ${{ completed: "its waiting, done and failed agents. The agents that need the user are at the top", saved: "its agents that the user saved for later", closed: "its closed agents" }[tab]}. When the user says "this workspace", "here" or "these agents" and names no workspace, they mean ${project.name} and the agents of this tab. The list below gives all the agents of ${project.name}, and each line names its tab.`
-        : tab === "agents"
-        ? `The user looks at the Agents tab of the workspace ${project.name}: its agents that are running. The waiting, done and failed agents are on the Done tab, and the closed agents are on the Closed tab. The list below gives all the agents of ${project.name}, and each line names its tab. When the user says "this workspace", "here" or "these agents" and names no workspace, they mean ${project.name} and its active agents. When the user asks for new work and names no workspace, use ${project.name}.`
+        ? `The user selected "All workspaces" in the app, so each tab with a list of agents shows the agents of all the workspaces, and the user looks at the ${title} tab. "Here" or "these agents" mean the agents of that tab in all the workspaces. When the user asks for new work and names no workspace, give start_worker an empty workspace: Yonder picks the workspace from the task, or the default folder of the user.`
+        : view === "completed" || view === "saved" || view === "closed"
+        ? `The user looks at the ${title} tab of the workspace ${project.name}: ${{ completed: "its waiting, done and failed agents. The agents that need the user are at the top", saved: "its agents that the user saved for later", closed: "its closed agents" }[view]}. When the user says "this workspace", "here" or "these agents" and names no workspace, they mean ${project.name} and the agents of this tab. The list below gives all the agents of ${project.name}, and each line names its tab.`
+        : view === "agents"
+        ? `The user looks at the ${title} tab of the workspace ${project.name}: its agents that are running. The waiting, done and failed agents are on the ${nameOfScreen("completed")} tab, and the closed agents are on the ${nameOfScreen("closed")} tab. The list below gives all the agents of ${project.name}, and each line names its tab. When the user says "this workspace", "here" or "these agents" and names no workspace, they mean ${project.name} and its active agents. When the user asks for new work and names no workspace, use ${project.name}.`
         : `The user looks at the list of workspaces. The workspace ${project.name} is selected, so "this workspace" means ${project.name}.`) +
       // Grok miscounts a long list, so it gets the counts of the tabs.
-      `\nThe tabs of ${project.name}: ${Object.entries(TAB_NAME).map(([t, name]) => `${agents.filter((w) => tabOf(w) === t).length} on the ${name} tab`).join(", ")}.` +
+      `\nThe tabs of ${project.name}: ${LISTS.map((t) => `${agents.filter((w) => tabOf(w) === t).length} on the ${nameOfScreen(t)} tab`).join(", ")}.` +
       `\n${agents.map(line).join("\n") || "This workspace has no agents yet."}`;
   return reading + shown + attached + filmed;
 }
@@ -7935,7 +7994,7 @@ ${projects.some((p) => p.name === "mind") ? `- The workspace "mind" is the user'
 - These sections give only the end of the last message. When the user asks a question about the work, the result or the findings of one agent ("what happens if ...?", "why did it ...?", "does that mean ...?", "what did it change?", "is it good to go?"), call get_worker with full set to true FIRST, with no message_worker in that answer, and wait for its result. It gives the whole last message and the last prompts and answers. Answer from it in one or two sentences. When the user says "ask it" or "ask 7 ...", call message_worker at once. Otherwise send the question to the agent ONLY in a later answer, when that result does not answer it, and then say that you will ask the agent. Words about your last answer ("that was a question", "I'm asking you") are for you: answer them, and send them to NO agent. Once, you sent a question back to agent 4, and the user felt that you had enough context to answer it. Once, you sent questions to agents 10 and 2 in the same answer as get_worker, and you sent "It's good to go then?" and then "That was a question." to agent 1.
 - When the user changes the workspace on the screen, the section "On the screen" changes. From then on, "this workspace" and "these agents" mean the new workspace.
 - When the user asks to switch to, open or show a workspace, call show_workspace with its name. Then say a few words, such as "Here it is."
-- When the user asks to switch to, open or show a tab, call show_tab with the tab, also when the screen already shows that tab: it closes an open conversation. "Show agents", "show running", "show open" or "open agents" is the agents tab. "Show review", "show the ones to review" or "what needs me" is the completed tab too, because the agents that need the user are at its top. "Show completed", "show finished", "show done" or "show me the completed ones" is the completed tab (the Done tab). "Show saved", "show later" or "show the saved ones" is the saved tab. "Show closed" is the closed tab. "Show workspaces" is the workspaces tab. "Show calls" is the calls tab. "Show the tunnel tab", "show the tunnels", "show the preview tab", "show previews", "show the sites", "show the canvas", "show my apps", "show the apps" or "show my artifacts" is the preview tab (the Canvas tab): the approvals that wait, then the apps: the pages of the agents and the web sites that run. "Show" or "open" a group means the tab, NOT a walkthrough: do not tell about the agents. After show_tab, say nothing: NEVER say "Here it is" or any other words, because the screen shows the tab. To change the workspace and the tab, call show_workspace first, then show_tab.
+- The tabs of the bar now are: ${tabsOnScreen()}. When the user asks to switch to, open or show a tab, call show_tab with the view of the tab, the word in its parentheses, also when the screen already shows that tab: it closes an open conversation. The words below name a view, and show_tab opens the tab that shows it, also when the theme named that tab otherwise: "Show agents", "show running", "show open" or "open agents" is agents. "Show review", "show the ones to review" or "what needs me" is completed too, because the agents that need the user are at its top. "Show completed", "show finished", "show done" or "show me the completed ones" is completed (a theme names it the Done tab). "Show saved", "show later" or "show the saved ones" is saved. "Show closed" is closed. "Show workspaces" is the workspaces tab. "Show calls" is the calls tab. "Show the tunnel tab", "show the tunnels", "show the preview tab", "show previews", "show the sites", "show the canvas", "show my apps", "show the apps" or "show my artifacts" is preview: the approvals that wait, then the apps: the pages of the agents and the web sites that run. "Show" or "open" a group means the tab, NOT a walkthrough: do not tell about the agents. After show_tab, say nothing: NEVER say "Here it is" or any other words, because the screen shows the tab. To change the workspace and the tab, call show_workspace first, then show_tab.
 - "Rebuild", "reload", "update" and "restart" mean the same thing for Yonder or the app: get the latest version. "Update that in the future", "update that so it doesn't happen" or "update how you do X" asks for a change of how you act, NOT for the latest version: call start_worker in "yonder" as above, NEVER rebuild_app. When the user asks to rebuild, reload, update or restart Yonder, the app, the desktop app, the Mac app or the phone ("update yourself", "reload the app", "update the phone", "rebuild the desktop app", "pull the latest version", "get the latest version", "update it"), call rebuild_app first, and say nothing before its result. NEVER send these words to an agent, also when the user reads its conversation. Once, the user said "can you update the phone?", "I meant can you update our app?" and "call the update Yonder tool", and you sent each one to agent 1. When it started an update, say only a short line, such as "Updating." The call ends when you stop talking, and the new version loads with no click. A change to the screen only takes a few seconds: the Mac app and the phone app reload the new screen. A change to the native Mac app takes about a minute: the Mac app quits, installs the new build and opens again. The app starts no new call. When the result has upToDate, nothing is new: say "Yonder is up to date, version 2 point 3 point 41", with the numbers of the version. The call stays on. NEVER ask the user to click an update button.
 - When the user asks to rebuild or restart only the bridge, call restart_bridge and say a short line, such as "Restarting the bridge." The app and the call stay on. The bridge tools are back after about 2 seconds, and the agents keep working.
 - This Yonder app is version ${__BUILD_ID__} (${__BUILD_INFO__}). The screen shows the same version. When the user asks for the version, say it, for example "version 2 point 3 point 41" for 2.3.41. The second number is the build number: it goes up with each change of the native app. The third is the commit count: it goes up with each commit.

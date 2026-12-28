@@ -71,7 +71,7 @@ areas.
 | `look.icons` | `plain` shows each app of the Canvas tab as an icon of Yonder on a plain tile, picked from its name, as in Terminal. An icon that the user picked or uploaded still shows. Leave it out for the icons that the agents draw. |
 | `look.rail` | `starred` shows a column of icons at the left, as the servers of Discord: All projects, then Yonder and the starred projects. A tap selects the project. Leave it out for no rail. |
 | `talk` | `bar` or `big`. `big` gives a large call screen. |
-| `tabs` | A list of `{ "id", "title" }`. Only these tabs show, in this order. The ids are `agents` (Tasks), `completed` (Done), `closed` (Closed), `preview` (Apps) and `search`. |
+| `tabs` | The tab bar, as a list of routes to a built-in view: `{ "id", "screen", "title", "icon" }`. `id` names the tab, `screen` is the view that it shows, `title` renames it, and `icon` gives it an icon (a name of an icon of Yonder, or SVG markup). Only these tabs show, in this order, and two tabs can show one view. The views are `agents`, `completed`, `saved`, `closed`, `preview` and `search`. Leave it out for the six tabs of Yonder. |
 | `copy` | Other words for `title`, `call`, `endCall` and `message`. |
 | `tools` | Own screen: the MCP tools of Yonder that `yonder.tool` can call. |
 | `abilities` | Own screen: the abilities of the phone that `yonder.phone.ability` can use. |
@@ -80,6 +80,13 @@ areas.
 A value that is not valid keeps its default, and an unknown key does
 nothing. A tab title or a `copy` value with "agent" or "agents" gets the
 word of the user.
+
+A tab of an older theme gives only its `id`, and its view is the one of that
+name. A `screen` that names no view takes the view of the same name as the
+`id`, so a tab of `agents` stays the agents. A tab with neither is dropped,
+and a theme whose tabs all give no view keeps the six tabs of Yonder. The ids
+of `projects`, `calls`, `new` and `canvas` are not tabs, so a theme cannot
+use them.
 
 ## Example: a style
 
@@ -94,10 +101,10 @@ word of the user.
     "density": "normal"
   },
   "tabs": [
-    { "id": "agents", "title": "Agents" },
-    { "id": "completed", "title": "Done" },
-    { "id": "closed", "title": "Closed" },
-    { "id": "preview", "title": "Apps" }
+    { "id": "agents", "screen": "agents", "title": "Agents" },
+    { "id": "completed", "screen": "completed", "title": "Done" },
+    { "id": "closed", "screen": "closed", "title": "Closed" },
+    { "id": "preview", "screen": "preview", "title": "Apps" }
   ]
 }
 ```

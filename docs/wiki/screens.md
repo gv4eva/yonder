@@ -25,6 +25,23 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
 - **Terminal has no red live color.** Its switches and primary buttons take its green accent, and red means only a
   failure. Else the switches and Connect look like errors.
 
+## The tab bar
+
+- **A tab is a route to a built-in view (`src/routes.ts`).** The `tabs` of a theme gives the routes: `id`, `screen`,
+  `title` and `icon`. The app draws the bar, the panels, the counts, the keyboard, the swipes and the words of the voice
+  from them. The views are `agents`, `completed`, `saved`, `closed`, `preview` and `search`; `DEFAULT_ROUTES` is the bar
+  of the default screen, and its ids are the names of the views, so a saved view and a link open the same tab as before.
+- **A theme can order, rename and hide the tabs, and show one view twice.** Each route gets its own panel and its own
+  scroll. The count of a tab is the count of its view, so two tabs of one view count the same agents.
+- **The bridge and the app both check the routes.** A version keeps only the routes that the phone can draw (`withRoutes`
+  in `bridge/ui.ts`), because the app of another phone may be older. A `screen` that names no view takes the view of the
+  same name as its `id`; a tab with neither is dropped; a theme with no route left keeps `DEFAULT_ROUTES`. So a theme
+  never leaves the phone with no bar.
+- **`projects`, `calls`, `new` and `canvas` are not tabs.** They are views of the app with no tab in the bar, so a theme
+  cannot take their ids.
+- **The native tab bar of iOS mirrors the routes**, with the names, the counts and the icons of the theme, in the order
+  of the bar (`src/chrome.ts`).
+
 ## An own screen
 
 - **An own screen runs in a sandboxed frame (`sandbox="allow-scripts"` in `src/OwnScreen.tsx`).** It has no network,
