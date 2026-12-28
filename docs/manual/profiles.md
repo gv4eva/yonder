@@ -33,6 +33,17 @@ Your rules and skills of `~/.claude` stay the same in each profile.
   applies to all the profiles of Claude Code: Fable reviews the work of
   each new agent.
 
+## Profiles that already exist
+
+The bridge lists the profiles that the Hermes installation already has:
+each folder of `~/.hermes/profiles` with a `config.yaml` is a profile,
+`hermes -p <id>`. They show under **Settings › Runtimes › Hermes** with
+"Found on this computer", and you can make one the default.
+
+Each profile, also one that you add yourself, stays on its computer: it
+keeps its own login, memory and settings, and it does not sync with your
+account. Add it on each computer where you want it.
+
 ## Which profile an agent gets
 
 1. The profile that your request names, such as "use my work profile".

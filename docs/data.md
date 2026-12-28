@@ -195,7 +195,9 @@ The backend keeps:
 - The **total** seconds of calls: all time and this month. There is no
   record for each call, no audio and no words.
 - A backup of the settings and the custom screens, after sign-in. The
-  backup has no keys, folders or programs of the profiles. The server
+  profiles are not in it. An older version of Yonder put their names and
+  flags there, with no keys, folders or programs, and that list stays for
+  the computers that still run that version. The server
   encrypts it with its own key, so the operator can read it. It is not end
   to end encrypted.
 - The computer name and the relay key of each computer, for the preview
