@@ -481,7 +481,7 @@ export type Cli = {
   session?: number; // The percent of the session allowance (5 hours). Only Claude Code has it.
   // A profile of the user (Profile in bridge/main.ts): `base` is the ID of its CLI, and `profile` its own values.
   base?: string;
-  profile?: { own: boolean; ownMcp?: boolean; folder?: string; program: string; flags: string; env: Record<string, string> };
+  profile?: { own: boolean; ownMcp?: boolean; folder?: string; program: string; flags: string; env: Record<string, string>; discovered?: boolean };
 };
 export type Clis = { cli: string; clis: Cli[]; latest?: Record<string, string> };
 // A workspace (the old name stays in the code). `path` is its key: its folder, or "workspace:<id>" for a workspace with no

@@ -109,7 +109,7 @@ try {
   const stay = ["config:defaultFolder", "config:mode", "config:preview", "config:cli", "config:clis", "config:sync", "phone:wake"];
   assert(!keys.some((k) => stay.includes(k) || k.includes("token")), "no path, mode, tunnel, wake word or login goes up");
   assert(backup.data["phone:ui"].v === "night", "the screen in use goes with no version");
-  assert(JSON.stringify(backup.data["config:profiles"]?.v) === JSON.stringify([work]), "the profiles go up with no variables and no program");
+  assert(!keys.includes("config:profiles"), "the profiles do not go up");
   // The page of an own screen goes as a file, and the backup names it by its sha256.
   const grid = backup.data["screen:grid"]?.v as { page?: { sha256: string; size: number } };
   assert(grid?.page?.sha256 && files.get(grid.page.sha256) === readFileSync(join(a.config, "ui", "grid", "1.html"), "utf8"), "the page goes to the files, and the backup names its sha256");
@@ -117,7 +117,9 @@ try {
   const shop = backup.data["screen:shop"]?.v as { bundle?: { sha256: string } };
   assert(shop?.bundle?.sha256 && files.get(shop.bundle.sha256) === readFileSync(join(a.config, "ui", "shop", "1.src.json"), "utf8"), "the source of a built theme goes to the files, and the backup names its sha256");
   // A bridge of before sends a page in the backup itself, and a new bridge still takes it.
-  backup = { version: backup.version + 1, data: { ...backup.data, "screen:old": { v: { name: "Old", kind: "screen", page: "<p>Old</p><script>yonder.ready()</script>" }, at: Date.now() } } };
+  // It also sent its profiles. That list stays as it is, for the computers that still run that bridge.
+  const oldProfiles = { v: [{ ...work, name: "Of an older bridge" }], at: Date.now() };
+  backup = { version: backup.version + 1, data: { ...backup.data, "config:profiles": oldProfiles, "screen:old": { v: { name: "Old", kind: "screen", page: "<p>Old</p><script>yonder.ready()</script>" }, at: Date.now() } } };
 
   // B signs in: a restore. The account wins, and the wake word and the folder stay as they were on B.
   await call(b, "/sync", { token: "t-ada" });
@@ -129,9 +131,8 @@ try {
   assert(!existsSync(join(b.config, "ui", "shop", "theme.json")) || !("bundle" in JSON.parse(readFileSync(join(b.config, "ui", "shop", "theme.json"), "utf8"))), "the name of the source does not go into theme.json");
   assert(read(b, "config.json").contextDetail === "verbose" && read(b, "config.json").steer === true, "B gets the settings of A");
   assert(read(b, "phone.json").wake === "off" && read(b, "config.json").defaultFolder === "/b/work", "B keeps its wake word and its folder");
-  const bWork = read(b, "config.json").profiles?.[0];
-  assert(bWork?.name === "Work" && bWork.own && bWork.env?.KEY === "b-secret", "B gets the profile of A and keeps its own variables");
-  assert(read(b, "config.json").cli !== "work" && existsSync(join(TMP, "b", ".claude-work")), "B keeps its own default profile, and gets a folder to sign in to the profile");
+  const bWork = read(b, "config.json").profiles;
+  assert(bWork.length === 1 && bWork[0].name === "Old" && bWork[0].env?.KEY === "b-secret", "B keeps its own profiles");
 
   // A change on each side: both reach the other device, key by key.
   const before = backup.version;
@@ -146,6 +147,9 @@ try {
   await run(a);
   await run(b);
   assert(backup.version === settled, "no change makes no new version");
+
+  const left = JSON.stringify(backup.data["config:profiles"]);
+  assert(left === JSON.stringify(oldProfiles) && read(a, "config.json").profiles[0].env.KEY === "a-secret", "the list of an older bridge stays in the account, and A keeps its profiles");
 
   // A delete of a screen reaches the other device.
   await call(a, "/ui", { action: "delete", name: "night" });

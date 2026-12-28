@@ -1787,16 +1787,26 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                           {cli.id === clis.cli ? <span className="value">Default</span> : <button onClick={() => void setClis({ cli: cli.id })}>Set default</button>}
                         </div>
                       )}
-                      {profiles.map((p) => (
-                        <ProfileRow key={p.id} onClick={() => setEditing(p.id)} onDefault={p.on && p.id !== clis.cli ? () => setClis({ cli: p.id }) : undefined}>
-                          <span>
-                            {profileLabel(p.name, p)}
-                            {p.profile?.own && <small>{p.account ?? "Not signed in"}</small>}
-                          </span>
-                          {p.id === clis.cli && <span className="value">Default</span>}
-                          <Icon name="forward" size={16} />
-                        </ProfileRow>
-                      ))}
+                      {profiles.map((p) =>
+                        p.profile?.discovered ? (
+                          <div key={p.id} className="row">
+                            <span>
+                              {profileLabel(p.name, p)}
+                              <small>Found on this computer</small>
+                            </span>
+                            {p.id === clis.cli ? <span className="value">Default</span> : p.on && <button onClick={() => void setClis({ cli: p.id })}>Set default</button>}
+                          </div>
+                        ) : (
+                          <ProfileRow key={p.id} onClick={() => setEditing(p.id)} onDefault={p.on && p.id !== clis.cli ? () => setClis({ cli: p.id }) : undefined}>
+                            <span>
+                              {profileLabel(p.name, p)}
+                              {p.profile?.own && <small>{p.account ?? "Not signed in"}</small>}
+                            </span>
+                            {p.id === clis.cli && <span className="value">Default</span>}
+                            <Icon name="forward" size={16} />
+                          </ProfileRow>
+                        ),
+                      )}
                       <button className="row act" onClick={() => setEditing("new")}>
                         <span>Add profile</span>
                       </button>

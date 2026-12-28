@@ -164,7 +164,13 @@ terminal whose program reports its state with OSC 7501 shows as an agent of the 
   account of that folder. The bridge also reads no usage there, because one account in two folders gets 429.
 - **`mcp-default.json` gives the MCP servers of the user to an own folder.** Only the user can read it, because a
   server can have a key in its `env`. Limit: a server with OAuth needs its own sign-in in each folder.
-- **The variables, `folder`, `program` and `projectProfiles` do not sync,** because they hold a key or a path.
+- **A profile stays on its computer, and the Hermes installation finds its own.** Each folder of `~/.hermes/profiles`
+  with a `config.yaml` is a profile (`bridge/profiles.ts`), listed read-only with "Found on this computer"; a profile of
+  the user with the same id wins. An agent gets the folder as `HERMES_HOME`, because the ACP host gives an agent the
+  variables of its profile, not its flags. No profile syncs with the account, because a profile is a home with its own
+  login, memory and settings. The variables, `folder`, `program` and `projectProfiles` stay local for the same reason.
+- **The account can still have a list of profiles from an older bridge, and the bridge leaves it as it is** (`keepLocal` in
+  `bridge/sync.ts`). An older bridge on another computer takes a deleted or a newer list for its own profiles.
 - **Limits of Claude Code.** It can refuse each turn while the meter says 94%, so its answer marks the folder full
   (`limitHit`). It refreshes its login only when it runs, so the bridge runs a tiny `claude -p` (`refreshLogin`).
 

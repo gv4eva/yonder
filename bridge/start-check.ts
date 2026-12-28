@@ -10,6 +10,8 @@ import { join } from "node:path";
 import { SAMPLES } from "./ui";
 import { make } from "./link";
 import { marketList } from "./fixtures/marketplace";
+import { hermesProfiles } from "./profiles";
+import { type Entries, keepLocal } from "./sync";
 
 function assert(ok: unknown, what: string) {
   if (!ok) throw new Error(`FAIL: ${what}`);
@@ -86,7 +88,16 @@ writeFileSync(join(pictures, "old.png"), "");
 writeFileSync(join(pictures, "new.png"), "");
 utimesSync(join(pictures, "old.png"), new Date(Date.now() - 40 * 86_400_000), new Date(Date.now() - 40 * 86_400_000));
 // The list of the Marketplace comes from this server in place of yonder.so (YONDER_SITE), so the check needs no network.
-const site = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (req) => (new URL(req.url).pathname === "/api/marketplace/" ? Response.json(marketList()) : new Response("", { status: 404 })) });
+// It also keeps the backup of an account, with the profiles that an older bridge sent (/api/app/sync).
+const OLD_PROFILES = { v: [{ id: "p-agy", name: "Of an older bridge", cli: "antigravity" }, { id: "p-far", name: "Of another computer", cli: "claude" }], at: 5 };
+let account = { version: 1, data: { "config:profiles": OLD_PROFILES } as Record<string, { v: unknown; at: number }> };
+const accountSync = async (req: Request) => {
+  if (req.method === "GET") return Response.json(account);
+  const { data } = JSON.parse(new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(await req.arrayBuffer()))));
+  account = { version: account.version + 1, data };
+  return Response.json({ version: account.version });
+};
+const site = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (req) => { const { pathname } = new URL(req.url); return pathname === "/api/marketplace/" ? Response.json(marketList()) : pathname === "/api/app/sync" ? accountSync(req) : new Response("", { status: 404 }); } });
 // With no CLAUDE_CONFIG_DIR of the agent that runs the check, the bridge writes the settings of Claude Code in the test home.
 const { CLAUDE_CONFIG_DIR: _, ...parent } = process.env;
 const bridge = Bun.spawn(["bun", join(import.meta.dir, "main.ts")], { env: { ...parent, HOME: home, YONDER_PORT: String(PORT), YONDER_OWNER_CHECK: "no", YONDER_SITE: `http://127.0.0.1:${site.port}`, PATH: `${join(home, ".local/bin")}:${parent.PATH}` }, stdout: "inherit", stderr: "inherit" });
@@ -748,6 +759,30 @@ try {
   assert(known.isError && knownText.includes("is not a 1Password reference"), "use_secret finds an agent by its ID before the session started");
   await born.close();
   await client.close();
+
+  // The profiles stay on the computer. This computer updated from a bridge that synced them, so its last sync has them.
+  {
+    const folder = join(home, `.config/yonder-${PORT}`);
+    const json = (file: string) => JSON.parse(readFileSync(join(folder, file), "utf8"));
+    const own = JSON.stringify(json("config.json").profiles);
+    const sync = () => fetch(`http://127.0.0.1:${PORT}/sync?run`);
+    writeFileSync(join(folder, "sync.json"), JSON.stringify({ token: "t", version: 0, base: { "config:profiles": OLD_PROFILES } }));
+    await sync();
+    assert(account.version > 1 && JSON.stringify(account.data["config:profiles"]) === JSON.stringify(OLD_PROFILES), "the list of profiles that an older bridge sent stays in the account as it is");
+    assert(JSON.stringify(json("config.json").profiles) === own, "a sync changes no profile of this computer");
+    const last = json("sync.json").base["config:profiles"];
+    assert(last.at === 5 && last.v.map((p: { id: string }) => p.id).join() === "p-agy,p2", "the last sync has the profiles of this computer, so a return to an older bridge sends no list");
+    const empty: Entries = { "config:profiles": { v: [{ id: "a" }], at: 9 } };
+    keepLocal(empty, { "config:profiles": [] });
+    assert(!("config:profiles" in empty), "with no profile here, the last sync has no list, so no older bridge sends an empty one");
+    // The profiles that a Hermes installation has (bridge/profiles.ts).
+    const hermes = join(home, "hermes");
+    for (const id of ["work", "claude", "codex", "no-config", "two words"]) mkdirSync(join(hermes, "profiles", id), { recursive: true });
+    for (const id of ["work", "claude", "codex", "two words"]) writeFileSync(join(hermes, "profiles", id, "config.yaml"), "");
+    const homes = hermesProfiles(hermes, (id) => ["claude", "codex"].includes(id));
+    assert(homes.length === 1 && homes[0].id === "work" && homes[0].env.HERMES_HOME === join(hermes, "profiles", "work"), "a folder of Hermes with a config.yaml is a profile with its own home, and never one with the name of a CLI");
+    assert(hermesProfiles(join(home, "none"), () => false).length === 0, "no Hermes gives no profile");
+  }
 } finally {
   site.stop(true);
   bridge.kill();
