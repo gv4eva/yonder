@@ -138,18 +138,22 @@ function paint(look: Look) {
 // start with no network. A screen that the bridge cannot give keeps its copy. With no copy, it is the default.
 const cached = (id: string): Look | undefined => {
   try {
-    const exact = JSON.parse(store.get(`look:${id}`) ?? "null") ?? undefined;
-    if (exact) return exact;
-    // A screen of the user gets a new version number on each update, and the copy in localStorage keeps one version of
-    // it. The copy of the version before shows at the start, while the new version comes from the bridge, so an update
-    // does not show the default screen for a moment on the first start.
-    const base = id.split("@")[0];
-    if (base === id) return undefined;
-    const key = Object.keys(localStorage).find((k) => k === `look:${base}` || k.startsWith(`look:${base}@`));
-    return key ? JSON.parse(localStorage.getItem(key) ?? "null") ?? undefined : undefined;
+    return JSON.parse(store.get(`look:${id}`) ?? "null") ?? undefined;
   } catch {
     return undefined;
   }
+};
+// The copy of an older version of the same screen, with its own id. An update gives a screen a new version, so the start
+// has no copy of it yet: the version before paints until the bridge gives the new one (loadLook). It is only for that
+// paint: a pick, a preview and a way back always load the version that they name.
+const olderCopy = (id: string): { id: string; look: Look } | undefined => {
+  const [name, n] = id.split("@");
+  const old = Object.keys(localStorage)
+    .filter((k) => k.startsWith(`look:${name}@`))
+    .map((k) => k.slice("look:".length))
+    .find((k) => Number(k.split("@")[1]) < Number(n));
+  const look = old && cached(old);
+  return old && look ? { id: old, look } : undefined;
 };
 async function fetchLook(id: string): Promise<Look | undefined> {
   const [name, n] = id.split("@");
@@ -170,7 +174,8 @@ const resolve = (id: string) => SAMPLES[id] ?? cached(id);
 if (typeof localStorage !== "undefined" && typeof document !== "undefined") {
   const id = store.get("ui") || HOME;
   const look = resolve(id);
-  if (look) (using = { id, look }), paint(look);
+  const first = look ? { id, look } : olderCopy(id);
+  if (first) (using = first), paint(first.look);
 }
 // The tokens of the Omarchy style from the colors.toml of the current Omarchy theme (/omarchy-theme of the bridge): each
 // token takes the first key that the theme has. A theme with none of the keys gives no tokens.
@@ -224,14 +229,15 @@ export function loadLook() {
   if (store.get("ui") === "chat" && !cached("chat")) store.set("ui", null);
   const id = store.get("ui") || HOME;
   const look = resolve(id);
-  if (id !== using.id || look !== using.look) {
-    using = { id: look ? id : HOME, look: look ?? SAMPLES[HOME] };
+  const next = look ? { id, look } : (olderCopy(id) ?? { id: HOME, look: SAMPLES[HOME] });
+  if (next.id !== using.id || next.look !== using.look) {
+    using = next;
     if (!trying) paint(using.look);
     emit();
   }
   if (!SAMPLES[id])
     void fetchLook(id).then((fresh) => {
-      if (!fresh || store.get("ui") !== id || JSON.stringify(fresh) === JSON.stringify(using.look)) return;
+      if (!fresh || store.get("ui") !== id || (using.id === id && JSON.stringify(fresh) === JSON.stringify(using.look))) return;
       using = { id, look: fresh };
       if (!trying) paint(fresh);
       emit();

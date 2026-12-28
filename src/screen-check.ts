@@ -1,5 +1,6 @@
 // Checks `pick` of src/screen.ts: which screen the phone runs. `bun src/screen-check.ts`; check.yml runs it.
 import { pick } from "./screen";
+import "./look-check"; // which version of a screen of the user shows
 
 const app = "2.80.400"; // the phone app, and the screen of its install
 const cases: [string, Parameters<typeof pick>, string][] = [
