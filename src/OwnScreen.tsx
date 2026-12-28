@@ -349,7 +349,8 @@ export function OwnScreen({ id, look, mode }: { id: string; look: Look; mode: st
       // src/main.tsx, as for a field of the app: the frame then covers only the part over the keyboard (app.css).
       if (op === "typing") return void (typing(!!args?.on), dispatchEvent(new FocusEvent(args?.on ? "focusin" : "focusout")));
       const run = OPS[op] ?? (() => Promise.reject(new Error(`yonder has no ${op}.`)));
-      run(args ?? {}, ctx.current).then(
+      // An op that throws at once, such as settings.set with a key of no page, also answers the page with the error.
+      new Promise((ok) => ok(run(args ?? {}, ctx.current))).then(
         (value) => post({ reply, value: value === undefined ? null : JSON.parse(JSON.stringify(value)) }),
         (err) => post({ reply, error: (err as Error)?.message ?? String(err) }),
       );

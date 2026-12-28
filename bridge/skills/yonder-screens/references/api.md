@@ -134,7 +134,7 @@ list again there.
 |---|---|
 | `yonder.settings.get()` | The settings of this phone: `theme`, `chatFont`, `chatSize` and the other keys of phone.json. |
 | `yonder.settings.schema()` | Each setting of the Settings, with its `key`, `label`, `section`, `control` and `value`. |
-| `yonder.settings.set(key, value)` | Changes a setting of the phone. A page cannot change a setting of the computer. |
+| `yonder.settings.set(key, value)` | Changes a setting of the phone, one of the keys that `yonder.settings.get()` gives. Another key, such as the data of the page, fails with an error. A page cannot change a setting of the computer. |
 | `yonder.settings.open()` | Opens the Settings of Yonder over the page. |
 | `yonder.screen.list()` | `{ samples, mine }`: the samples and the screens of the user. |
 | `yonder.screen.use(id)` | Shows another screen. `"yonder"` is the default screen. |
@@ -218,7 +218,9 @@ the calls above in a new page.
 ## What a page cannot do
 
 - It has no network. Each call goes through this API.
-- It has no storage of the app and no keys.
+- It has no storage of the app and no keys. It has no store for its own data,
+  such as the messages that the user read. Do not put such data in
+  `yonder.settings`.
 - It cannot read the files of the computer or change other screens.
 - It runs in a sandboxed frame. An error in it never breaks the call, the
   Settings or the shake.

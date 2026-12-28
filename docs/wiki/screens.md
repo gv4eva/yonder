@@ -47,6 +47,9 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
   (`src/elsewhere.ts`), so the app switches as the environment dropdown of the title bar does (`switchPairing`): a live
   call goes on, and the page of the new computer loads. A page on a computer gets an empty list, because a computer
   shows the environments as a filter and cannot switch.
+  A key outside phone.json (`KEYS` in `src/phone-config.ts`) fails, also a key for the data of the page: phone.json
+  goes to each phone of the computer. An op that throws at once still answers the page with its error, else the call
+  of the page waits forever and the error goes to Sentry as an error of the app.
 - **The default screen uses the same API.** So a new feature reaches each front end. `bun src/api-check.ts` counts
   the direct calls left in the default screen. The count is 0, and the check fails when it rises.
 - **A page is 4 MB or less, and 1 MB or less when gzipped.** The relay sends one answer in one frame of 1 MiB.
