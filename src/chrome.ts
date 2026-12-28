@@ -28,7 +28,8 @@ const inTauri = "__TAURI_INTERNALS__" in window;
 // are not in it, and a menu, the list of a dropdown or a toast covers the controls under it. The keyboard covers the
 // controls at the bottom, as it covers the tab bar of iOS.
 // An open agent that covers the screen of the phone (.sheet.cover) has the title bar and the tab bar under it.
-// An own screen (src/OwnScreen.tsx) covers the whole default screen, so its native controls hide under it.
+// An own screen (src/OwnScreen.tsx) covers the whole default screen, so its native controls hide under it. A page in a
+// tab (.page-tab, src/App.tsx) is not one of these: the shell keeps the tab bar over it.
 const SCREENS = '[role="dialog"], [role="alertdialog"], .page, .sheet.cover, .own-screen';
 const POPUPS = '[role="menu"], [role="listbox"], .toast';
 
@@ -60,9 +61,9 @@ export function useNativeChrome(tabs: ChromeTab[], selected: string, onTab: (id:
     let scrolling = false;
     let settle = 0;
     const send = async () => {
-      // A theme other than the default draws all its controls itself, in its own style: the native side gets an empty
-      // state once, which takes away its tab bar, buttons, switches and dropdowns. Only the default theme has native
-      // controls.
+      // A screen that draws its own controls (`themed` in src/look.ts) sends an empty state once, which takes away its
+      // tab bar, buttons, switches and dropdowns. That is an own screen, and a style that does not ask for them with
+      // `chrome: "native"`. The screen of Yonder and such a style get the native controls of their own page.
       if (themed()) {
         if (last !== "themed") {
           last = "themed";
@@ -142,9 +143,10 @@ export function useNativeChrome(tabs: ChromeTab[], selected: string, onTab: (id:
       const free = (el: Element) => (cover(el) ? undefined : box(el));
       const shown: Element[] = []; // The controls of the page that get a native control now.
       const tablist = document.querySelector(".tablist");
-      // A style with glass off (src/look.ts) keeps the flat controls of the page: the bar edge to edge, as the bar of iOS
-      // floats inset, and the round buttons and the dropdown pills with a line, as the native ones are glass. The
-      // switches stay native: the switch of iOS is not glass. Such a style uses no native buttons.
+      // A style with glass off (src/look.ts) keeps the flat controls of the page, also when it asks for the native chrome:
+      // the bar edge to edge, as the bar of iOS floats inset, and the round buttons and the dropdown pills with a line, as
+      // the native ones are glass. The switches stay native: the switch of iOS is not glass. Such a style uses no native
+      // buttons.
       const flat = root.dataset.glass === "off";
       const bar = tablist && !flat ? free(tablist) : undefined;
       if (tablist && bar) shown.push(tablist);
@@ -248,12 +250,13 @@ export function useNativeChrome(tabs: ChromeTab[], selected: string, onTab: (id:
       // cover of the load before it goes away.
       if (chromeVersion >= 5 && !parts.cover) void coverLoad(false);
       parts.cover = chromeVersion >= 5;
-      // The bar of iOS has its own place, and the page follows it (`data-native-chrome` in src/app.css).
-      root.toggleAttribute("data-native-chrome", on);
+      // The bar of iOS has its own place, and the page follows it (`data-native-chrome` in src/app.css). A style with the
+      // glass off keeps its own bar edge to edge, so it takes no place of the bar of iOS.
+      root.toggleAttribute("data-native-chrome", on && !flat);
       // shortcut: each change of the tab bar goes to call.log, at most 12 times in a page, because an iPhone showed the
       // tab bar with no glass, and the simulator showed the native bar. Take it out when the glass of the tab bar of
       // UIKit shows on the phone.
-      const said = !on ? `off${error}` : !tablist ? "no bar" : bar ? `native bar at ${Math.round(bar.y)}` : `page bar under ${cover(tablist)}`;
+      const said = !on ? `off${error}` : !tablist ? "no bar" : flat ? "flat bar" : bar ? `native bar at ${Math.round(bar.y)}` : `page bar under ${cover(tablist)}`;
       if (said !== told && tells++ < 12) {
         told = said;
         void bridgeFetch("/log", { method: "POST", body: `Phone chrome: ${said}; native ${buttons.map((b) => b.id).join(" ")}` }).catch(() => {});

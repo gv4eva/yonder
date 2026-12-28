@@ -22,6 +22,7 @@ export type Look = {
   look?: { light?: Record<string, string>; dark?: Record<string, string>; radius?: number; font?: string; density?: string; glass?: string; bubbles?: boolean; rows?: string; icons?: string; rail?: string };
   talk?: string;
   tabs?: { id: string; screen?: string; title?: string; icon?: string }[];
+  chrome?: "native" | "page";
   copy?: Record<string, string>;
   page?: string;
   tools?: string[];
@@ -63,8 +64,12 @@ export const onLook = (f: () => void) => (listeners.add(f), () => void listeners
 // The look on the screen now: the preview, else the screen in use.
 export const shown = () => trying ?? using;
 export const lookId = () => using.id;
-// A theme other than the default draws its own controls: no native control of iOS and no alert of the system.
-export const themed = () => shown().id.split("@")[0] !== DEFAULT;
+// Whether the page draws its own controls, with no native tab bar, buttons, switches or menus of iOS (src/chrome.ts):
+// docs/wiki/screens.md. An own screen covers the whole shell, so it always draws its own. A style draws its own too,
+// unless it asks for the native ones with `chrome: "native"`, so a style of before the key keeps what it had. The
+// screen of Yonder is native, and so is a value that is not valid.
+export const themedOf = (id: string, look?: Look) => id.split("@")[0] !== DEFAULT && (look?.kind === "screen" || look?.chrome !== "native");
+export const themed = () => themedOf(shown().id, shown().look);
 export const previewing = () => trying?.id;
 export function useLook() {
   const [, render] = useState(0);

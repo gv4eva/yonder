@@ -72,6 +72,7 @@ areas.
 | `look.rail` | `starred` shows a column of icons at the left, as the servers of Discord: All projects, then Yonder and the starred projects. A tap selects the project. Leave it out for no rail. |
 | `talk` | `bar` or `big`. `big` gives a large call screen. |
 | `tabs` | A list of `{ "id", "screen", "title", "icon" }`. Only these tabs show, in this order. `screen` is a built-in view (`agents`, `completed`, `saved`, `closed`, `preview`, `search`) or an installed screen (`inbox`). A built-in view is one tab and takes its id; a page route keeps its own id. The first tab is the default on launch. An unknown id with no `screen` is ignored; a list with no valid route keeps the default bar. |
+| `chrome` | `native` keeps the native tab bar, the glass buttons, the switches and the menus of the iPhone, with the routes, the counts, the badge and the accent of the style. Leave it out, or use `page`, for the controls that the page draws. An own screen always draws its own. |
 | `copy` | Other words for `title`, `call`, `endCall` and `message`. |
 | `tools` | Own screen: the MCP tools of Yonder that `yonder.tool` can call. |
 | `abilities` | Own screen: the abilities of the phone that `yonder.phone.ability` can use. |
@@ -86,6 +87,9 @@ bar. The page gets `yonder.route`, `yonder.context` and `yonder.tab.badge`
 (references/api.md). A page that fails shows an error in its tab, not the
 whole app. A page in a tab draws under the tab bar, as the lists do, so it
 pads its own bottom: `--under` is the home bar, and the bar adds its height.
+
+A style with `chrome: "native"` and `look.glass: "off"` keeps the flat bar
+and buttons of the page, and only the switches are those of iOS.
 
 ## Example: a style
 

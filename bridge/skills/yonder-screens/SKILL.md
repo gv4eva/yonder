@@ -145,12 +145,13 @@ user asks for it.
    Only the camera and the pickers of photos and files stay the ones of
    iOS.
 
-On the iPhone, only the default screen (`yonder`) has the native controls
-of iOS: the glass tab bar and buttons, the switches, the menus, the
-alerts and the attach sheet. Each other theme, also a style, gets the
-page forms of these controls in its own look. A style with `glass: off`
-gets flat sheets and boxes with a line, and `font: mono` adds the marks
-of a terminal (`>` rows, `*` choices, small letters).
+On the iPhone, the default screen (`yonder`) and a style with
+`"chrome": "native"` have the native controls of iOS: the glass tab bar
+and buttons, the switches, the menus, the alerts and the attach sheet. A
+style with `"chrome": "page"` or with no `chrome` gets the page forms of
+those controls in its own look. A style with `glass: off` gets flat sheets
+and boxes with a line, and `font: mono` adds the marks of a terminal (`>`
+rows, `*` choices, small letters).
 8. **A way back.** Keep a button that calls `yonder.settings.open()`, so
    the user can pick another screen.
 

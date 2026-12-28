@@ -22,8 +22,11 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
 - **A page route shows an installed screen in the content area.** The shell keeps the tab bar and the title bar; the
   page gets `yonder.route`, `yonder.context` and `yonder.tab.badge`. A page that fails shows an error in its tab, not
   the whole app.
-- **Only the default screen has native controls on the iPhone (`themed()` in `src/look.ts`).** Each other theme draws
-  all its controls itself, in its own look. The camera and the pickers of photos and files stay the ones of iOS.
+- **A screen draws its own controls unless it asks for the native ones (`themedOf` in `src/look.ts`).** A style that
+  sets `"chrome": "native"` keeps the tab bar, the buttons, the switches, the menus, the alerts and the attach sheet of
+  iOS, so a restyle of the default screen keeps the glass of the shell. Every other style draws them itself, in its own
+  look, and so does an own screen, because it covers the whole shell. The screen of Yonder is native. The camera and the
+  pickers of photos and files stay the ones of iOS.
 - **The screen in use loads from localStorage before the first render.** Else a native control of the default screen
   shows for a moment at the start. A screen of the user that got a new version paints from the copy of an older
   version, because the copy is kept by its id and an update changes it. Only the start does this, under the id of that
