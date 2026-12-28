@@ -27,7 +27,7 @@ import { Levels, size } from "./Levels";
 import { Orb } from "./Orb";
 import { orbFor } from "./orbs";
 import { dictate, dropMic, warmMic, type Dictation } from "./dictate";
-import { Icon, iconFor } from "./icons";
+import { Icon, iconFor, type IconName } from "./icons";
 import { lockOn, unlock } from "./Lock";
 import { byName, callName, nameOf, setWord, shown, stripNoun, swap, voiceRef, word } from "./names";
 import { chromeVersion, menus, useNativeChrome, type ChromeMenuItem } from "./chrome";
@@ -44,7 +44,7 @@ import { Panel } from "./Panel";
 import { dropSync, giveSync, giveTunnel, onAccount, refreshAccount, saved, signOut, SITE, speech, staff, superuser } from "./account";
 import { ACCENTS, accentPicks, applyAccent, applyFonts, Dropdown, type Keys, DEFAULT_KEYS, KEY_SETTINGS, Settings, applyShortcuts, hit } from "./Settings";
 import { syncPhoneConfig } from "./phone-config";
-import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, marketLink, nameOf as screenName, onLook, onNotice, pickScreen, shown as shownLook, tabsOf, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
+import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, marketLink, nameOf as screenName, onLook, onNotice, pickScreen, routes, shown as shownLook, tabIcon, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
 import { PreviewBar } from "./Looks";
 import { LookBubble } from "./LookBubble";
 import { attach as attachApi, changed as apiChanged, ownerName, yonder } from "./api";
@@ -399,7 +399,19 @@ export function App() {
     const r = JSON.parse(localStorage.getItem("resume") || "{}");
     return r.tab ? r : JSON.parse(localStorage.getItem("view") || "{}");
   });
-  const [tab, setTab] = useState(resumed.tab ?? "agents");
+  // The routes of the bar, from the style. The tab in use is a route id, or the Projects or Calls view, which has no
+  // tab in the bar. A style that hides the tab in use opens its first tab.
+  const routeIds = routes().map((r) => r.id);
+  const routeKey = routeIds.join(",");
+  const routeIdsRef = useRef(routeIds);
+  routeIdsRef.current = routeIds;
+  const [tab, setTab] = useState(() => {
+    const first = routeIds[0] ?? "agents";
+    return resumed.tab && (routeIds.includes(resumed.tab) || resumed.tab === "projects" || resumed.tab === "calls") ? resumed.tab : first;
+  });
+  useEffect(() => {
+    if (tab !== "projects" && tab !== "calls" && !routeIds.includes(tab)) setTab(routeIds[0] ?? "agents");
+  }, [routeKey]);
   // The Projects view has no tab in the bar, so Base UI cannot find its side, and it slid in from the right. The
   // Projects view is at the left of the Agents tab, so it slides in from the left, and the tab after it from the right.
   const [slide, setSlide] = useState({ from: tab, dir: "" });
@@ -641,10 +653,10 @@ export function App() {
           requestAnimationFrame(() => document.querySelector<HTMLElement>(`.panel:not([hidden]) .row[data-id="${CSS.escape(back)}"]`)?.focus());
           return;
         }
-        setTab((tab) => TABS[TABS.indexOf(tab) + step] ?? tab);
+        setTab((tab: string) => routeIdsRef.current[routeIdsRef.current.indexOf(tab) + step] ?? tab);
         return;
       }
-      const next = e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && TABS[Number(e.key) - 1];
+      const next = e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && routeIdsRef.current[Number(e.key) - 1];
       if (!next) return;
       e.preventDefault();
       setTab(next);
@@ -1604,7 +1616,7 @@ export function App() {
           return `The app now uses the ${next === "system" ? "theme of the system" : `${next} theme`}.`;
         },
         showTab: (next) => {
-          if (![...TABS, "projects", "calls"].includes(next)) return `Error: the tab must be one of ${[...TABS, "projects", "calls"].join(", ")}.`;
+          if (![...routeIdsRef.current, "projects", "calls"].includes(next)) return `Error: the tab must be one of ${[...routeIdsRef.current, "projects", "calls"].join(", ")}.`;
           setTab(next);
           // On the same tab, an open conversation or call stays open, so close it.
           setOpened("");
@@ -3002,8 +3014,8 @@ export function App() {
   // The tab one step before or after the open tab. One step before the Agents tab is the Projects view, which has no
   // tab in the bar. One step after the Projects view is the Agents tab.
   const tabBy = (step: number) => {
-    const i = TABS.indexOf(tab) + step;
-    return i === -1 ? "projects" : TABS[i];
+    const i = routeIdsRef.current.indexOf(tab) + step;
+    return i === -1 ? "projects" : routeIdsRef.current[i];
   };
 
   // On the phone, a drag along the tab bar opens the tab under the finger, as the tab bar of iOS. A short swipe
@@ -3020,15 +3032,15 @@ export function App() {
       const r = b.getBoundingClientRect();
       return t.clientX >= r.left && t.clientX < r.right;
     });
-    if (!bar.current || i < 0 || TABS[i] === tab) return;
+    if (!bar.current || i < 0 || routeIdsRef.current[i] === tab) return;
     bar.current.moved = true;
-    setTab(TABS[i]);
+    setTab(routeIdsRef.current[i]);
   };
   const onBarEnd = (e: ReactTouchEvent) => {
     const s = bar.current;
     bar.current = null;
     const dx = e.changedTouches[0].clientX - (s?.x ?? 0);
-    const next = s && !s.moved && Math.abs(dx) > 30 && TABS[TABS.indexOf(tab) + Math.sign(dx)];
+    const next = s && !s.moved && Math.abs(dx) > 30 && routeIdsRef.current[routeIdsRef.current.indexOf(tab) + Math.sign(dx)];
     if (next) setTab(next);
   };
 
@@ -3037,7 +3049,7 @@ export function App() {
   // tab bar, a text field and an open conversation keep theirs.
   const onPanStart = (e: ReactTouchEvent) => {
     const el = e.target as HTMLElement;
-    const skip = e.touches.length > 1 || sheet || !(TABS.includes(tab) || tab === "projects") || el.closest(".tablist, .reach, .app-row, input, textarea, [role=menu]");
+    const skip = e.touches.length > 1 || sheet || !(routeIdsRef.current.includes(tab) || tab === "projects") || el.closest(".tablist, .reach, .app-row, input, textarea, [role=menu]");
     pan.current = skip ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY };
   };
   const onPanEnd = (e: ReactTouchEvent) => {
@@ -3097,16 +3109,17 @@ export function App() {
   // On the iPhone with iOS 26, the tab bar and the round buttons over it are native Liquid Glass (src/chrome.ts), with
   // the same names, counts and icons as the bar of the page.
   // A style can hide, order and name the tabs (src/look.ts).
-  const barTabs = tabsOf(TABS);
-  const chromeTabs = barTabs.map((t) => {
+  const barRoutes = routes();
+  const chromeTabs = barRoutes.map((r) => {
+    const t = r.id;
     // The Done tab counts all its agents, as the bar of the page.
     // The Canvas tab shows the count of the approvals that wait as a badge, so that it does not read "1 Apps". A native
     // chrome before version 5 has no badge, so it keeps the count in the title.
-    if (t === "preview") return { id: t, title: `${needs.length && chromeVersion < 5 ? `${needs.length} ` : ""}${tabTitle(t, "Canvas")}`, icon: TAB_ICON.preview, ...(needs.length && { badge: String(needs.length) }) };
+    if (t === "preview") return { id: t, title: `${needs.length && chromeVersion < 5 ? `${needs.length} ` : ""}${tabTitle(t, "Canvas")}`, icon: tabIcon(t, TAB_ICON.preview) as IconName, ...(needs.length && { badge: String(needs.length) }) };
     const n = t in lists && t !== "closed" ? lists[t as keyof typeof lists].length : 0;
-    return { id: t, title: `${n ? `${n} ` : ""}${tabTitle(t, t === "search" ? "Search" : TAB_NAME[t])}`, icon: TAB_ICON[t as keyof typeof TAB_ICON] };
+    return { id: t, title: `${n ? `${n} ` : ""}${tabTitle(t, t === "search" ? "Search" : TAB_NAME[t])}`, icon: tabIcon(t, TAB_ICON[t as keyof typeof TAB_ICON]) as IconName };
   });
-  useNativeChrome(chromeTabs, TABS.includes(tab) ? tab : "", (id) => (id === tab ? setOpened("") : setTab(id)));
+  useNativeChrome(chromeTabs, routeIds.includes(tab) ? tab : "", (id) => (id === tab ? setOpened("") : setTab(id)));
 
   // The open conversation. It shows over the list of its tab, and over the results of the Search tab.
   const sheetLink = farLink;
@@ -3403,44 +3416,36 @@ export function App() {
           inert={cover || undefined}
           // On the Mac, an open conversation hides the tabs. Not with a :has() rule of app.css: WebKit sometimes keeps them
           // hidden after the conversation closes, and the user sees an empty Done tab with no tabs.
-          hidden={(!phone && !!openedAgent && TABS.includes(tab) && tab !== "preview" && (tab === "search" || !!current)) || undefined}
+          hidden={(!phone && !!openedAgent && routeIds.includes(tab) && tab !== "preview" && (tab === "search" || !!current)) || undefined}
           activateOnFocus
           loopFocus={false}
           onClick={(e) => (e.target as HTMLElement).closest('[aria-selected="true"]') && setOpened("")}
           {...(phone && { onTouchStart: onBarStart, onTouchMove: onBarMove, onTouchEnd: onBarEnd })}
         >
-          {LISTS.filter((t) => barTabs.includes(t)).map((t) => {
+          {barRoutes.map((r, i) => {
+            const t = r.id;
             // The Done tab counts all its agents, as "2 Done", in a plain color.
             // With another computer picked in the environment dropdown, the count is of its agents.
-            const n = t === "closed" ? 0 : showHere ? lists[t].length : others.flatMap(farWs).filter((w) => tabOf(w) === t).length;
+            const n = t === "closed" || !(t in lists) ? 0 : showHere ? lists[t as keyof typeof lists].length : others.flatMap(farWs).filter((w: Worker) => tabOf(w) === t).length;
             const count = n > 0 && n;
+            // A dot when approvals wait: "1 Apps" would read as one app.
+            const dot = t === "preview" && needs.length > 0;
             return (
-              <Tabs.Tab key={t} value={t} style={{ order: barTabs.indexOf(t) }}>
-                {phone && <Icon name={TAB_ICON[t]} size={24} />}
+              <Tabs.Tab key={t} value={t} style={{ order: i }}>
+                {phone && <Icon name={tabIcon(t, TAB_ICON[t as keyof typeof TAB_ICON]) as IconName} size={24} />}
                 {/* The count is in front of the name, as "2 Agents". The Closed tab is a trash bin, so it shows no
                     count. */}
                 {/* One span, so the count and the name stay on one line under the icon of the phone. */}
                 <span>
                   {count && <>{count} </>}
-                  {tabTitle(t, TAB_NAME[t])}
+                  {tabTitle(t, t === "preview" ? "Canvas" : t === "search" ? "Search" : TAB_NAME[t])}
+                  {dot && <i className="tab-dot" aria-label={`${needs.length} waiting`} />}
                 </span>
               </Tabs.Tab>
             );
           })}
-          {/* A dot when approvals wait: "1 Apps" would read as one app. */}
-          {barTabs.includes("preview") && <Tabs.Tab value="preview" style={{ order: barTabs.indexOf("preview") }}>
-            {phone && <Icon name={TAB_ICON.preview} size={24} />}
-            <span>
-              {tabTitle("preview", "Canvas")}
-              {needs.length > 0 && <i className="tab-dot" aria-label={`${needs.length} waiting`} />}
-            </span>
-          </Tabs.Tab>}
-          {barTabs.includes("search") && <Tabs.Tab value="search" style={{ order: barTabs.indexOf("search") }}>
-            {phone && <Icon name={TAB_ICON.search} size={24} />}
-            {tabTitle("search", "Search")}
-          </Tabs.Tab>}
           {/* The Projects and Calls views have no tab in the bar, so the bar then shows no selected tab. */}
-          {TABS.includes(tab) && <Tabs.Indicator className="indicator" />}
+          {routeIds.includes(tab) && <Tabs.Indicator className="indicator" />}
         </Tabs.List>
         {/* On the phone, the + button is a round glass button that floats above the right end of the tab bar. A tap
             opens the New agent view, which listens at once. At its left, a smaller glass button opens a new chat. The

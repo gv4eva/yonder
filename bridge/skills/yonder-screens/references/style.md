@@ -71,7 +71,7 @@ areas.
 | `look.icons` | `plain` shows each app of the Canvas tab as an icon of Yonder on a plain tile, picked from its name, as in Terminal. An icon that the user picked or uploaded still shows. Leave it out for the icons that the agents draw. |
 | `look.rail` | `starred` shows a column of icons at the left, as the servers of Discord: All projects, then Yonder and the starred projects. A tap selects the project. Leave it out for no rail. |
 | `talk` | `bar` or `big`. `big` gives a large call screen. |
-| `tabs` | A list of `{ "id", "title" }`. Only these tabs show, in this order. The ids are `agents` (Tasks), `completed` (Done), `closed` (Closed), `preview` (Apps) and `search`. |
+| `tabs` | A list of `{ "id", "title", "icon" }`. Only these tabs show, in this order. The ids are `agents` (Tasks), `completed` (Done), `saved` (Saved), `closed` (Closed), `preview` (Canvas) and `search`. The first tab is the default on launch. An unknown id is ignored; a list with no valid id keeps the default bar. |
 | `copy` | Other words for `title`, `call`, `endCall` and `message`. |
 | `tools` | Own screen: the MCP tools of Yonder that `yonder.tool` can call. |
 | `abilities` | Own screen: the abilities of the phone that `yonder.phone.ability` can use. |
