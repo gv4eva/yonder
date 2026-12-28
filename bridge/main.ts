@@ -49,6 +49,7 @@ import { inTerminal as openTerminal, terminalName, terminals } from "./terminal"
 import { handoffText } from "./handoff";
 import { check as checkScreen, DEFAULT as DEFAULT_SCREEN, fork as forkScreen, readSource, refreshRules, importScreen, lastError, list as listScreens, rename as renameScreen, markBad, remove as removeScreen, read as readScreen, SAMPLES as SCREEN_SAMPLES, screensRoot, starter, take as takeScreen, takeSource, tryPage, versions as screenVersions, watch as watchScreens, type Look } from "./ui";
 import { getFile, pageRef, sendFile, syncer, type PageRef } from "./sync";
+import { hermesProfiles } from "./profiles";
 import * as People from "./people";
 import * as market from "./marketplace";
 import { BUILTIN as SOUND_PACKS, EVENTS, fileFor, packFor, packInUse, phoneSound, type SoundEvent, usePack } from "../src/sounds";
@@ -854,6 +855,8 @@ const sync = syncer({
   file: join(CONFIG, "sync.json"),
   site: SITE,
   on: () => config().sync !== false,
+  // The profiles of the user stay on this computer. The list that an older bridge put in the account stays there as it is.
+  stays: () => ({ "config:profiles": (config().profiles as Profile[] | undefined)?.map(({ env: _, folder: __, program: ___, ...p }) => p) }),
   read: () => {
     const c = config();
     const p = readPhone();
@@ -967,24 +970,18 @@ type Profile = { id: string; name: string; cli: string; own?: boolean; ownMcp?: 
 // config.json: a profile belongs to one computer, so it does not travel with the account (docs/wiki/workers.md). A test
 // bridge skips them, because its config is not the one of the user.
 let found: Profile[] = [];
-const hermesHome = () => process.env.HERMES_HOME || join(HOME, ".hermes");
 function discoverProfiles() {
-  if (TEST) return;
-  let ids: string[] = [];
-  try {
-    const base = join(hermesHome(), "profiles");
-    ids = readdirSync(base, { withFileTypes: true })
-      .filter((d) => d.isDirectory() && existsSync(join(base, d.name, "config.yaml")))
-      .map((d) => d.name);
-  } catch {}
-  found = ids.sort().map((id) => ({ id, name: id.charAt(0).toUpperCase() + id.slice(1), cli: "hermes", flags: `--profile ${id}`, discovered: true }));
+  if (!TEST) found = hermesProfiles(process.env.HERMES_HOME || join(HOME, ".hermes"), (id) => id === "claude" || !!CLIS[id] || !!ALIASES[id]);
 }
 // The profiles of the Agents tab: the ones of the user (config.json), then the ones of the Hermes installation that the
 // user has not added. A profile of the user with the same id wins. The setter keeps the discovered ones out of config.json.
 Object.defineProperty(state, "profiles", {
   enumerable: false,
   configurable: true,
-  get: () => [...(config().profiles as Profile[]), ...found.filter((f) => !(config().profiles as Profile[]).some((p) => p.id === f.id))],
+  get: () => {
+    const own: Profile[] = config().profiles ?? []; // A hand edit of config.json can remove the key.
+    return [...own, ...found.filter((f) => !own.some((p) => p.id === f.id))];
+  },
   set: (v: Profile[]) => void (config().profiles = v.filter((p) => !p.discovered)),
 });
 discoverProfiles();

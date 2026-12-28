@@ -70,8 +70,18 @@ export function merge(mine: Entries, theirs: Entries): Entries {
   return out;
 }
 
+// The keys that an older bridge synced and that stay on this device now, such as the profiles. The account can still have
+// such a key, and an older bridge on another computer takes a delete, or a newer list, as an order for its own values. So
+// this device never sends the key and never takes it: the entry of the account stays as it is. The base says that nothing
+// changed here, with the value in the form of the older bridge, so a return to that bridge sends no list either.
+// shortcut: the account keeps the last list of an older bridge; delete it when no such bridge syncs any more.
+export function keepLocal(base: Entries | undefined, local: Record<string, unknown>) {
+  for (const [k, v] of Object.entries(local))
+    if (base) Array.isArray(v) && v.length ? (base[k] = { v, at: base[k]?.at ?? 0 }) : delete base[k];
+}
+
 // The bridge gives `read`, the synced values of this device, and `write`, which sets one of them (null deletes it).
-// `on` is the Sync switch of the Account settings. sync.json keeps the sign-in and the last state, with mode 600.
+// `stays` gives the values that an older bridge synced and that now stay on this device (keepLocal). `on` is the Sync switch of the Account settings. sync.json keeps the sign-in and the last state, with mode 600.
 export function syncer(o: {
   file: string;
   site: string;
@@ -79,6 +89,7 @@ export function syncer(o: {
   write: (key: string, v: unknown, token: string) => void | Promise<void>;
   // Sends the files that the values of `read` name, before the backup names them.
   prepare?: (token: string) => Promise<void>;
+  stays?: () => Record<string, unknown>;
   on: () => boolean;
 }) {
   const load = (): Saved => {
@@ -110,7 +121,10 @@ export function syncer(o: {
     if (!token || !o.on()) return;
     try {
       await o.prepare?.(token);
+      const stays = o.stays?.() ?? {};
+      keepLocal(s.base, stays);
       const mine = stamp(o.read(), s.base, Date.now());
+      for (const k of Object.keys(stays)) delete mine[k];
       const changed = !s.base || Object.entries(mine).some(([k, e]) => e !== s.base![k]);
       // After a failure, such as a yonder.so with no /api/app/sync yet, the next try waits 10 minutes too.
       if ((!changed || s.error) && !force && Date.now() - (s.checked ?? 0) < 600_000) return;
@@ -124,7 +138,7 @@ export function syncer(o: {
         const now = o.read();
         const failed = new Set<string>();
         for (const k of keys) {
-          const won = merged[k] !== mine[k] && (!mine[k] || merged[k].at > mine[k].at || first);
+          const won = !(k in stays) && merged[k] !== mine[k] && (!mine[k] || merged[k].at > mine[k].at || first);
           if (won && !same(merged[k].v, now[k]))
             try {
               await o.write(k, merged[k].v, token);
@@ -138,6 +152,7 @@ export function syncer(o: {
         // sync tries it again, and this device does not send its own value as a newer change.
         const after = o.read();
         s.base = Object.fromEntries(Object.entries(merged).map(([k, e]) => [k, { v: after[k] ?? null, at: failed.has(k) ? (s.base?.[k]?.at ?? 0) : e.at }]));
+        keepLocal(s.base, stays);
         s.version = res.version;
         if (!keys.some((k) => merged[k] !== theirs[k])) break;
         const body = { version: res.version, data: merged };
