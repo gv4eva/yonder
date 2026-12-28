@@ -136,6 +136,8 @@ class App {
       }
     };
     await this.until(async () => (phone().ui ?? "yonder") === theme && phone().theme === look, `the bridge keeps ${theme} in the ${look} look`);
+    // The app opens the last chat again after a load (`view` in src/App.tsx). That chat would cover the list.
+    await this.page.evaluate(() => localStorage.removeItem("view"));
     await this.page.reload();
     await this.insets();
     if (SAMPLES[theme]().kind === "screen") {
@@ -145,7 +147,9 @@ class App {
     await this.page.waitForTimeout(1200);
   }
   async until(check: () => Promise<unknown>, what: string, ms = 20_000) {
-    for (let t = Date.now(); Date.now() - t < ms; await Bun.sleep(200)) if (await check().catch(() => false)) return;
+    // The check can throw at once, such as `frame` while the app draws a new frame. That is a "not yet" too.
+    const now = async () => check();
+    for (let t = Date.now(); Date.now() - t < ms; await Bun.sleep(200)) if (await now().catch(() => false)) return;
     await this.shot("failed");
     throw new Error(`FAIL: ${this.engine}: timed out: ${what} (the screen: ${join(SHOTS, `${this.engine}-failed.png`)})`);
   }

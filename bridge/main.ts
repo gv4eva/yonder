@@ -73,7 +73,7 @@ import { GUIDE as SCREEN_GUIDE, expand as expandSkill, front, hasPointer, index 
 import { installMod } from "./mod";
 import DEFAULT_TALK from "./talk.md" with { type: "file" };
 import SETUP_GUIDE from "./setup-guide.md" with { type: "text" };
-import { commitOf, version } from "../version";
+import { commitOf, FRONT, version } from "../version";
 import UPDATES from "../channel.json";
 import { accept } from "../updates/pick";
 
@@ -7347,7 +7347,6 @@ const spawnBuild = (install: boolean, log: string) =>
 // the same as HEAD: else the phones would get edits that are not done. The commit of each build is dist/commit.txt.
 // Only the bridge on port 7787 builds: a check on another port (bun run check-bridge) must not build the same dist/.
 // shortcut: reads HEAD every 3 seconds; watch .git/refs if that ever costs.
-const FRONT = ["src", "voice", "themes", "public", "index.html", "vite.config.ts", "version.ts", "channel.json", "package.json", "bun.lock", "bridge/talk.md", "bridge/settings"];
 const FRONT_LOG = join(CONFIG, "front-build.log");
 let frontBuild: ReturnType<typeof Bun.spawn> | undefined;
 const git = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: ROOT });

@@ -24,8 +24,14 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request stops the checks of the push before it. Each other run has its own group.
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
-  check:
+  # The quick checks, one step for each, so that the run names the one that failed.
+  quick:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -34,6 +40,7 @@ jobs:
           repository: ${{ inputs.repository || github.repository }}
           ref: ${{ inputs.ref }}
           fetch-depth: 0 # version.ts counts the commits after the last commit of version 1
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.11 # the Bun of the Mac that wrote bun.lock
@@ -42,6 +49,9 @@ jobs:
         run: bun run check
       - name: Front end build
         run: bun run build
+      # Each file has its own process: a test that replaces a module (mock.module) does it for the whole process.
+      - name: Unit tests
+        run: bun run check-units
       - name: Agent names
         run: bun src/names.ts
       - name: Close when done rule
@@ -60,18 +70,53 @@ jobs:
         run: bun run check-updates
       - name: Signature of an update
         run: bun bridge/signed.ts
-      - name: Phone relay
-        run: bun run check-relay
-      - name: Bridge start
-        run: bun run check-bridge
       - name: Workspaces
         run: bun bridge/workspaces-check.ts
       - name: herdr-core connection
         run: bun bridge/herdr-check.ts
-      - name: People (docs/wiki/workers.md)
-        run: bun run check-people
-      - name: Playground answers each request of the screen (docs/wiki/playground.md)
-        run: bunx playwright-core install --with-deps chromium && bun run check-playground
-      # The port and the token of the bridge, and the check of the OS user (bridge/peer.ts): /proc/net/tcp on Linux.
-      - name: Bridge port and token
-        run: bun run check-port
+
+  # The checks that wait for a bridge, a relay or a browser. Each one has its own computer, so they run side by side.
+  slow:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false # One run shows each check that fails.
+      matrix:
+        include:
+          - name: Phone relay
+            run: bun run check-relay
+          - name: Bridge start and people (docs/wiki/workers.md)
+            run: bun run check-bridge && bun run check-people
+          # The port and the token of the bridge, and the check of the OS user (bridge/peer.ts): /proc/net/tcp on Linux.
+          - name: Bridge port and token
+            run: bun run check-port
+          # The playground answers each request of the screen (docs/wiki/playground.md).
+          - name: Playground on the Mac
+            run: bunx playwright-core install --with-deps chromium && bun run check-playground mac
+          - name: Playground on the phone
+            run: bunx playwright-core install --with-deps chromium && bun run check-playground phone
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.repository || github.repository }}
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0 # version.ts counts the commits after the last commit of version 1
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11 # the Bun of the Mac that wrote bun.lock
+      - run: bun install --frozen-lockfile
+      - run: ${{ matrix.run }}
+
+  # The one result that the ruleset of dev asks for. Keep its name: with no check named "check", no pull request merges.
+  # It also fails when a job above was skipped or stopped.
+  check:
+    if: always()
+    needs: [quick, slow]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test "$RESULTS" = "success success"
+        env:
+          RESULTS: ${{ needs.quick.result }} ${{ needs.slow.result }}

@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 
 // bridge.ts and link.ts need a page, so the test gives stand-ins.
-mock.module("./bridge", () => ({ bridgeFetch: () => {}, isPaired: () => false, phone: false, setPush: () => {} }));
+mock.module("./bridge", () => ({ bridgeFetch: () => {}, isPaired: () => false, loadSoundPacks: async () => {}, phone: false, setPush: () => {} }));
 mock.module("./link", () => ({ loadPairing: () => {}, loadPairings: () => {}, pickMac: () => {}, switchPairing: () => {} }));
 const { takeUi } = await import("./phone-config");
 
