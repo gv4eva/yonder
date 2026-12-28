@@ -106,6 +106,14 @@ const json = async (path: string, init?: RequestInit) => {
 };
 const q = encodeURIComponent;
 const icons = new Map<string, Promise<string>>();
+// The bytes of a file as a data URL, for a page in a frame, which has no network to load the file itself.
+const dataURL = (blob: Blob) =>
+  new Promise<string>((ok, no) =>
+    Object.assign(new FileReader(), {
+      onload: (e: ProgressEvent<FileReader>) => ok(String(e.target?.result ?? "")),
+      onerror: () => no(new Error("The file did not load.")),
+    }).readAsDataURL(blob),
+  );
 // The fetch of the computer of an agent: the bridge of this computer, or the link of another computer (`link.fetch` of
 // LinkOf in App.tsx), so the chat of an agent on another Mac comes from that Mac.
 type Via = typeof bridgeFetch;
@@ -204,6 +212,14 @@ export const yonder = {
   // The attachments of the composer: the bridge keeps each one in a file for the agent. Each gives the answer of the
   // bridge, with the `path` of the file, or the reason as text when it fails.
   media: {
+    // A picture of a conversation as a data URL, so a page in a frame, which has no network, shows it with an <img>.
+    // The bridge serves only the files that a conversation shows (bridge/media.ts), so a path that no chat names fails:
+    // a screen falls back to the path as text.
+    get: (src: string) =>
+      bridgeFetch(`/media?path=${q(src)}`).then(async (r) => {
+        if (!r.ok) throw new Error(`The bridge shows no picture at ${src}.`);
+        return dataURL(await r.blob());
+      }),
     // An image pasted during a restart of the bridge goes again (Sentry YONDER-18). A second copy of the file does no harm.
     image: (file: File) => onceMore(() => bridgeFetch("/image", { method: "POST", headers: { "content-type": file.type }, body: file })),
     // A video goes in parts with the same `id`. The last part (`end`) gives the path, the seconds and the thumb.
@@ -283,7 +299,7 @@ export const yonder = {
           path,
           bridgeFetch(`/favicon?path=${q(path)}`)
             .then((r) => (r.ok ? r.blob() : undefined))
-            .then((b) => (b ? new Promise<string>((ok) => Object.assign(new FileReader(), { onload: (e: ProgressEvent<FileReader>) => ok(String(e.target?.result ?? "")) }).readAsDataURL(b)) : ""))
+            .then((b) => (b ? dataURL(b) : ""))
             .catch(() => (icons.delete(path), "")),
         );
       return icons.get(path)!;

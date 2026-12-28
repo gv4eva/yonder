@@ -2,15 +2,16 @@
 // and names each one by its URL or by the full path of its file.
 // Check this file with `bun bridge/media.ts`.
 import type { BunFile } from "bun";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 
 // `v` is the time of the last change of a local file. The app loads the file again when it changes, because the app
 // keeps each file by its URL, and an agent can write a new picture to the same path.
 // A "page" is an artifact of the Canvas (bridge/canvas.ts): an HTML file that the app shows in a sandboxed frame.
 // A "pdf" shows as a card, and a tap opens it in Quick Look on the iPhone.
-export type Media = { src: string; kind: "image" | "video" | "audio" | "pdf" | "page"; v?: number };
+// `own`: a picture that belongs to the chat (ofChat).
+export type Media = { src: string; kind: "image" | "video" | "audio" | "pdf" | "page"; v?: number; own?: true };
 
 const KINDS: [RegExp, Media["kind"]][] = [
   [/\.(png|jpe?g|gif|webp|avif|svg)$/i, "image"],
@@ -75,6 +76,22 @@ export function findMedia(text: string, tool = false): Media[] {
     }
   }
   return [...out.values()];
+}
+
+// True for a picture that belongs to the chat of an agent, which a screen of the user can show (docs/wiki/screens.md): a
+// file of this computer that is new since the agent started (`since`), in a turn of the agent, or a picture that the user
+// attached (`attachments` is their folder), in a turn of the user. A chat can name each other file too, and there the
+// name is only text. The rule looks at the file behind a link.
+export function ofChat(m: Media, who: string, since: number, attachments: string) {
+  if (m.kind !== "image" || !isAbsolute(m.src)) return false;
+  try {
+    const file = realpathSync(m.src);
+    if (who === "user") return dirname(file) === realpathSync(attachments);
+    const { birthtimeMs, mtimeMs } = statSync(file);
+    return Math.max(birthtimeMs, mtimeMs) >= since;
+  } catch {
+    return false;
+  }
 }
 
 // A path outside backticks ends at a space, so the link of `~/Movies/Sundial Studio/dial.mp4` in the chat is

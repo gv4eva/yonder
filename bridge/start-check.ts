@@ -4,12 +4,13 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { createHmac } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SAMPLES } from "./ui";
 import { make } from "./link";
 import { marketList } from "./fixtures/marketplace";
+import { pictures as pagePictures } from "../src/page-pictures";
 import { hermesProfiles } from "./profiles";
 import { type Entries, keepLocal } from "./sync";
 
@@ -67,9 +68,10 @@ mkdirSync(LINKS);
 const LINK_KEY = "ab".repeat(32);
 writeFileSync(join(home, `.config/yonder-${PORT}`, "config.json"), JSON.stringify({ sumUp: false, textUp: false, trustedLinkSources: [{ id: "site.example", key: LINK_KEY, folder: LINKS }], profiles: [{ id: "p-agy", name: "Antigravity Work", cli: "antigravity", flags: "--sandbox" }, { id: "p2", name: "Second", cli: "claude", own: true }] }));
 const SESSION = "00000000-0000-4000-8000-000000000009";
+const STARTED = Date.now() + 60_000; // Agent 7 starts after each file that the check writes, so a new picture gets a later time.
 // Agents 7 and 8 ran and waited before a restart of the computer (updatedAt 1).
 const before = (id: string, status: string) => ({ id, num: Number(id[1]), sessionId: `00000000-0000-4000-8000-00000000000${id[1]}`, name: id, project: "long", path: LONG, task: id, status, activity: "", result: "", unread: false, startedAt: 1, updatedAt: 1 });
-writeFileSync(join(home, `.config/yonder-${PORT}`, "state.json"), JSON.stringify({ latest: { opus: "claude-opus-99-1", haiku: "claude-haiku-3-5" }, workers: [{ id: "w9", startId: "new17000000000001", num: 9, sessionId: SESSION, name: "Long", project: "long", path: LONG, task: "Long", status: "done", activity: "", result: "", unread: false, startedAt: 1, updatedAt: 1 }, before("w7", "running"), { ...before("w8", "waiting"), keyed: true }, { ...before("w6", "done"), cli: "antigravity", profile: "p-agy", task: "t".repeat(500), result: "r".repeat(500) }, { ...before("w5", "running"), schedule: "s5" }, { ...before("w4", "done"), kind: "terminal" }], schedules: [{ id: "s5", name: "Run", project: LONG, task: "w5", next: Date.now() + 86_400_000, createdAt: 1, every: 24, retries: 0 }] }));
+writeFileSync(join(home, `.config/yonder-${PORT}`, "state.json"), JSON.stringify({ latest: { opus: "claude-opus-99-1", haiku: "claude-haiku-3-5" }, workers: [{ id: "w9", startId: "new17000000000001", num: 9, sessionId: SESSION, name: "Long", project: "long", path: LONG, task: "Long", status: "done", activity: "", result: "", unread: false, startedAt: 1, updatedAt: 1 }, { ...before("w7", "running"), createdAt: STARTED }, { ...before("w8", "waiting"), keyed: true }, { ...before("w6", "done"), cli: "antigravity", profile: "p-agy", task: "t".repeat(500), result: "r".repeat(500) }, { ...before("w5", "running"), schedule: "s5" }, { ...before("w4", "done"), kind: "terminal" }], schedules: [{ id: "s5", name: "Run", project: LONG, task: "w5", next: Date.now() + 86_400_000, createdAt: 1, every: 24, retries: 0 }] }));
 // The log of the runs that ended well (RUNS_LOG): one line of the schedule s5, and one of a schedule that is gone.
 writeFileSync(join(home, `.config/yonder-${PORT}`, "schedule-runs.jsonl"), [{ at: 2, schedule: "s5", name: "Run", agent: 5, tries: 0, result: "Posted." }, { at: 3, schedule: "gone", name: "Gone", tries: 1, result: "Done." }].map((r) => JSON.stringify(r) + "\n").join(""));
 // Agent 5, a run of a schedule with no retries, died in the middle of its turn.
@@ -759,6 +761,31 @@ try {
   assert(known.isError && knownText.includes("is not a 1Password reference"), "use_secret finds an agent by its ID before the session started");
   await born.close();
   await client.close();
+
+  // The pictures of a chat for an own screen (ofChat in bridge/media.ts, src/page-pictures.ts).
+  {
+    const file = (name: string, made: boolean) => {
+      const path = join(home, name);
+      writeFileSync(path, name);
+      if (made) utimesSync(path, new Date(STARTED + 1000), new Date(STARTED + 1000));
+      return path;
+    };
+    const [made, old, asked, pdf] = [file("made.png", true), file("old.png", false), file("asked.png", true), file("made.pdf", true)];
+    const [link, attached, web] = [join(home, "link.png"), join(pictures, "new.png"), "https://example.com/a.png"];
+    symlinkSync(old, link);
+    const user = (content: string) => ({ type: "user", message: { role: "user", content } });
+    const agent = (text: string) => ({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text }] } });
+    const session = "00000000-0000-4000-8000-000000000007";
+    const turns = [user(`Show ${asked} and ${old}\n<images>\n${attached}\n</images>`), agent(`Made ${made}. Also ${old} ${link} ${pdf} ${web}`)];
+    writeFileSync(join(longDir, `${session}.jsonl`), turns.map((e) => JSON.stringify({ ...e, sessionId: session, cwd: LONG }) + "\n").join(""));
+    const list = (await (await fetch(`http://127.0.0.1:${PORT}/conversation?worker=w7`)).json()) as { who: string; media?: { src: string }[] }[];
+    assert(list.flatMap((t) => t.media ?? []).length >= 6, "the default screen still gets each picture and file that a chat names");
+    const given = new Set<string>();
+    const shows = (who: string) => list.filter((t) => t.who === who).flatMap((t) => pagePictures(t.media, given)).map((m) => m.src).join();
+    assert(shows("assistant") === made, "a page gets a picture that the agent made, and no older picture, link, PDF or web address");
+    assert(shows("user") === attached, "a page gets a picture that the user attached, and no path that a message names");
+    assert([...given].sort().join() === [made, attached].sort().join(), "a page loads only the pictures that a chat gave it");
+  }
 
   // The profiles stay on the computer. This computer updated from a bridge that synced them, so its last sync has them.
   {
