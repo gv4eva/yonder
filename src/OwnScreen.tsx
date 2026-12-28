@@ -43,6 +43,9 @@ const SDK = `<script>(() => {
   });
   window.yonder = {
     ready: () => ask("ready"),
+    route: ROUTE_JSON,
+    context: Object.assign({}, CONTEXT_JSON || {}, { refresh: () => ask("context.refresh") }),
+    tab: { badge: (n) => ask("tab.badge", { n }) },
     mice,
     people: { list: () => ask("people.list"), scope: () => ask("people.scope"), setScope: (scope) => ask("people.setScope", { scope }) },
     chat: { get: (id) => ask("chat.get", { id }), subs: (id) => ask("chat.subs", { id }) },
@@ -152,7 +155,7 @@ const TOKENS = ["bg", "page", "panel", "hover", "text", "muted", "line", "accent
 
 // Each call of a page, to the same API as the default screen. `look` is the screen of the page, for its gates, and
 // `emit` sends an event to the page. `given` has the pictures of the chats that the page read, the only ones that it loads.
-type Ctx = { look: Look; id: string; given: Set<string>; emit: (event: string, value: unknown) => void };
+type Ctx = { look: Look; id: string; route: { id: string; screen: string; mode: string }; context: () => unknown; given: Set<string>; emit: (event: string, value: unknown) => void; badge: (n: number) => void };
 // The dictation of the page in front, as a promise, so a stop that comes before the microphone opens waits for it.
 let heard: Promise<Dictation> | undefined;
 // The loudness of a dictation or a call goes to the page as `level` events, 15 times a second, because a page has no
@@ -163,13 +166,18 @@ let open: Dictation | undefined;
 let calling = false;
 let meter: ReturnType<typeof setInterval> | undefined;
 const stopMeter = () => (clearInterval(meter), (meter = undefined));
-const watchLevel = (emit: Ctx["emit"]) => {
+let meterOf: Ctx["given"] | undefined; // The page that gets the loudness, as `hearer` for the dictation.
+const watchLevel = ({ emit, given }: Ctx) => {
+  if (meterOf !== given) stopMeter();
+  meterOf = given;
   meter ??= setInterval(() => {
     const live = open || calling;
     emit("level", open ? { mic: open.meter(), out: 0 } : calling ? yonder.call.levels() : { mic: 0, out: 0 });
     if (!live) stopMeter();
   }, 66);
 };
+// The page whose dictation runs. A page that goes away stops only its own: the next tab can already listen.
+let hearer: Ctx["given"] | undefined;
 const dropDictation = () => {
   open = undefined;
   heard?.then((d) => d.cancel(), () => {});
@@ -188,6 +196,8 @@ const gate = async (c: Ctx, ability: string) => {
 // The paths of the files that a page attached with yonder.attach: a list of strings, else none.
 const paths = (v: unknown) => (Array.isArray(v) ? v.filter((p): p is string => typeof p === "string").slice(0, 20) : []);
 const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> = {
+  "tab.badge": async (a, c) => (c.badge(Math.min(999, Math.max(0, Math.floor(Number(a.n) || 0)))), null),
+  "context.refresh": async (_, c) => c.context(),
   "mice.list": () => yonder.mice.list(),
   "people.list": () => yonder.people.list(),
   "people.scope": async () => yonder.people.scope(),
@@ -224,10 +234,11 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   // Speech to text: the words so far come as `dictation` events, and the stop gives the whole text.
   "dictation.start": async (_, c) => {
     dropDictation();
+    hearer = c.given;
     // A failed dictation stops its level too.
     const fail = (error: string) => (heard === p && (open = undefined), c.emit("dictation", { error }));
     const p = (heard = gate(c, "dictation").then(() => yonder.dictation.start((text) => c.emit("dictation", { text }), fail)));
-    p.then((d) => heard === p && ((open = d), watchLevel(c.emit)), () => {});
+    p.then((d) => heard === p && ((open = d), watchLevel(c)), () => {});
     return null;
   },
   "dictation.stop": async () => {
@@ -317,21 +328,30 @@ const tokens = () => {
   probe.remove();
   return `:root{${TOKENS.map((t) => [t, style.getPropertyValue(`--${t}`).trim()]).filter(([, v]) => v).map(([t, v]) => `--${t}:${v};`).join("")}--under:${under}px;color-scheme:${theme()}}`;
 };
+// A value of the shell as the JSON in the script of a page. `<` is escaped, so a name with "</script>" or "<!--" cannot
+// end the script that the page reads its route and its snapshot from.
+const json = (v: unknown) => JSON.stringify(v ?? null).replace(/</g, "\\u003c");
 const theme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
 const typing = (on: boolean) => void document.documentElement.toggleAttribute("data-frame-typing", on);
 
-export function OwnScreen({ id, look, mode }: { id: string; look: Look; mode: string }) {
+// `route`: the page shows in a tab of the bar (PageTab in src/App.tsx), not over the whole screen. Its failure before it is
+// ready goes to `onError`, and the number of its tab to `onBadge`. `context` gives the snapshot of src/api.ts.
+export function OwnScreen({ id, look, mode, route, context, onBadge, onError }: { id: string; look: Look; mode: string; route?: Ctx["route"]; context: () => unknown; onBadge?: (n: number) => void; onError?: (error: string) => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const ready = useRef(false);
   const post = (m: object) => frame.current?.contentWindow?.postMessage(m, "*");
-  const ctx = useRef<Ctx>({ id, look, given: new Set(), emit: () => {} });
-  ctx.current = { id, look, given: ctx.current.given, emit: (event, value) => post({ event, value }) };
+  const routeNow = route ?? { id, screen: id, mode: "full" };
+  const now = { id, look, route: routeNow, context, emit: (event: string, value: unknown) => post({ event, value }), badge: (n: number) => onBadge?.(n), fail: (error: string) => (onError ? onError(error) : void failed(id, error)) };
+  const ctx = useRef({ ...now, given: new Set<string>() });
+  ctx.current = { ...now, given: ctx.current.given };
   // The tokens of the look in use, the kit, and the SDK, so a page follows the theme and looks like Yonder.
   const doc = useMemo(() => {
+    // One pass with a function: the name of an agent can hold "$'" or the name of another value.
+    const values = { ICONS, WORD: { one: word.one, many: word.many, One: word.One, Many: word.Many, naming: word.naming }, ROUTE: routeNow, CONTEXT: ctx.current.context() };
     // The page knows the look with data-theme on its <html> and the tokens, and both change live (the effect below).
-    const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">${CSP}<script>document.documentElement.dataset.theme=${JSON.stringify(theme())}</script><style id="yonder-tokens">${tokens()}</style><style>${KIT_CSS}${byName() ? KIT_NAMED : ""}</style>${SDK.replace("ICONS_JSON", JSON.stringify(ICONS)).replace("WORD_JSON", JSON.stringify({ one: word.one, many: word.many, One: word.One, Many: word.Many, naming: word.naming }))}`;
+    const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">${CSP}<script>document.documentElement.dataset.theme=${JSON.stringify(theme())}</script><style id="yonder-tokens">${tokens()}</style><style>${KIT_CSS}${byName() ? KIT_NAMED : ""}</style>${SDK.replace(/(ICONS|WORD|ROUTE|CONTEXT)_JSON/g, (_, k: keyof typeof values) => json(values[k]))}`;
     return withHead(look.page ?? "", head);
-  }, [id, look.page]);
+  }, [id, look.page, routeNow.id, routeNow.screen]);
 
   useEffect(() => {
     ready.current = false;
@@ -341,7 +361,7 @@ export function OwnScreen({ id, look, mode }: { id: string; look: Look; mode: st
       const { id: reply, op, args } = e.data as { id?: number; op: string; args?: Record<string, any> };
       if (op === "error") {
         console.error(`screen ${id}: ${args?.error}`);
-        if (!ready.current) void failed(id, String(args?.error ?? "error"));
+        if (!ready.current) ctx.current.fail(String(args?.error ?? "error"));
         return;
       }
       if (op === "ready") return (ready.current = true), post({ reply, value: null });
@@ -360,13 +380,13 @@ export function OwnScreen({ id, look, mode }: { id: string; look: Look; mode: st
     const offMice = yonder.mice.on((value) => post({ event: "mice", value }));
     // A call takes the microphone from a dictation, and its loudness goes to the page, also for a call that was on
     // before the page opened.
-    const hear = (call: CallState) => void ((calling = call.phase !== "idle") && watchLevel(ctx.current.emit));
+    const hear = (call: CallState) => void ((calling = call.phase !== "idle") && watchLevel(ctx.current));
     const offCall = yonder.call.on((value) => (post({ event: "call", value }), hear(value), calling && dropDictation()));
     void yonder.call.state().then(hear);
     const offProject = yonder.projects.on((value) => post({ event: "project", value }));
-    const timer = setTimeout(() => ready.current || void failed(id, "The page did not call yonder.ready() in 5 seconds."), 5000);
+    const timer = setTimeout(() => ready.current || ctx.current.fail("The page did not call yonder.ready() in 5 seconds."), 5000);
     // A page that goes away with the keyboard open leaves no typing behind for the default screen.
-    return () => (removeEventListener("message", onMessage), offMice(), offCall(), offProject(), clearTimeout(timer), dropDictation(), stopMeter(), typing(false));
+    return () => (removeEventListener("message", onMessage), offMice(), offCall(), offProject(), clearTimeout(timer), hearer === ctx.current.given && dropDictation(), meterOf === ctx.current.given && stopMeter(), typing(false));
   }, [id, doc]);
 
   // A switch of light and dark, and a new accent of the Color row (applyAccent in src/Settings.tsx), reach the page with
@@ -381,6 +401,6 @@ export function OwnScreen({ id, look, mode }: { id: string; look: Look; mode: st
     return () => (cancelAnimationFrame(f), removeEventListener("accent", send), keyboard.disconnect());
   }, [mode]);
 
-  return <iframe ref={frame} className="own-screen" title={look.name} sandbox="allow-scripts" srcDoc={doc} />;
+  return <iframe ref={frame} className={route ? "page-tab" : "own-screen"} title={look.name} sandbox="allow-scripts" srcDoc={doc} />;
 }
 

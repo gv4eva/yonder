@@ -6642,6 +6642,25 @@ html[data-closing] .own-screen {
 html:has(.own-screen) .keep-bar {
   bottom: calc(var(--under, 0px) + 16px);
 }
+/* A tab that shows a page (src/App.tsx, docs/wiki/screens.md): the page fills the content area, under the tab bar and
+   over the list of the tab. The page draws its own content; the shell keeps the tab bar and the title bar. */
+.page-tab {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--bg);
+}
+/* The reason of a page that did not start can be long, such as an error of its script. */
+.page-error {
+  overflow-wrap: anywhere;
+}
+.empty-state:has(.page-error) button {
+  display: block;
+  margin: 12px auto 0;
+  pointer-events: auto; /* An empty state takes no taps. */
+}
 /* The bar of a preview sits in a place of its own, so no part of the screen shows half under it: an own screen ends
    above the bar, and the round buttons over the tab bar hide while the bar shows. */
 html:has(.keep-bar) .own-screen {

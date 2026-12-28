@@ -301,6 +301,7 @@ export async function startFront(render: () => void) {
     localStorage.removeItem("front");
     localStorage.removeItem("frontTry");
     localStorage.setItem("clearLook", "1");
+    localStorage.removeItem("ui"); // Now, not after the sync: a page that hangs would stop the app before it.
   }
   let bundle = phone ? saved() : undefined;
   // A bundle that did not show the app last time goes away, so a broken build cannot lock the phone out. The last good

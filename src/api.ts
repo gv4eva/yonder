@@ -67,6 +67,34 @@ export type Mouse = ReturnType<typeof slim>;
 const mice = () => host.workers().filter((w) => w.status !== "closed" && !w.parent).map(slim);
 const closedMice = () => host.workers().filter((w) => w.status === "closed" && !w.parent).map(slim);
 
+// The questions that wait for the user: a tool to allow, and the approvals of the Canvas.
+const waiting = () =>
+  host.workers().flatMap((w) => (w.ask ? [{ id: w.ask.id, kind: w.ask.kind ?? "permission", mouse: w.num, title: w.ask.title ?? w.ask.text, rows: w.ask.rows ?? [], faceId: !!w.ask.faceId }] : []));
+// The Claude Code usage of the week and of the 5-hour session, in percent, as the title bar shows it.
+type Limits = { name: string; percent: number; resets_at: string | null }[];
+type RawUsage = { limits?: Limits; plan?: { limits?: Limits } };
+const usageOf = (u: RawUsage) => {
+  const limits = u.plan ? u.plan.limits : u.limits;
+  const find = (re: RegExp) => limits?.find((l) => re.test(l.name));
+  return { week: find(/^Week/i)?.percent, session: find(/session|5.hour/i)?.percent, limits: limits ?? [] };
+};
+// What a page gets at its first paint (`yonder.context`, src/OwnScreen.tsx): the values that its own calls give, with no
+// wait. So a new field here is one that a page can already read with a call.
+export const snapshot = (x: { projects: Project[]; usage: RawUsage; environment: { name: string; current: boolean }[]; counts: Record<string, number>; theme: string; phone: boolean }) => ({
+  workers: mice(),
+  closed: closedMice(),
+  projects: x.projects,
+  approvals: waiting(),
+  usage: usageOf(x.usage),
+  people: { people: team.people, me: team.me },
+  environment: x.environment,
+  call: host.call(),
+  theme: { mode: x.theme },
+  device: { phone: x.phone, mac: !x.phone },
+  counts: x.counts,
+  at: Date.now(),
+});
+
 // An app as `yonder.apps` gives it to a page. An icon of the app that the user picked goes as SVG markup, as a drawn icon.
 const iconOf = (icon?: string) =>
   icon && Object.hasOwn(PATHS, icon)
@@ -370,17 +398,11 @@ export const yonder = {
     claude: (fresh = "") => bridgeFetch(`/claude-usage${fresh}`).then((r) => r.json()),
     grok: (fresh = "") => bridgeFetch(`/grok-usage${fresh}`).then((r) => r.json()),
     // The Claude Code usage of the week and of the 5-hour session, in percent, as the title bar shows it.
-    get: async () => {
-      const u = (await json("/claude-usage")) as { limits?: { name: string; percent: number; resets_at: string | null }[]; plan?: { limits?: { name: string; percent: number; resets_at: string | null }[] } };
-      const limits = u.plan ? u.plan.limits : u.limits;
-      const find = (re: RegExp) => limits?.find((l) => re.test(l.name));
-      return { week: find(/^Week/i)?.percent, session: find(/session|5.hour/i)?.percent, limits: limits ?? [] };
-    },
+    get: async () => usageOf((await json("/claude-usage")) as RawUsage),
   },
   approvals: {
     // The questions that wait for the user: a tool to allow, and the approvals of the Canvas.
-    list: async () =>
-      host.workers().flatMap((w) => (w.ask ? [{ id: w.ask.id, kind: w.ask.kind ?? "permission", mouse: w.num, title: w.ask.title ?? w.ask.text, rows: w.ask.rows ?? [], faceId: !!w.ask.faceId }] : [])),
+    list: async () => waiting(),
     // The answer of a sheet of the default screen, which asked for Face ID itself (src/Canvas.tsx). The bridge answers
     // { ok, error }: a yes that it refuses has the reason in `error`.
     reply: (id: string, allow: boolean, extra: { value?: string; choice?: string } = {}) => bridgeFetch("/permission", post({ id, allow, ...extra })).then((r) => r.json()),

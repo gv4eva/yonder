@@ -19,7 +19,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { chromium, webkit, type BrowserType, type Frame, type Page } from "playwright-core";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { APPROVAL, APPROVAL_AGENT, CHAT_AGENT, tryAgents, writeMock } from "./fixtures/themes-mock";
@@ -51,6 +51,31 @@ const MARK = crypto.randomUUID();
 process.env.YONDER_RELAY_MARK = MARK; // Before relay.ts loads.
 process.env.YONDER_PORT = String(PORT); // relay.ts takes the mark only with a test port.
 const bin = writeMock(HOME, CONFIG, join(TMP, "projects"));
+
+// The themes of the routes (section 4): a folder of the bridge (bridge/ui.ts), because a theme of the check is not a
+// sample of themes/. The first gives its own order and names, two tabs of the agents, and a tab whose screen has a
+// name that no screen can have. The second has no route of a view, so the bar of the default screen shows.
+const ROUTE_THEME = "route-test";
+const UNKNOWN_THEME = "route-unknown";
+for (const [name, theme] of [
+  [
+    ROUTE_THEME,
+    {
+      name: "Route test",
+      tabs: [
+        { id: "work", screen: "agents", title: "At work" },
+        { id: "all", screen: "agents", title: "Everything" },
+        { id: "finished", screen: "completed", title: "Finished" },
+        { id: "bin", screen: "closed", title: "Bin" },
+        { id: "ghost", screen: "no/where", title: "Ghost" },
+      ],
+    },
+  ],
+  [UNKNOWN_THEME, { name: "Unknown views", tabs: [{ id: "ghost", screen: "no/where" }] }],
+] as const) {
+  mkdirSync(join(CONFIG, "themes", name), { recursive: true });
+  writeFileSync(join(CONFIG, "themes", name, "theme.json"), JSON.stringify(theme, null, 2) + "\n");
+}
 
 // The samples in the order of the gallery (src/look.ts), and the ones that give each agent a picture. For each of
 // those: the pick of the edit sheet to tap, a test of a saved shape, and a test of the shape after that pick.
@@ -495,6 +520,63 @@ async function flows(page: Page, theme: string, engine: string) {
   await page.close();
 }
 
+// 4. The tab bar as routes (src/routes.ts): a theme of the user gives the order and the names of the tabs, and two of its
+// tabs show one view. A tab of a view that Yonder does not have goes, and a theme with no route left keeps the bar of the
+// default screen.
+async function routes(page: Page, engine: string) {
+  const at = `${engine} (the tabs as routes)`;
+  const phone = () => {
+    try {
+      return JSON.parse(readFileSync(join(CONFIG, "phone.json"), "utf8")) as { ui?: string };
+    } catch {
+      return {};
+    }
+  };
+  // A pick of a screen of the user, as App.use does with a sample (src/look.ts): the bridge keeps it, and a load of the
+  // page takes it from there.
+  const use = async (name: string) => {
+    await page.evaluate(async (n) => {
+      const L = await (window as any).load("/src/look.ts");
+      await L.pickScreen(n);
+    }, name);
+    for (let t = Date.now(); (phone().ui ?? "") !== name && Date.now() - t < 30_000; ) await Bun.sleep(200);
+    await page.reload();
+    await page.waitForSelector(".tablist [role=tab]");
+    // The bar counts the agents of its view, so the check waits for the list of the first tab.
+    await page.waitForSelector(".panel:not([hidden]) .worker.row");
+    await page.waitForTimeout(900);
+  };
+  // The tabs of the bar, as "3 At work", and the rows of the panel that shows, by the id of their agent.
+  const bar = () => page.evaluate(() => [...document.querySelectorAll(".tablist [role=tab]")].map((t) => (t.textContent ?? "").trim()));
+  const rows = () => page.evaluate(() => [...document.querySelectorAll(".panel:not([hidden]) .worker.row")].map((r) => r.getAttribute("data-id") ?? ""));
+  const pick = async (title: string) => {
+    await page.evaluate((t: string) => {
+      const tab = [...document.querySelectorAll<HTMLElement>(".tablist [role=tab]")].find((x) => (x.textContent ?? "").trim().replace(/^\d+\s+/, "") === t);
+      tab?.click();
+    }, title);
+    await page.waitForTimeout(600);
+  };
+
+  await use(ROUTE_THEME);
+  await page.screenshot({ path: join(SHOTS, `${engine}-routes.png`) });
+  const tabs = (await bar()).join(" | ");
+  assert(tabs === "3 At work | 3 Everything | 4 Finished | Bin", `${at}: the bar follows the order and the names of the tabs of the theme, and a tab of a view that Yonder does not have is gone (${tabs})`);
+  const work = await rows();
+  await pick("Everything");
+  const all = await rows();
+  assert(work.length === 3 && all.join() === work.join(), `${at}: two tabs of the one view show the same rows (${work.length}, ${all.length})`);
+  await pick("Finished");
+  const finished = await rows();
+  assert(finished.length === 4 && !finished.some((id) => work.includes(id)), `${at}: the next tab shows the rows of its own view (${finished.length})`);
+  await pick("Bin");
+  assert((await rows()).length === 0, `${at}: the last tab of the theme has no rows`);
+
+  await use(UNKNOWN_THEME);
+  await page.screenshot({ path: join(SHOTS, `${engine}-routes-default.png`) });
+  const fallback = (await bar()).join(" | ");
+  assert(fallback === "3 Agents | 4 Done | Saved | Closed | Canvas | Search", `${at}: a theme with no route of a view keeps the bar of the default screen (${fallback})`);
+}
+
 try {
   // 3. The steps that start an agent or save a look, on the stand-in page: no bridge needed.
   for (const engine of ENGINES) {
@@ -590,6 +672,8 @@ try {
         await app.use(theme, "light");
         await app.check(theme, phone, ask);
       }
+    // 4. The tabs as routes, with a theme of the user.
+    if (process.env.ROUTES !== "0") await routes(page, engine.name());
     // The app in a browser has no native parts, so some calls fail: the errors are for a look, not a fail.
     if (errors.length) console.log(`${engine.name()}: errors of the page: ${[...new Set(errors)].slice(0, 6).join(" | ")}`);
     await context.close();

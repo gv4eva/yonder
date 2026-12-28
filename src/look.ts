@@ -11,6 +11,10 @@ import { swap } from "./names";
 import { THEMES } from "../themes";
 import type { Entry } from "../bridge/marketplace";
 import { readOrb, type OrbValues } from "./orbs";
+import { isView, routesOf, tabFor, type Route, type Screen } from "./routes";
+
+// The tab bar of the default screen, and the shape of a route of it (src/routes.ts).
+export { DEFAULT_ROUTES, type Route, type Screen } from "./routes";
 
 export type Look = {
   name: string;
@@ -20,7 +24,9 @@ export type Look = {
   theme?: string;
   look?: { light?: Record<string, string>; dark?: Record<string, string>; radius?: number; font?: string; density?: string; glass?: string; bubbles?: boolean; rows?: string; icons?: string; rail?: string };
   talk?: string;
-  tabs?: { id: string; title?: string; icon?: string }[];
+  // The tabs of the bar, as routes to a built-in view (src/routes.ts). An older theme gives only `id`.
+  tabs?: { id: string; screen?: string; title?: string; icon?: string }[];
+  chrome?: "native" | "page";
   copy?: Record<string, string>;
   page?: string;
   tools?: string[];
@@ -62,8 +68,12 @@ export const onLook = (f: () => void) => (listeners.add(f), () => void listeners
 // The look on the screen now: the preview, else the screen in use.
 export const shown = () => trying ?? using;
 export const lookId = () => using.id;
-// A theme other than the default draws its own controls: no native control of iOS and no alert of the system.
-export const themed = () => shown().id.split("@")[0] !== DEFAULT;
+// Whether the page draws its own controls, with no native tab bar, buttons, switches or menus of iOS (src/chrome.ts):
+// docs/wiki/screens.md. An own screen covers the whole shell, so it always draws its own. A style draws its own too,
+// unless it asks for the native ones with `chrome: "native"`, so a style of before the key keeps what it had. The screen
+// of Yonder is native.
+export const themedOf = (id: string, look?: Look) => id.split("@")[0] !== DEFAULT && (look?.kind === "screen" || look?.chrome !== "native");
+export const themed = () => themedOf(shown().id, shown().look);
 export const previewing = () => trying?.id;
 export function useLook() {
   const [, render] = useState(0);
@@ -82,18 +92,18 @@ export const copy = (key: string, fallback: string) => {
   const v = shown().look.copy?.[key];
   return typeof v === "string" && v.trim() ? swap(v.slice(0, 40)) : fallback;
 };
-// The tabs of the bar: with `tabs`, only the listed tabs show, in that order, with their titles. A tab of the Canvas or
-// a pinned page is not a value of a style.
-export const tabsOf = (ids: string[]) => {
-  const list = shown().look.tabs;
-  if (!Array.isArray(list) || !list.length) return ids;
-  const known = list.map((t) => t?.id).filter((id) => ids.includes(id));
-  return known.length ? known : ids;
-};
-export const tabTitle = (id: string, fallback: string) => {
-  const t = shown().look.tabs?.find?.((t) => t?.id === id);
-  return typeof t?.title === "string" && t.title.trim() ? swap(t.title.slice(0, 20)) : fallback;
-};
+// The routes of the bar of the screen now: each tab shows one built-in view, in the order of the theme, with its names
+// (src/routes.ts). With no `tabs`, they are the tabs of the default screen.
+// An own screen covers the bar, so its tabs do not count, and no page of a tab runs under it.
+export const routes = (): Route[] => routesOf(shown().look.kind === "screen" ? undefined : shown().look.tabs);
+export const tabOfScreen = (screen: Screen) => tabFor(routes(), screen);
+// The ids of the tabs of the bar, in their order.
+export const tabIds = () => routes().map((r) => r.id);
+// The view that a tab shows, else nothing for the list of workspaces, the calls and the New agent view.
+export const screenOfTab = (id: string): Screen | undefined => routes().filter(isView).find((r) => r.id === id)?.screen;
+// The name of a tab: the title of the theme, with the word of the user for an agent, else the name of its view.
+export const tabTitle = (route: Route, fallback: string) =>
+  typeof route.title === "string" && route.title.trim() ? swap(route.title.slice(0, 20)) : fallback;
 
 // The CSS of a look: its tokens over the light and the dark tokens of src/app.css, and its font. :root:root wins over
 // [data-theme="dark"] and over a stylesheet that loads later (the live CSS of src/front.ts).
@@ -156,19 +166,30 @@ const olderCopy = (id: string): { id: string; look: Look } | undefined => {
   const look = old && cached(old);
   return old && look ? { id: old, look } : undefined;
 };
-async function fetchLook(id: string): Promise<Look | undefined> {
+// `null`: no answer of the computer. `undefined`: it has no such screen.
+async function fetchLook(id: string, copies = (_look: Look) => true): Promise<Look | undefined | null> {
   const [name, n] = id.split("@");
-  const r = await bridgeFetch(`/ui?name=${encodeURIComponent(name)}${n ? `&n=${n}` : ""}`).catch(() => undefined);
-  if (!r?.ok) return undefined;
+  const r = await bridgeFetch(`/ui?name=${encodeURIComponent(name)}${n ? `&n=${n}` : ""}`).catch(() => null);
+  if (!r?.ok) return r && undefined;
   // A page larger than 500 KB comes gzipped (/ui in bridge/main.ts), because the relay sends one frame of 1 MiB. The
   // first two bytes of gzip tell it, as a header does not always pass the relay.
   const bytes = new Uint8Array(await r.arrayBuffer());
   const zip = bytes[0] === 0x1f && bytes[1] === 0x8b;
   const look = JSON.parse(zip ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text() : new TextDecoder().decode(bytes)) as Look;
-  keep(id, look);
+  if (copies(look)) keep(id, look);
   return look;
 }
-const resolve = (id: string) => SAMPLES[id] ?? cached(id);
+const resolve = (id: string) => (Object.hasOwn(SAMPLES, id) ? SAMPLES[id] : cached(id));
+// The screen that a page tab shows (PageTab in src/App.tsx): its copy at once, and the one of the bridge after it.
+// shortcut: only a page of 200 KB or less keeps a copy, because localStorage holds about 5 MB for all of the app, and a
+// theme can have 8 page tabs; use IndexedDB when larger pages must show with no wait.
+export const pageCopy = (name: string) => resolve(name);
+export async function loadPage(name: string) {
+  if (Object.hasOwn(SAMPLES, name)) return SAMPLES[name];
+  const look = await fetchLook(name, (l) => (l.page?.length ?? 0) <= 200_000);
+  if (look === undefined) store.set(`look:${name}`, null);
+  return look;
+}
 // The screen in use from localStorage at the start, before the first render: a theme then never shows the native tab
 // bar, buttons and switches of the default screen for a moment.
 // The bridge imports this file too, where there is no page.

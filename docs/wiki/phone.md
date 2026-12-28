@@ -103,6 +103,22 @@ through a relay, with QR pairing and end-to-end encryption. The code: `src/link.
 - **Each native button has its own small hosting view.** A hosting view takes the touches of its whole area.
 - **The page keeps its own controls in place, hidden (`data-native-on`).** So the layout does not move, and an older
   iOS, an older app and Android show them.
+- **A page tab keeps the native tab bar.** The shell draws the tab bar and the page fills the content area, so the
+  native chrome follows the shell's `.tablist` and a page tab needs no native control of its own.
+- **The native chrome follows the shell, not the id of the screen (`chrome` in `src/look.ts`).** The screen of Yonder has
+  the tab bar, the buttons, the switches, the menus, the alerts and the attach sheet of iOS. A style that sets
+  `"chrome": "native"` has them too, with the routes, the counts, the badge and the accent of the style; a style with no
+  `chrome`, with `"page"`, and an own screen draw all their controls themselves, as every theme did before the key. A
+  value that is not valid keeps the controls of the page.
+- **A style with `chrome: "native"` and the glass off keeps the flat bar and the flat buttons of the page.** `flat` in
+  `src/chrome.ts` sends no bar and no button then, and the page takes no place of the bar of iOS, so its flat bar goes
+  edge to edge. Only the switches are those of iOS: a switch of iOS is not glass.
+- **A full-screen own screen still hides the native chrome.** It covers the whole screen, and `.own-screen` is one of the
+  `SCREENS` of `src/chrome.ts`, so the bar and the buttons hide under it. A page in a tab (`.page-tab`) is not one of
+  those screens, so the bar stays over it.
+- **`bridge/native-chrome-e2e.ts` checks the policy with a stub of Tauri.** It reads the state that the page sends to
+  `native_chrome` at 402 by 812, so a style with the key, a page in its bar, the glass off and an own screen are checked
+  with no phone. The bar itself is Swift: only the iPhone shows it, so that part waits for the migration.
 - **`native_chrome` returns a version, and the page sends a feature only to a version that has it.** The comment of
   `yonder_native_chrome` in `NativeChrome.swift` lists the versions. -1 means that the native side showed nothing.
 - **A native control cannot follow a view that moves.** It hides during a slide, a swipe back and a scroll, and the
