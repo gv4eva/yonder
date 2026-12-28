@@ -322,6 +322,9 @@ const tokens = () => {
   probe.remove();
   return `:root{${TOKENS.map((t) => [t, style.getPropertyValue(`--${t}`).trim()]).filter(([, v]) => v).map(([t, v]) => `--${t}:${v};`).join("")}--under:${under}px;color-scheme:${theme()}}`;
 };
+// A value of the shell as the JSON in the script of a page. `<` is escaped, so a name with "</script>" or "<!--" cannot
+// end the script that the page reads its route and its snapshot from.
+const json = (v: unknown) => JSON.stringify(v ?? null).replace(/</g, "\\u003c");
 const theme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
 const typing = (on: boolean) => void document.documentElement.toggleAttribute("data-frame-typing", on);
 
@@ -359,7 +362,7 @@ export function OwnScreen({
   // The tokens of the look in use, the kit, and the SDK, so a page follows the theme and looks like Yonder.
   const doc = useMemo(() => {
     // The page knows the look with data-theme on its <html> and the tokens, and both change live (the effect below).
-    const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">${CSP}<script>document.documentElement.dataset.theme=${JSON.stringify(theme())}</script><style id="yonder-tokens">${tokens()}</style><style>${KIT_CSS}${byName() ? KIT_NAMED : ""}</style>${SDK.replace("ICONS_JSON", JSON.stringify(ICONS)).replace("WORD_JSON", JSON.stringify({ one: word.one, many: word.many, One: word.One, Many: word.Many, naming: word.naming })).replace("ROUTE_JSON", JSON.stringify(first.current.route)).replace("CONTEXT_JSON", JSON.stringify(first.current.context ?? null))}`;
+    const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">${CSP}<script>document.documentElement.dataset.theme=${JSON.stringify(theme())}</script><style id="yonder-tokens">${tokens()}</style><style>${KIT_CSS}${byName() ? KIT_NAMED : ""}</style>${SDK.replace("ICONS_JSON", json(ICONS)).replace("WORD_JSON", json({ one: word.one, many: word.many, One: word.One, Many: word.Many, naming: word.naming })).replace("ROUTE_JSON", json(first.current.route)).replace("CONTEXT_JSON", json(first.current.context))}`;
     return withHead(look.page ?? "", head);
   }, [id, look.page, routeNow.id, routeNow.screen]);
 

@@ -28,7 +28,7 @@ process.env.YONDER_PORT = String(PORT); // relay.ts takes the mark only with a t
 // Three agents: two open, one closed.
 const now = Date.now();
 const MICE = [
-  [21, "Page tab", "yonder", "running"],
+  [21, "Page </script> tab", "yonder", "running"],
   [14, "Landing hero", "yonder-landing", "waiting"],
   [9, "October invoice", "time", "closed"],
 ] as const;
@@ -45,7 +45,8 @@ writeFileSync(
 writeFileSync(join(CONFIG, "config.json"), JSON.stringify({}));
 writeFileSync(join(CONFIG, "phone.json"), JSON.stringify({ ui: "pagetest" }));
 
-// The style: the first tab is a page, the second is the built-in Closed view.
+// The routes: two pages that work, one that throws, one that never calls ready, a screen that is not installed, and
+// the built-in Closed view.
 const THEMES = join(CONFIG, "themes");
 mkdirSync(join(THEMES, "pagetest"), { recursive: true });
 writeFileSync(
@@ -54,20 +55,49 @@ writeFileSync(
     name: "Page test",
     tabs: [
       { id: "inbox", screen: "pagetest-page", title: "Inbox", icon: "layers" },
-      { id: "closed", screen: "closed", title: "Archive" },
+      { id: "archive", screen: "closed", title: "Archive" },
+      { id: "broken", screen: "broken-page", title: "Broken" },
+      { id: "silent", screen: "silent-page", title: "Silent" },
+      { id: "missing", screen: "not-installed", title: "Missing" },
+      { id: "late", screen: "late-page", title: "Late" },
     ],
   }),
 );
-// The page: it reads its route and the snapshot, and sets a badge on its tab.
+// The page: it reads its route and the snapshot, sets a badge on its tab, and draws what it got, for the check.
 mkdirSync(join(THEMES, "pagetest-page"), { recursive: true });
 writeFileSync(join(THEMES, "pagetest-page", "theme.json"), JSON.stringify({ name: "Page test page", kind: "screen" }));
 writeFileSync(
   join(THEMES, "pagetest-page", "index.html"),
   `<!doctype html><meta charset="utf-8"><body style="font:16px system-ui;padding:24px"><div id="out">loading</div><script>
-  const draw = (ctx) => { document.getElementById("out").textContent = yonder.route.id + " " + yonder.route.screen + " " + yonder.route.mode + " " + ((ctx.workers || []).length); };
+  const draw = (ctx) => {
+    const state = { id: yonder.route.id, screen: yonder.route.screen, mode: yonder.route.mode, workers: (ctx.workers || []).length, keys: Object.keys(ctx || {}).sort(), people: (ctx.people || []).length, hasVersion: !!(ctx.version && ctx.version.build), at: typeof ctx.at };
+    document.getElementById("out").dataset.state = JSON.stringify(state);
+    document.getElementById("out").textContent = state.id + " " + state.screen + " " + state.mode + " " + state.workers;
+  };
   draw(yonder.context);
   yonder.tab.badge((yonder.context.workers || []).length);
   setTimeout(async () => { const ctx = await yonder.context.refresh(); draw(ctx); yonder.tab.badge((ctx.workers || []).length); }, 1500);
+  yonder.ready();
+  </script></body>`,
+);
+// A page that throws before it says it is ready: the error belongs to its tab.
+mkdirSync(join(THEMES, "broken-page"), { recursive: true });
+writeFileSync(join(THEMES, "broken-page", "theme.json"), JSON.stringify({ name: "Broken page", kind: "screen" }));
+writeFileSync(join(THEMES, "broken-page", "index.html"), `<!doctype html><meta charset="utf-8"><body><script>throw new Error("the test page fails");</script></body>`);
+// A page that draws and never calls ready: its tab says so after 5 seconds.
+mkdirSync(join(THEMES, "silent-page"), { recursive: true });
+writeFileSync(join(THEMES, "silent-page", "theme.json"), JSON.stringify({ name: "Silent page", kind: "screen" }));
+writeFileSync(join(THEMES, "silent-page", "index.html"), `<!doctype html><meta charset="utf-8"><body><div id="out">never ready</div></body>`);
+// A page opened after the agents load: it proves the name of an agent that closes a script tag reached it from the
+// snapshot. Without the escape of the snapshot, its own script would end at that name, and it could set no badge.
+mkdirSync(join(THEMES, "late-page"), { recursive: true });
+writeFileSync(join(THEMES, "late-page", "theme.json"), JSON.stringify({ name: "Late page", kind: "screen" }));
+writeFileSync(
+  join(THEMES, "late-page", "index.html"),
+  `<!doctype html><meta charset="utf-8"><body><div id="out">late</div><script>
+  const ok = (yonder.context.workers || []).some((w) => w.name.includes("<\\/script>"));
+  yonder.tab.badge(ok ? 7 : 99);
+  document.getElementById("out").textContent = ok ? "the name arrived" : "the name was lost";
   yonder.ready();
   </script></body>`,
 );
@@ -139,21 +169,55 @@ try {
   await cdp("Page.enable");
   await cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
   await cdp("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148" });
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 402, height: 874, deviceScaleFactor: 3, mobile: true });
+  // The phone at the size of the issue, with the notch and the home bar of the app.
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 402, height: 812, deviceScaleFactor: 3, mobile: true });
   await cdp("Emulation.setSafeAreaInsetsOverride", { insets: { top: 62, bottom: 34 } });
   await cdp("Page.navigate", { url: `http://localhost:${vitePort}/` });
   await until("document.readyState === 'complete'", "the page loads");
   await page(`(async () => { const L = await import('/src/link.ts'); await L.savePairing(await L.pair(${JSON.stringify(link)}, 'iPhone')); localStorage.setItem('theme', 'light'); return true })()`);
   await cdp("Page.reload");
   await until("document.readyState === 'complete' && !!document.querySelector('[role=tab]')", "the paired app shows");
-  await until("document.querySelector('.tablist')?.textContent.includes('Inbox')", "the Inbox tab shows");
-  await until("document.querySelector('.tablist')?.textContent.includes('Archive')", "the Archive tab shows");
+  // The tab bar is the route table, in its order: the page, the built-in view, two pages that fail, and a route to a
+  // screen that is not installed.
+  await until("document.querySelectorAll('.tablist [role=tab]').length === 6", "the tab bar shows the six routes");
+  for (const title of ["Inbox", "Archive", "Broken", "Silent", "Missing", "Late"]) await until(`document.querySelector('.tablist')?.textContent.includes(${JSON.stringify(title)})`, `the ${title} tab shows`);
   await until("!!document.querySelector('.page-tab')", "the page tab renders an iframe");
+  // The page reads its route (id, screen, mode) and the workers of the snapshot, and sets a badge on its tab.
   await until("document.querySelector('.tablist')?.textContent.includes('3 Inbox')", "the page reads its route and the snapshot, and sets a badge on its tab");
+  const spans = await page(`(() => { const r = document.querySelector('.page-tab').getBoundingClientRect(); const bar = document.querySelector('.tablist').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width), inner: innerHeight, wide: innerWidth, bar: Math.round(bar.height) }; })()`);
+  const srcdoc: string = await page("document.querySelector('.page-tab').srcdoc");
+  if (spans.width !== spans.wide) throw new Error(`FAIL: the page is ${spans.width} wide in a ${spans.wide} wide screen`);
+  if (spans.top < 0 || spans.bottom > spans.inner || spans.bottom <= spans.top) throw new Error(`FAIL: the page does not fill the content area: ${JSON.stringify(spans)}`);
+  if (spans.bar < 20) throw new Error(`FAIL: the tab bar is gone: ${JSON.stringify(spans)}`);
+  for (const key of ["workers", "closed", "projects", "approvals", "usage", "people", "environment", "call", "theme", "device", "counts", "version", "at"]) {
+    if (!srcdoc.includes(`"${key}"`)) throw new Error(`FAIL: the snapshot has no ${key}`);
+  }
+  console.log(`ok: the page fills the content area under the tab bar (${JSON.stringify(spans)})`);
   await shot("page-tab-phone.png");
+  // A built-in view beside the page keeps its own list.
   await click(".tablist [role=tab]", "Archive");
   await until("!!document.querySelector('.panel:not([hidden]) .list')", "the built-in Archive tab shows its list");
   await shot("archive-phone.png");
+  // A page that throws fails only its tab: an error card in it, and the bar and the other tabs still work.
+  await click(".tablist [role=tab]", "Broken");
+  await until("!!document.querySelector('.page-error')?.textContent.includes('the test page fails')", "a page that throws shows an error in its tab");
+  await until("document.querySelectorAll('.tablist [role=tab]').length === 6", "the tab bar stays after a failed page");
+  await click(".tablist [role=tab]", "Archive");
+  await until("!!document.querySelector('.panel:not([hidden]) .list')", "another tab works after a failed page");
+  await click(".tablist [role=tab]", "Inbox");
+  await until("document.querySelector('.tablist')?.textContent.includes('3 Inbox') && !!document.querySelector('.page-tab')", "the page tab works after a failed page");
+  // A page that never calls ready fails only its tab too, and the message names the call it missed.
+  await click(".tablist [role=tab]", "Silent");
+  await until("[...document.querySelectorAll('.page-error')].some((e) => e.textContent.includes('did not call yonder.ready()'))", "a page that never calls ready shows an error in its tab", 12_000);
+  await click(".tablist [role=tab]", "Inbox");
+  await until("document.querySelector('.tablist')?.textContent.includes('3 Inbox') && !!document.querySelector('.page-tab')", "the page tab works after a page without ready");
+  // A route to a screen that is not installed shows an error in its tab, and asks for no 5 seconds.
+  await click(".tablist [role=tab]", "Missing");
+  await until("[...document.querySelectorAll('.page-error')].some((e) => e.textContent.includes('is not installed'))", "a route to a screen that is not installed shows an error in its tab");
+  // A page that opens after the agents load reads the name of an agent that closes a script tag: the snapshot escapes it.
+  await click(".tablist [role=tab]", "Late");
+  await until("document.querySelector('.tablist')?.textContent.includes('7 Late')", "a page reads a name that closes a script tag from the snapshot");
+  // The Mac: the same page in the content area of a wide window.
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1000, height: 664, deviceScaleFactor: 2, mobile: false });
   await page("document.documentElement.removeAttribute('data-phone'); true");
   await click(".tablist [role=tab]", "Inbox");

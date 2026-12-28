@@ -28,7 +28,7 @@ shell already has, so it draws at once. A full-screen own screen gets the same c
 | Call | What it does |
 |---|---|
 | `yonder.route` | `{ id, screen, mode }`: the id of the tab, the screen it shows, and `"tab"` or `"full"`. |
-| `yonder.context` | The snapshot: `{ workers, closed, projects, approvals, theme, device, counts, at }`. `workers` are the full records of `yonder.mice.list()`, `closed` the closed agents, `projects` the workspaces, `approvals` the agents that wait on an answer, `theme` is `{ mode }`, `device` is `{ phone, mac }`, `counts` is the number of agents on each built-in tab, and `at` is the time of the snapshot. |
+| `yonder.context` | The snapshot: `{ workers, closed, projects, approvals, usage, people, environment, call, theme, device, counts, version, at }`. `workers` are the full records of `yonder.mice.list()`, `closed` the closed agents, `projects` the workspaces, `approvals` the agents that wait on an answer, `usage` is `{ claude, grok }`, `people` is `{ id, name }[]`, `environment` is `{ name, others }`, `call` is `{ phase, muted, since }`, `theme` is `{ mode }`, `device` is `{ phone, mac }`, `counts` is the number of agents on each built-in tab, `version` is `{ source, build }`, and `at` is the time the shell built the snapshot. The apps and the settings come from `yonder.apps.list()` and `yonder.settings.get()`. |
 | `yonder.context.refresh()` | The latest snapshot, after the page has drawn. |
 | `yonder.tab.badge(n)` | The badge on the tab of the page: a number, or `0` to clear it. In a full-screen own screen it does nothing. |
 

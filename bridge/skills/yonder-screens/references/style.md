@@ -84,7 +84,8 @@ word of the user.
 A page route shows an installed screen in the content area, under the tab
 bar. The page gets `yonder.route`, `yonder.context` and `yonder.tab.badge`
 (references/api.md). A page that fails shows an error in its tab, not the
-whole app.
+whole app. A page in a tab draws under the tab bar, as the lists do, so it
+pads its own bottom: `--under` is the home bar, and the bar adds its height.
 
 ## Example: a style
 
