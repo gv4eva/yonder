@@ -275,11 +275,14 @@ const LinkOf = createContext<Link>(HERE_LINK);
 // shortcut: a page that hangs later still needs a restart of the app; run the frame in a process of its own to stop that.
 const PAGE_START = "pageStart";
 function PageTab({ route, mode, context, onBadge }: { route: PageRoute; mode: string; context: () => unknown; onBadge: (n: number) => void }) {
-  const [look, setLook] = useState<Theme | undefined>(() => pageCopy(route.screen));
+  // A page that the theme carries comes with the look in use (docs/wiki/screens.md): nothing to ask the computer for.
+  const carried = route.page ? (shownLook().look.pages ?? {})[route.page] : undefined;
+  const [look, setLook] = useState<Theme | undefined>(() => (carried !== undefined ? { ...shownLook().look, page: carried } : pageCopy(route.screen)));
   const [error, setError] = useState(() => (localStorage.getItem(PAGE_START) === route.screen ? "It stopped the app the last time that it opened." : ""));
   const [missing, setMissing] = useState(""); // Why there is no page to show yet.
   const [tries, setTries] = useState(0);
   useEffect(() => {
+    if (carried !== undefined) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let live = true;
     // It asks again until it has the page: a start can come before the computer answers, and a screen can come later.
@@ -292,8 +295,8 @@ function PageTab({ route, mode, context, onBadge }: { route: PageRoute; mode: st
       });
     load();
     return () => ((live = false), clearTimeout(timer));
-  }, [route.screen, tries]);
-  const why = error || (look && look.kind !== "screen" ? `"${route.screen}" is a style, and a tab shows a screen.` : "");
+  }, [route.screen, tries, carried]);
+  const why = error || (look && look.kind !== "screen" && carried === undefined ? `"${route.screen}" is a style, and a tab shows a screen.` : "");
   const runs = !!look && !why;
   useEffect(() => {
     if (!runs) return;
@@ -313,7 +316,7 @@ function PageTab({ route, mode, context, onBadge }: { route: PageRoute; mode: st
       </Empty>
     );
   if (!look) return missing ? <Empty title="No page here"><span className="page-error">{missing}</span></Empty> : null;
-  return <OwnScreen key={tries} id={route.screen} look={look} mode={mode} route={{ id: route.id, screen: route.screen, mode: "tab" }} context={context} onBadge={onBadge} onError={setError} />;
+  return <OwnScreen key={tries} id={carried !== undefined ? shownLook().id : route.screen} look={look} mode={mode} route={{ id: route.id, screen: route.screen, mode: "tab" }} context={context} onBadge={onBadge} onError={setError} />;
 }
 
 export function App() {

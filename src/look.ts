@@ -29,6 +29,8 @@ export type Look = {
   chrome?: "native" | "page";
   copy?: Record<string, string>;
   page?: string;
+  // The pages that a theme carries (docs/wiki/screens.md), by name, as HTML. A tab names one with `page`.
+  pages?: Record<string, string>;
   tools?: string[];
   abilities?: string[];
   calls?: string[];

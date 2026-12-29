@@ -15,6 +15,10 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
 
 - **A style is data only (`themes/<name>/theme.json`).** So it cannot break the app: a value that is not valid keeps
   its default.
+- **A style carries its own pages.** A theme names them in `pages`, and the version keeps each one in a file of its
+  own, so a style shows its own page in a tab and the page is no theme of the Look list. A tab names one with `page`,
+  and that page has the grants of the theme. A page installed on its own stays a theme, and a tab names it with
+  `screen`. The list still shows a page that a style only names: leaving it out is a separate step.
 - **A screen draws its own controls unless it asks for the native ones (`themedOf` in `src/look.ts`).** A style that
   sets `"chrome": "native"` keeps the tab bar, the buttons, the switches, the menus, the alerts and the attach sheet of
   iOS, so a restyle of the default screen keeps the glass of the shell. Every other style draws them itself, in its own

@@ -11,7 +11,7 @@ import { lintScreen } from "./screen-lint";
 import { REACT_STARTER } from "./starter-react";
 import { AGENTS, PROJECTS, USAGE } from "../src/playground/data";
 
-export type Look = Record<string, unknown> & { name?: string; about?: string; kind?: string; page?: string; from?: string };
+export type Look = Record<string, unknown> & { name?: string; about?: string; kind?: string; page?: string; pages?: Record<string, string>; from?: string };
 type Meta = { note?: string; by?: string; bad?: boolean; error?: string };
 // `source`: the last change time and the hash of the folder that the last version came from, so a folder that did not
 // change makes no new version. `error`: why the last build failed.
@@ -91,6 +91,13 @@ export function read(root: string, name: string, n?: number): { n: number; look:
   if (!v) throw new Error(n ? `The screen ${name} has no version ${n}.` : all.length ? `Each version of ${name} failed.` : `There is no screen ${name}.`);
   const look = JSON.parse(readFileSync(join(dir, `${v.n}.json`), "utf8")) as Look;
   if (look.kind === "screen") look.page = existsSync(join(dir, `${v.n}.html`)) ? readFileSync(join(dir, `${v.n}.html`), "utf8") : "";
+  const pages = look.pages;
+  if (pages) {
+    for (const name of Object.keys(pages)) {
+      const file = join(dir, `${v.n}-${name}.html`);
+      pages[name] = existsSync(file) ? readFileSync(file, "utf8") : "";
+    }
+  }
   return { n: v.n, look };
 }
 
@@ -124,6 +131,9 @@ const withRoutes = (look: Look): Look => (look.tabs === undefined ? look : { ...
 
 const sized = (look: Look) => {
   if (typeof look.page === "string" && look.page.length > MAX_PAGE) throw new Error("The page is larger than 4 MB.");
+  for (const [name, page] of Object.entries(look.pages ?? {})) {
+    if (typeof page === "string" && page.length > MAX_PAGE) throw new Error(`The page "${name}" is larger than 4 MB.`);
+  }
   if (Bun.gzipSync(JSON.stringify(look)).length > MAX_ZIP) throw new Error("The page is larger than 1 MB when gzipped. Make the pictures and the scripts smaller.");
 };
 
@@ -134,9 +144,15 @@ export function save(root: string, name: string, look: Look, m: Meta = {}) {
   const dir = dirOf(root, name);
   mkdirSync(dir, { recursive: true });
   const n = (numbers(dir)[0] ?? 0) + 1;
-  const { page, ...data } = look;
+  const { page, pages, ...data } = look;
   sized(look);
   if (data.kind === "screen") writeFileSync(join(dir, `${n}.html`), typeof page === "string" ? page : "");
+  // The pages of a theme keep their own files, and the version keeps their names, so a list of the screens reads a
+  // small JSON and not a page for each theme.
+  if (pages && typeof pages === "object") {
+    data.pages = Object.fromEntries(Object.keys(pages).map((name) => [name, ""]));
+    for (const [name, html] of Object.entries(pages)) writeFileSync(join(dir, `${n}-${name}.html`), typeof html === "string" ? html : "");
+  }
   writeFileSync(join(dir, `${n}.json`), JSON.stringify(data, null, 2) + "\n");
   if (m.note || m.by) meta(dir, n, m);
   return n;
@@ -159,7 +175,7 @@ const sourceOf = (dir: string) => (existsSync(join(dir, "source")) ? join(dir, "
 export const MANIFESTS = ["theme.json", "screen.json"];
 const manifestOf = (dir: string) => [sourceOf(dir), dir].flatMap((d) => MANIFESTS.map((f) => join(d, f))).find((f) => existsSync(f));
 // The files that the bridge writes, and the folders of a build, are not changes of the source.
-const OWN = /^(\d+\.(json|html|src\.json)|state\.json|build\.log|CLAUDE\.md)$/;
+const OWN = /^(\d+\.(json|html|src\.json)|\d+-[a-z0-9-]+\.html|state\.json|build\.log|CLAUDE\.md)$/;
 const SKIP = new Set(["node_modules", ".git", "dist", "starter"]);
 // The newest change time of the files of a screen folder, with its source.
 // shortcut: reads up to 2000 files each 3 seconds; watch the folders if that ever costs.
@@ -278,9 +294,18 @@ function pack(dir: string, built: boolean): Look {
   const base = built ? join(src, String(conf.dist ?? "dist")) : src;
   const html = join(base, "index.html");
   const kind = conf.kind ?? (existsSync(html) ? "screen" : "style");
-  if (kind !== "screen") return withRoutes({ ...conf, kind });
+  // The pages that a theme carries (docs/wiki/screens.md): the theme names each one, and the version holds the page
+  // itself, so a style shows its own page in a tab and the page is no theme of its own.
+  const pages = Object.entries(conf.pages ?? {}).map(([name, file]) => {
+    if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`A page name is one word of small letters, digits and dashes: "${name}".`);
+    const at = join(base, String(file));
+    if (!existsSync(at)) throw new Error(`The theme has no page "${name}" at ${String(file)}.`);
+    return [name, inline(readFileSync(at, "utf8"), dirname(at), src)] as const;
+  });
+  const carried = pages.length ? { pages: Object.fromEntries(pages) } : {};
+  if (kind !== "screen") return withRoutes({ ...conf, ...carried, kind });
   if (!existsSync(html)) throw new Error(`The screen has no ${built ? `${String(conf.dist ?? "dist")}/` : ""}index.html.`);
-  return withRoutes({ ...conf, kind, page: inline(readFileSync(html, "utf8"), base, src) });
+  return withRoutes({ ...conf, ...carried, kind, page: inline(readFileSync(html, "utf8"), base, src) });
 }
 
 // Saves a version of a source folder, only when the version changed. The answer is its number.
