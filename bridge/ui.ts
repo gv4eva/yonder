@@ -94,6 +94,27 @@ export function read(root: string, name: string, n?: number): { n: number; look:
   return { n: v.n, look };
 }
 
+// The newest version of a screen that the account gets: the newest one whose page is not empty. A version that built to 0
+// bytes never goes to the account, where it would replace the good page of every computer with a blank one
+// (docs/wiki/screens.md). A style has no page, so it goes as before.
+export function latest(root: string, name: string): { n: number; look: Look } {
+  for (const v of versions(root, name).filter((x) => !x.bad)) {
+    const { look } = read(root, name, v.n);
+    if (look.kind !== "screen" || (typeof look.page === "string" && !!look.page.trim())) return { n: v.n, look };
+  }
+  throw new Error(`Each version of ${name} has an empty page.`);
+}
+
+// The page of the newest version of a screen on this computer, or "" when it has none.
+export function pageHere(root: string, name: string): string {
+  try {
+    const page = read(root, name).look.page;
+    return typeof page === "string" ? page : "";
+  } catch {
+    return "";
+  }
+}
+
 // The screens of the user, the newest change first.
 export function list(root: string) {
   if (!existsSync(root)) return [];

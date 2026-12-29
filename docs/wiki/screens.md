@@ -143,6 +143,12 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
   small, and a theme of 4 MB syncs. A bridge of before sends the page in the backup itself, and this bridge still takes
   it. A bridge of before that gets a name in place of a page keeps the version that it has. A page that does not come
   keeps its older time in the base, so the next sync tries it again. The body of the backup goes gzipped.
+- **An empty page never goes to the account, and never replaces a page that a computer has.** A version of an own screen
+  that builds to 0 bytes would arrive at every computer as a blank page, which happened once: a page of 0 bytes went up,
+  and the account named it with the sha256 of an empty page. So the sync reads a screen as its newest version that has a
+  page (`latest` in `bridge/ui.ts`), so `prepare` sends only a page that is not empty, and a page that arrives empty keeps
+  the page that this computer has (`pageHere`). Limit: a screen whose every version has an empty page goes from the
+  account as a deleted screen, as one whose every version failed.
 - **The source of a theme with a build goes with each version (`<n>.src.json`), and the sync carries it as one more file
   (`bundle` of the look).** So another computer changes the theme from its source, not from the built page. It holds
   only code, styles, pictures and fonts, 4 MB at most, with no `node_modules`, `dist`, lockfile or file of the bridge.
