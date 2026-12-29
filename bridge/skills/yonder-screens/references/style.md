@@ -76,7 +76,7 @@ areas.
 | `copy` | Other words for `title`, `call`, `endCall` and `message`. |
 | `tools` | Own screen: the MCP tools of Yonder that `yonder.tool` can call. |
 | `abilities` | Own screen: the abilities of the phone that `yonder.phone.ability` can use. |
-| `calls` | Own screen: the calls of the API that `yonder.api` can make, such as `mice.start`. |
+| `calls` | Own screen: the calls of the API that `yonder.api` can make, such as `mice.start`, and each path that `yonder.host(name).api` may reach on another computer, such as `/conversation`. |
 
 A value that is not valid keeps its default, and an unknown key does
 nothing. A tab title or a `copy` value with "agent" or "agents" gets the

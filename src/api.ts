@@ -4,7 +4,7 @@
 // is one front end among many, on the same API.
 import { invoke, type InvokeArgs, type InvokeOptions } from "@tauri-apps/api/core";
 import { bridgeFetch, call, callTool, onceMore, type Project, type Worker } from "./bridge";
-import { environments, switchEnvironment } from "./elsewhere";
+import { environments, hostApi, hosts, switchEnvironment } from "./elsewhere";
 import { runAbility, setCalls } from "./abilities";
 import { syncPhoneConfig, KEYS } from "./phone-config";
 import { DEFAULT, loadMine, pickScreen, rename as renameScreen, SAMPLES } from "./look";
@@ -458,6 +458,16 @@ export const yonder = {
     list: (): Promise<{ name: string; current: boolean }[]> => environments(),
     switch: (name: string) => switchEnvironment(String(name ?? "")),
   },
+  // The computers that this device knows, and a call of the bridge API of one of them: a page of one computer shows the
+  // agents of all of them (docs/wiki/screens.md). A page has no link of its own, so the app runs the call here, through
+  // the link of that computer. `path` is a path of the bridge of that computer, such as "/conversation", and "/mcp" runs
+  // a tool there with `{ tool, args }`.
+  hosts: {
+    list: (): Promise<{ name: string; current: boolean }[]> => hosts(),
+  },
+  host: (name: string) => ({
+    api: (path: string, args: Record<string, unknown> = {}) => hostApi(String(name ?? ""), path, args && typeof args === "object" && !Array.isArray(args) ? args : {}),
+  }),
   // The apps of the agents (the Canvas tab, bridge/canvas.ts), the newest first, and one app over the screen in the viewer
   // of Yonder, so a page of a theme has the Canvas tab too, also each sample. An
   // archive, a restore and a delete forever change the list of the screen at once, then call the bridge, and a failure

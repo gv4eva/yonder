@@ -81,6 +81,15 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
   A key outside phone.json (`KEYS` in `src/phone-config.ts`) fails, also a key for the data of the page: phone.json
   goes to each phone of the computer. An op that throws at once still answers the page with its error, else the call
   of the page waits forever and the error goes to Sentry as an error of the app.
+- **A page reads the other computers of the user through `yonder.hosts` and `yonder.host`.** The list is the device's
+  own: the pairings of a phone, else the computers of a Mac's bridge. So a second person's computer never shows up in
+  someone else's inbox, and a computer hidden in the Show list shows nothing either. `yonder.host(name).api(path, args)`
+  reaches that computer as the Mac already opens the chat of a far agent (`/peer` through the relay, `viaPeer` in
+  `src/elsewhere.ts`), and a phone through its own link, because the relay lets a phone reach only `PATHS` and `/peer`
+  is not one of them. The path is a path of that bridge, so the call needs no table of calls to keep in step, and a path
+  of `/mcp` runs a tool there: a page reads `list_workers` of another computer, and names the path in `calls` and the
+  tool in `tools`. Limit: a Mac's list has no computer in use, because no path of a bridge that a page may reach gives
+  the name of the computer itself, so its page reads this computer with `yonder.mice`.
 - **The default screen uses the same API.** So a new feature reaches each front end. `bun src/api-check.ts` counts
   the direct calls left in the default screen. The count is 0, and the check fails when it rises.
 - **A page is 4 MB or less, and 1 MB or less when gzipped.** The relay sends one answer in one frame of 1 MiB.
