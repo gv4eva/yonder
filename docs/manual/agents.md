@@ -11,6 +11,9 @@ Code.
   button". With no workspace, Yonder picks one from the task.
 - Name a CLI or a profile, such as "use Codex" or "use my work profile",
   to choose who does the work. See [Profiles](profiles.md).
+- The menu under the box lists the CLIs on your computer, and the
+  profiles of each. A CLI that is not installed shows in
+  **Settings › Agents**, with its install, and not there.
 - Attach files with the paper clip. A video also gets its key frames and
   the words of its sound.
 - On the Mac, ⌘V or a drop anywhere in the window attaches a file too.
