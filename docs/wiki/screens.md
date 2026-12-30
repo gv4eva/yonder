@@ -66,8 +66,10 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
 - **Home is the first tab of the theme (`homeTab`), also when it is a page.** A tab that the theme does not carry comes
   back there: a saved tab at the next start, a close of the workspaces, and the start of a new agent. So a theme that
   drops the Agents tab keeps its own first tab, and the built-in Agents view never shows by itself.
-- **The workspaces and the calls go back to the tab that they were opened from** (`barTab`). A pick of a workspace in the
-  list closes it, so it lands on the tab that the user came from, and on home when the list was opened at the start.
+- **The workspaces go back to the tab that they were opened from** (`barTab`). The close, a pick in the list, the project
+  switcher and the voice `select_project` land on the tab that the user came from, and on home when the list was opened
+  at the start. Limit: the calls remember that tab too, but no control closes them, so the bar leaves them, or the back
+  key of the Mac.
 - **A theme with no Agents tab starts an agent without opening its chat.** The + shows the Agents view as a panel for the
   words of the task, and the start goes back to the tab of the New agent view. Limit: the chat of such an agent opens only
   from a link or the voice, and the next start comes back to the first tab, because the bar keeps no tab of it.
