@@ -148,6 +148,12 @@ dark terminal look". The agent builds it on your computer, and the phone
 gets each new version in seconds. Your themes are in
 `~/.config/yonder/themes/<name>/`.
 
+A style can keep only some parts of the title bar, such as the workspace
+and the Settings: tell your agent which ones you want. A page in a tab can
+draw its own top bar. It then hides the title bar of Yonder and the round
+buttons over its composer, and keeps the tab bar. Ask the agent for it, or
+put `"chrome": "own"` in the `theme.json` of the page.
+
 To see a look with each kind of agent, open **Settings › Appearance › Try
 the demo**. To see a theme of your computer in a browser, open
 `http://127.0.0.1:7787/?playground&screen=<name>` on the computer. The

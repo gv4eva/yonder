@@ -11,7 +11,7 @@ import { yonder, type CallState } from "./api";
 import type { Dictation } from "./dictate";
 import { KEYS } from "./phone-config";
 import { ICONS, KIT_CSS, KIT_NAMED } from "./kit/kit";
-import { DEFAULT, failed, type Look } from "./look";
+import { DEFAULT, failed, ownsChrome, type Look, type PageChrome } from "./look";
 import { byName, word } from "./names";
 import { pictures } from "./page-pictures";
 
@@ -46,6 +46,8 @@ const SDK = `<script>(() => {
     route: ROUTE_JSON,
     context: Object.assign({}, CONTEXT_JSON || {}, { refresh: () => ask("context.refresh") }),
     tab: { badge: (n) => ask("tab.badge", { n }) },
+    // The chrome of the shell that the page draws itself: the title bar, and the round buttons over its composer.
+    chrome: { set: (v) => ask("chrome.set", v && typeof v === "object" ? v : {}) },
     mice,
     people: { list: () => ask("people.list"), scope: () => ask("people.scope"), setScope: (scope) => ask("people.setScope", { scope }) },
     chat: { get: (id) => ask("chat.get", { id }), subs: (id) => ask("chat.subs", { id }) },
@@ -157,7 +159,7 @@ const TOKENS = ["bg", "page", "panel", "hover", "text", "muted", "line", "accent
 
 // Each call of a page, to the same API as the default screen. `look` is the screen of the page, for its gates, and
 // `emit` sends an event to the page. `given` has the pictures of the chats that the page read, the only ones that it loads.
-type Ctx = { look: Look; id: string; route: { id: string; screen: string; mode: string }; context: () => unknown; given: Set<string>; emit: (event: string, value: unknown) => void; badge: (n: number) => void };
+type Ctx = { look: Look; id: string; route: { id: string; screen: string; mode: string }; context: () => unknown; given: Set<string>; emit: (event: string, value: unknown) => void; badge: (n: number) => void; chrome: (v: Partial<PageChrome>) => void };
 // The dictation of the page in front, as a promise, so a stop that comes before the microphone opens waits for it.
 let heard: Promise<Dictation> | undefined;
 // The loudness of a dictation or a call goes to the page as `level` events, 15 times a second, because a page has no
@@ -199,6 +201,9 @@ const gate = async (c: Ctx, ability: string) => {
 const paths = (v: unknown) => (Array.isArray(v) ? v.filter((p): p is string => typeof p === "string").slice(0, 20) : []);
 const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> = {
   "tab.badge": async (a, c) => (c.badge(Math.min(999, Math.max(0, Math.floor(Number(a.n) || 0)))), null),
+  // The page draws the title bar and the round buttons of the shell itself (docs/wiki/screens.md). A page opens a chat
+  // inside itself, and the shell cannot see that, so the page says it. A key that it leaves out keeps what it has.
+  "chrome.set": async (a, c) => (c.chrome(a), null),
   "context.refresh": async (_, c) => c.context(),
   "mice.list": () => yonder.mice.list(),
   "people.list": () => yonder.people.list(),
@@ -349,12 +354,32 @@ const typing = (on: boolean) => void document.documentElement.toggleAttribute("d
 
 // `route`: the page shows in a tab of the bar (PageTab in src/App.tsx), not over the whole screen. Its failure before it is
 // ready goes to `onError`, and the number of its tab to `onBadge`. `context` gives the snapshot of src/api.ts.
-export function OwnScreen({ id, look, mode, route, context, onBadge, onError }: { id: string; look: Look; mode: string; route?: Ctx["route"]; context: () => unknown; onBadge?: (n: number) => void; onError?: (error: string) => void }) {
+export function OwnScreen({ id, look, mode, route, context, onBadge, onError, onChrome }: { id: string; look: Look; mode: string; route?: Ctx["route"]; context: () => unknown; onBadge?: (n: number) => void; onError?: (error: string) => void; onChrome?: (v: PageChrome) => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const ready = useRef(false);
   const post = (m: object) => frame.current?.contentWindow?.postMessage(m, "*");
   const routeNow = route ?? { id, screen: id, mode: "full" };
-  const now = { id, look, route: routeNow, context, emit: (event: string, value: unknown) => post({ event, value }), badge: (n: number) => onBadge?.(n), fail: (error: string) => (onError ? onError(error) : void failed(id, error)) };
+  // What the page draws of the chrome of the shell (docs/wiki/screens.md): its theme.json `chrome: "own"` at the start,
+  // then its own calls. The shell draws the title bar and the round buttons until the page says that it draws them.
+  const drawn = useRef<PageChrome>({ header: ownsChrome(look), buttons: ownsChrome(look) });
+  const tell = useRef(onChrome);
+  tell.current = onChrome;
+  const now = {
+    id, look, route: routeNow, context,
+    emit: (event: string, value: unknown) => post({ event, value }),
+    badge: (n: number) => onBadge?.(n),
+    fail: (error: string) => (onError ? onError(error) : void failed(id, error)),
+    // A key that the page leaves out keeps what it has. The keys of the call say whether the shell draws the part
+    // (`{ header: false }`: the page draws it).
+    chrome: (v: Partial<PageChrome>) => {
+      const next = {
+        header: typeof v.header === "boolean" ? !v.header : drawn.current.header,
+        buttons: typeof v.buttons === "boolean" ? !v.buttons : drawn.current.buttons,
+      };
+      drawn.current = next;
+      tell.current?.(next);
+    },
+  };
   const ctx = useRef({ ...now, given: new Set<string>() });
   ctx.current = { ...now, given: ctx.current.given };
   // The tokens of the look in use, the kit, and the SDK, so a page follows the theme and looks like Yonder.
@@ -365,6 +390,13 @@ export function OwnScreen({ id, look, mode, route, context, onBadge, onError }: 
     const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">${CSP}<script>document.documentElement.dataset.theme=${JSON.stringify(theme())}</script><style id="yonder-tokens">${tokens()}</style><style>${KIT_CSS}${byName() ? KIT_NAMED : ""}</style>${SDK.replace(/(ICONS|WORD|ROUTE|CONTEXT)_JSON/g, (_, k: keyof typeof values) => json(values[k]))}`;
     return withHead(look.page ?? "", head);
   }, [id, look.page, routeNow.id, routeNow.screen]);
+
+  // A page whose theme.json says `chrome: "own"` draws the title bar and the round buttons from its first paint, with
+  // no call. A page that asks nothing keeps the chrome of the shell, as before.
+  useEffect(() => {
+    drawn.current = { header: ownsChrome(look), buttons: ownsChrome(look) };
+    tell.current?.(drawn.current);
+  }, [id, look.chrome]);
 
   useEffect(() => {
     ready.current = false;

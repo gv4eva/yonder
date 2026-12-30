@@ -33,6 +33,12 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
   shows for a moment at the start. A screen of the user that got a new version paints from the copy of an older
   version, because the copy is kept by its id and an update changes it. Only the start does this, under the id of that
   older version: a pick, a preview and a way back load the version that they name (`bun src/look-check.ts`).
+- **A style keeps the parts of the title bar that it names (`header`).** The user sees one title bar, so a style that
+  draws its own top part in a page tab names the parts that stay: `workspace`, `people`, `environment`, `usage` and
+  `settings`. No `header` keeps each of them, as the bar of Yonder, so a style of before changes nothing. A name that is
+  not one of the five goes, and a value that is not a list keeps the bar: a word with a mistake must not take away the
+  way to the Settings. A phone that keeps no part draws no title bar, and the tabs take the space. The buttons of the
+  Mac (a call, a new chat, a new agent) are not one of the five, because they are the ones of the shell, not of a theme.
 - **With the glass off, the header of an open agent is solid.** A band of pixels under it needs the native app: the
   page cannot read the pixels under its header. A web-only band failed in the iOS 27 simulator. A copy that a scroll
   handler moves trails the text. With a scroll-driven animation, iOS WebKit drops the SVG filter of the copy.
@@ -54,6 +60,17 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
   own screen over the whole screen (`src/OwnScreen.tsx`), and the app keeps the tab bar and the title bar. A page that
   does not start shows the reason in its tab, and no version of it goes bad. Only the open tab has a frame, so 8 page tabs
   cost the memory of one, and a page starts again at each visit. A copy of a page of 200 KB or less shows at once.
+- **The page of a tab can draw the chrome of the shell: the title bar and the round buttons (`chrome: "own"`, and
+  `yonder.chrome.set`).** The shell draws the title bar above the page, and the round glass buttons (a call, a new chat,
+  a new agent) over the composer of a conversation. A page cannot hide either, so a page that opens a chat inside itself
+  shows two headers and two Settings buttons. So the page says what it draws: `"chrome": "own"` in its theme.json at the
+  first paint, and `yonder.chrome.set({ header: false, buttons: false })` when it opens a chat, which the shell cannot
+  see. The shell then hides them, and the tab frame takes the top space to the top inset, with no band left under the
+  status bar. The tab bar stays, because it is the way back, and a shake of the phone still asks for the default screen.
+  A page that asks for nothing keeps the shell, as before. A page over the whole screen covers the title bar already, so
+  the key is for the page of a tab. On the Mac the strip of 36 px of the traffic lights stays over the page, as under an
+  own screen over the whole screen. Limit: a page of a tab that its style does not carry loads after the first paint, so
+  the title bar shows for a moment until the page asks.
 - **A page that never gives the thread back stops the app,** in a tab and over the whole screen, because WebKit runs a
   sandboxed frame on the thread of the app. The next start does not open a page tab that did this in its first 10 seconds
   (`pageStart`), and the quick action "Default screen" of the iPhone takes the theme away before anything of it runs.

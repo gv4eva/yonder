@@ -44,7 +44,7 @@ import { Panel } from "./Panel";
 import { dropSync, giveSync, giveTunnel, onAccount, refreshAccount, saved, signOut, SITE, speech, staff, superuser } from "./account";
 import { ACCENTS, accentPicks, applyAccent, applyFonts, Dropdown, type Keys, DEFAULT_KEYS, KEY_SETTINGS, Settings, applyShortcuts, hit } from "./Settings";
 import { syncPhoneConfig } from "./phone-config";
-import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, loadPage, type Look as Theme, marketLink, nameOf as screenName, onLook, onNotice, pageCopy, pickScreen, routes as routesNow, screenOfTab, shown as shownLook, tabIds, tabOfScreen, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
+import { copy, DEFAULT as DEFAULT_SCREEN, headerOf, loadLook, loadPage, type Look as Theme, type PageChrome, marketLink, nameOf as screenName, onLook, onNotice, pageCopy, pickScreen, routes as routesNow, screenOfTab, shown as shownLook, tabIds, tabOfScreen, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
 import { isScreen, isView, SCREENS, type PageRoute, type Route, type Screen, type ViewRoute } from "./routes";
 import { PreviewBar } from "./Looks";
 import { LookBubble } from "./LookBubble";
@@ -275,7 +275,7 @@ const LinkOf = createContext<Link>(HERE_LINK);
 // page stays in `pageStart` for its first 10 seconds, and a start that still finds it there does not open the page again.
 // shortcut: a page that hangs later still needs a restart of the app; run the frame in a process of its own to stop that.
 const PAGE_START = "pageStart";
-function PageTab({ route, mode, context, onBadge }: { route: PageRoute; mode: string; context: () => unknown; onBadge: (n: number) => void }) {
+function PageTab({ route, mode, context, onBadge, onChrome }: { route: PageRoute; mode: string; context: () => unknown; onBadge: (n: number) => void; onChrome: (v: PageChrome) => void }) {
   // A page of the style comes with the look in use, so there is nothing to ask the computer for.
   const style = shownLook();
   const carried = route.page ? style.look.pages?.[route.page] : undefined;
@@ -324,7 +324,7 @@ function PageTab({ route, mode, context, onBadge }: { route: PageRoute; mode: st
       </Empty>
     );
   if (!look) return missing ? <Empty title="No page here"><span className="page-error">{missing}</span></Empty> : null;
-  return <OwnScreen key={tries} id={route.page ? style.id : route.screen} look={look} mode={mode} route={{ id: route.id, screen: route.screen, mode: "tab" }} context={context} onBadge={onBadge} onError={setError} />;
+  return <OwnScreen key={tries} id={route.page ? style.id : route.screen} look={look} mode={mode} route={{ id: route.id, screen: route.screen, mode: "tab" }} context={context} onBadge={onBadge} onError={setError} onChrome={onChrome} />;
 }
 
 export function App() {
@@ -500,6 +500,18 @@ export function App() {
   const panels: Route[] = !inBar(tab) && isScreen(tab) ? [...routes, { id: tab, screen: tab }] : routes;
   // The number that a page tab sets on its tab (yonder.tab.badge), by the id of the tab.
   const [badges, setBadges] = useState<Record<string, number>>({});
+  // The parts of the title bar that the screen keeps (`header` of a style): the workspace button, the people button, the
+  // environment, the usage and the Settings (src/look.ts, docs/wiki/screens.md).
+  const header = headerOf(look.look);
+  // The page of the open tab can draw the chrome of the shell: the title bar and the round buttons (theme.json
+  // `chrome: "own"`, and yonder.chrome.set). The id of the page goes with the claim, so a page that goes away takes its
+  // claim with it, and a page that asks nothing keeps the shell, as before.
+  const pageRoute = panels.find((r): r is PageRoute => r.id === tab && !isView(r));
+  const pageId = pageRoute ? (pageRoute.page ? look.id : pageRoute.screen) : "";
+  const [asked, setAsked] = useState<{ id: string; header: boolean; buttons: boolean }>({ id: "", header: false, buttons: false });
+  const pageChrome = asked.id === pageId ? asked : { id: pageId, header: false, buttons: false };
+  const pageHeader = !!pageId && pageChrome.header;
+  const pageButtons = !!pageId && pageChrome.buttons;
   // The Projects view has no tab in the bar, so Base UI cannot find its side, and it slid in from the right. The
   // Projects view is at the left of the Agents tab, so it slides in from the left, and the tab after it from the right.
   const [slide, setSlide] = useState({ from: tab, dir: "" });
@@ -2713,6 +2725,9 @@ export function App() {
   // The talk view of a new agent or of a conversation hides the call button and the + button, when no call is on.
   const [convoTalking, setConvoTalking] = useState(false);
   const talkView = (drafting || (!!openedAgent && convoTalking)) && phase === "idle";
+  // A phone whose title bar has nothing left to draw, because the style keeps no part of it: the bar goes, and the tab
+  // frame takes the space. The bar of the link state stays, and so does the one of a new agent.
+  const barEmpty = phone && !drafting && !pageHeader && !header.length && online && viewOf(tab) !== "preview";
   useEffect(() => void (hold.talk = talkView), [talkView]);
   useEffect(() => void ((openedAgent || settings || talkView) && (hold.dirty = true)), [!!openedAgent, settings, talkView]);
   // The starred projects of the rail and of the project switcher: All projects, Yonder, then the starred projects.
@@ -3642,7 +3657,7 @@ export function App() {
       {/* On the phone, an open agent hides the title bar: the row of the agent has the back button, the name, the check
           and the three dots. */}
       {/* The phone has no window to move, and its permissions refuse start_dragging (YONDER-9). */}
-      {!(phone && openedAgent && !cover) && <div className="titlebar" data-tauri-drag-region={phone ? undefined : ""} inert={cover || undefined}>
+      {!(phone && openedAgent && !cover) && !pageHeader && <div className="titlebar" data-empty={barEmpty || undefined} data-tauri-drag-region={phone ? undefined : ""} inert={cover || undefined}>
           {/* The New agent view of the phone has a back button at the top left. */}
           {phone && drafting && <button className="icon settings" data-native="new-back" data-icon="back" data-glyph="22" onClick={closeNew} title="Back" aria-label={`Back to the ${word.many}`}><Icon name="back" /></button>}
           {/* While the bridge does not answer, the app tries again, and the left of the title bar shows an amber dot and
@@ -3651,58 +3666,64 @@ export function App() {
               It is a small "74%" under a small "Weekly", after a small "Session" stack, and the New agent view shows no
               percent. A click on it opens the Usage section of the settings. Grok has no session meter, so it shows
               only "Weekly". */}
-          <span className="status">
-            {!online && !unpaired ? (now - seenRef.current < 60_000 ? <><span className="dot connecting" />Reconnecting…</> : <><span className="dot offline" />Offline</>) : !drafting && usageButton}
-          </span>
+          {(!online || header.includes("usage")) && (
+            <span className="status">
+              {!online && !unpaired ? (now - seenRef.current < 60_000 ? <><span className="dot connecting" />Reconnecting…</> : <><span className="dot offline" />Offline</>) : !drafting && usageButton}
+            </span>
+          )}
           {/* The project switcher, in the center: the favicon and the name of the selected project with two small arrows, as
               the pill of a dropdown. A tap opens the whole Projects tab (All projects, the starred projects, then the
               others), and a second tap goes back. The pages of an own screen get the same switch as <y-projects> of the kit
               (src/OwnScreen.tsx). */}
-          <h1 className="title">
-            {/* The New agent view of All projects says "New agent" in place of "All projects". */}
-            {drafting ? (
-              <>
-                {titleIcon}
-                {farProject?.name ?? (current === ALL ? `New ${word.one}` : current?.name)}
-              </>
-            ) : phone ? (
-              // On the phone the project and the environment are two buttons of the size of Settings, with only an icon,
-              // so they fit beside the usage. The project shows its favicon, else the folder. The environment opens its
-              // choices in the card from the bottom.
-              <>
-                <button className="icon" aria-expanded={tab === "projects"} aria-label={`Workspace: ${current?.name ?? "none"}. ${tab === "projects" ? "Close" : "Show"} the workspaces`} onClick={() => setTab(tab === "projects" ? tabOfScreen("agents") : "projects")}>
+          {(drafting || header.includes("workspace") || header.includes("environment") || header.includes("people")) && (
+            <h1 className="title">
+              {/* The New agent view of All projects says "New agent" in place of "All projects". */}
+              {drafting ? (
+                <>
                   {titleIcon}
-                  <Icon name="folder" />
+                  {farProject?.name ?? (current === ALL ? `New ${word.one}` : current?.name)}
+                </>
+              ) : phone ? (
+                // On the phone the project and the environment are two buttons of the size of Settings, with only an icon,
+                // so they fit beside the usage. The project shows its favicon, else the folder. The environment opens its
+                // choices in the card from the bottom.
+                <>
+                  {header.includes("workspace") && (
+                    <button className="icon" aria-expanded={tab === "projects"} aria-label={`Workspace: ${current?.name ?? "none"}. ${tab === "projects" ? "Close" : "Show"} the workspaces`} onClick={() => setTab(tab === "projects" ? tabOfScreen("agents") : "projects")}>
+                      {titleIcon}
+                      <Icon name="folder" />
+                    </button>
+                  )}
+                  {header.includes("environment") && envs.length > 0 && (
+                    <button className="icon" data-native="environment" data-icon="monitor" data-glyph="20" aria-label={`Environment: ${envOptions.find((o) => o.value === envShown)?.label}`} onClick={() => setEnvPicking(true)}>
+                      <Icon name="monitor" />
+                    </button>
+                  )}
+                  {/* Mine or Everyone, only when two people or more share this computer (docs/wiki/workers.md). */}
+                  {header.includes("people") && people.length > 1 && (
+                    <button className="icon" aria-label={`Tasks: ${SCOPES.find((o) => o.value === scope)?.label}`} onClick={() => setScopePicking(true)}>
+                      <Icon name={scope === "all" ? "users" : "user"} />
+                    </button>
+                  )}
+                </>
+              ) : header.includes("workspace") ? (
+                <button
+                  className="select"
+                  aria-expanded={tab === "projects"}
+                  aria-label={`Workspace: ${farProject?.name ?? current?.name ?? "none"}. ${tab === "projects" ? "Close" : "Show"} the workspaces`}
+                  onClick={() => setTab(tab === "projects" ? tabOfScreen("agents") : "projects")}
+                >
+                  {titleIcon}
+                  <span>{farProject?.name ?? (current === ALL ? copy("title", ALL.name) : current?.name)}</span>
+                  <Icon name="chevrons" size={14} />
                 </button>
-                {envs.length > 0 && (
-                  <button className="icon" data-native="environment" data-icon="monitor" data-glyph="20" aria-label={`Environment: ${envOptions.find((o) => o.value === envShown)?.label}`} onClick={() => setEnvPicking(true)}>
-                    <Icon name="monitor" />
-                  </button>
-                )}
-                {/* Mine or Everyone, only when two people or more share this computer (docs/wiki/workers.md). */}
-                {people.length > 1 && (
-                  <button className="icon" aria-label={`Tasks: ${SCOPES.find((o) => o.value === scope)?.label}`} onClick={() => setScopePicking(true)}>
-                    <Icon name={scope === "all" ? "users" : "user"} />
-                  </button>
-                )}
-              </>
-            ) : (
-              <button
-                className="select"
-                aria-expanded={tab === "projects"}
-                aria-label={`Workspace: ${farProject?.name ?? current?.name ?? "none"}. ${tab === "projects" ? "Close" : "Show"} the workspaces`}
-                onClick={() => setTab(tab === "projects" ? tabOfScreen("agents") : "projects")}
-              >
-                {titleIcon}
-                <span>{farProject?.name ?? (current === ALL ? copy("title", ALL.name) : current?.name)}</span>
-                <Icon name="chevrons" size={14} />
-              </button>
-            )}
-            {!drafting && !phone && envs.length > 0 && <Dropdown align="center" value={envShown} onChange={pickEnv} options={envOptions} />}
-            {/* Mine or Everyone, only when two people or more share this computer (docs/wiki/workers.md). */}
-            {!drafting && !phone && people.length > 1 && <Dropdown align="center" value={scope} onChange={pickScope} options={SCOPES} />}
-          </h1>
-          {scopePicking && (
+              ) : null}
+              {header.includes("environment") && !drafting && !phone && envs.length > 0 && <Dropdown align="center" value={envShown} onChange={pickEnv} options={envOptions} />}
+              {/* Mine or Everyone, only when two people or more share this computer (docs/wiki/workers.md). */}
+              {header.includes("people") && !drafting && !phone && people.length > 1 && <Dropdown align="center" value={scope} onChange={pickScope} options={SCOPES} />}
+            </h1>
+          )}
+          {header.includes("people") && scopePicking && (
             <Picker label="Tasks" className="project-picker" onClose={() => setScopePicking(false)}>
               <div className="project-list">
                 {SCOPES.map((o) => (
@@ -3714,7 +3735,7 @@ export function App() {
               </div>
             </Picker>
           )}
-          {envPicking && (
+          {header.includes("environment") && envPicking && (
             <Picker label="Environment" className="project-picker" onClose={() => setEnvPicking(false)}>
               <div className="project-list">
                 {envOptions.map((o) => (
@@ -3750,9 +3771,13 @@ export function App() {
               <Icon name={appsGrid ? "list" : "grid"} size={phone ? 18 : 16} />
             </button>
           )}
-          {(!phone || !drafting) && <button className="icon" data-native="settings" data-icon="settings" data-glyph="20" onClick={() => setSettings(true)} title="Settings" aria-label="Settings"><Icon name="settings" size={phone ? 18 : 16} /></button>}
+          {(!phone || !drafting) && header.includes("settings") && <button className="icon" data-native="settings" data-icon="settings" data-glyph="20" onClick={() => setSettings(true)} title="Settings" aria-label="Settings"><Icon name="settings" size={phone ? 18 : 16} /></button>}
           {/* The theme is in the settings, also on the phone. */}
       </div>}
+
+      {/* The page of the tab draws the title bar (`chrome: "own"`). On the Mac the strip of 36 px stays, so the traffic
+          lights sit over the color of the screen and the window still moves, as under an own screen over the whole screen. */}
+      {pageHeader && !phone && <div className="titlebar" data-tauri-drag-region="" />}
 
       {/* The rail of a style with rail "starred" (src/look.ts): All projects, then Yonder and the starred projects, one icon
           each, as the servers of Discord. A tap selects the project. A project with no favicon shows its first letter.
@@ -3904,7 +3929,7 @@ export function App() {
             row that scrolls: Camera, Photos, File, Paste, Location and Version. */}
         {phone && <AttachSheet open={attaching} onClose={() => setAttaching(false)} actions={attachActions} />}
         {/* A phone with no pairing has no computer to give a new agent to, so these buttons wait for a pairing. */}
-        {phone && !unpaired && (
+        {phone && !unpaired && !pageButtons && (
           <div className="reach" inert={cover || undefined}>
             {smallCall && (
               <button className="glass-plus small" data-native="call" data-icon="phone" data-glyph="20" onClick={() => toggleCall()} disabled={!online} title={idleLabel} aria-label={idleLabel}>
@@ -4060,7 +4085,19 @@ export function App() {
         {panels.map((r) => (
           <Tabs.Panel key={r.id} className="panel" value={r.id}>
             {!isView(r) ? (
-              <PageTab key={r.screen} route={r} mode={shownTheme} context={pageContext} onBadge={(n) => setBadges((b) => ({ ...b, [r.id]: n }))} />
+              // The page says what it draws of the shell (yonder.chrome.set). The claim carries the id of the page, so a
+              // page that goes away takes it with it.
+              <PageTab
+                key={r.screen}
+                route={r}
+                mode={shownTheme}
+                context={pageContext}
+                onBadge={(n) => setBadges((b) => ({ ...b, [r.id]: n }))}
+                onChrome={(v) => {
+                  const id = r.page ? look.id : r.screen;
+                  setAsked((old) => (old.id === id && old.header === v.header && old.buttons === v.buttons ? old : { id, header: v.header, buttons: v.buttons }));
+                }}
+              />
             ) : LISTS.includes(r.screen as (typeof LISTS)[number]) ? listPanel(r) : r.screen === "preview" ? canvasPanel() : searchPanel(r)}
           </Tabs.Panel>
         ))}

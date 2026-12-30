@@ -4643,6 +4643,12 @@ html[data-phone] :is(.titlebar, .convo-head, .page-head) .icon img {
 html[data-phone] .status {
   height: 44px;
 }
+/* A title bar of the phone with nothing left to draw, because the style keeps no part of it (`header` in src/look.ts).
+   It goes, and the tabs take the space up to the top inset: main keeps its padding of the notch, so no empty band stays
+   under the status bar. On the Mac the strip of 36 px stays, for the traffic lights and the move of the window. */
+html[data-phone] .titlebar[data-empty] {
+  display: none;
+}
 /* The phone has one button of 44 px at each side of the title, not the row of buttons of the Mac, so the name of
    the project keeps the room between them: "All projects" fits at 320 pt. */
 html[data-phone] .title {
