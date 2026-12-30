@@ -6680,7 +6680,7 @@ function NewAgent({ typed, onTalk, project, far, onBack, onStarted, onFail, imag
       // cannot run is named, since the bridge would use the default.
       const args = {
         project: all ? "" : (far?.project ?? project).path, task, name: "",
-        ...((cli !== base || base !== clis.cli) && { cli }),
+        ...(cli !== wanted && { cli }),
         ...(model !== "auto" && { model }),
         ...(effort !== "auto" && { effort }),
         mode,
