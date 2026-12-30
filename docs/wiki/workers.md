@@ -77,6 +77,25 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
 - **The mod of Yonder (`plugins/yonder/`, `bridge/mod.ts`) copies what the other mods draw,** because a plugin cannot
   draw the mods of another plugin. It is the first `--plugin-dir`, so it sits above each plugin.
 
+## Many agents at once
+
+- **A message from another agent never stops a turn, also with Steer on.** Steer is for the messages of the user. A
+  coordinator that wrote to five agents stopped all of them. In two hours, 21 of 87 restarts cut off a command, and each
+  restart loads all the MCP servers again. The message goes in with `typeIn`, and else it waits in the queue. An agent
+  can still stop another one with `now`.
+- **The mod gives each Claude Code agent the command `heavy` (`plugins/yonder/bin/heavy`), one line for the full
+  builds, the tests and the headless browsers of all the agents.** The limit is the CPU and the memory, not a number. A
+  limit of two held back six commands behind one hung test, with more than half of the CPU idle. A hung command uses no
+  CPU, so now it holds nobody back. Two commands always run, so a busy computer cannot stop the line.
+- **`heavy` measures the CPU for one second and does not read the load average,** because the average is a minute late,
+  and all the waiting commands then start together. It closes an input that is a socket: the input of an agent never
+  ends, so a question such as "Type 'yes'" waited forever.
+- **Limits of `heavy`:** the agent must use it, because only a line in its prompt asks for it. The other CLIs do not get
+  it. It needs Python 3. On Windows it starts each command at once.
+- **The settings of a session switch the status line off (`ASK`).** Claude Code runs the command of the user again and
+  again in each background session, where no one sees it. With ten agents, `npx ccstatusline` used a full core. Limit:
+  the status line is also empty when the user opens the session in a terminal.
+
 ## Agents in other CLIs
 
 - **All the CLIs have one structure: an agent keeps running when the bridge or the app restarts.** A CLI with ACP runs

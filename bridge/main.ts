@@ -2740,6 +2740,9 @@ const named = (w: Worker) =>
 //   agent in Auto, Accept edits and Plan mode, and the agent shows as closed. Bypass already starts them so.
 const ASK = JSON.stringify({
   enableAllProjectMcpServers: true,
+  // Claude Code runs the status line command of the user again and again in each session, also in the background, where
+  // no one sees it: with ten agents, `npx ccstatusline` used a full core. A setting cannot remove it, so this one is empty.
+  statusLine: { type: "command", command: "true" },
   hooks: {
     PermissionRequest: [{ hooks: [{ type: "command", timeout: 86400,
       command: `in=$(cat); while :; do printf '%s' "$in" | curl -sf -H 'content-type: application/json' -H "x-yonder-token: \${YONDER_TOKEN:-}" --data-binary @- http://127.0.0.1:${PORT}/ask && exit 0; sleep 2; done` }] }],
@@ -2776,6 +2779,12 @@ function defaultMcp(p?: Profile) {
   return [MCP_DEFAULT];
 }
 
+// The command `heavy` of the mod (plugins/yonder/bin/heavy): one line for the heavy commands of all the agents.
+const HEAVY_RULE =
+  " Other agents work on this computer at the same time. Start each heavy command, such as a full build, a full test run, a benchmark or a headless browser, " +
+  "with `heavy`, such as `heavy cargo test`: it starts at once when the CPU has room, and else it waits. " +
+  "A quick command does not need it. When the project has its own script for this, use that script.";
+
 // The options of a new session. A background session keeps them for all its turns.
 // Bypass uses --dangerously-skip-permissions, the flag that workers had before the modes.
 const options = (w: Worker) => [
@@ -2796,7 +2805,7 @@ const options = (w: Worker) => [
   ...((w.mode ?? state.mode) === "bypassPermissions" ? ["--dangerously-skip-permissions"] : ["--permission-mode", w.mode ?? state.mode]),
   ...settingsOf(w),
   // Claude Code loads the skills of Yonder itself (--plugin-dir above), so its prompt gets only the rule for a new skill.
-  "--model", w.model ?? LATEST.opus, "--effort", w.effort ?? "high", "--append-system-prompt", `${say(SPOKEN + named(w))} ${skillRule(CONFIG)}`, "--name", w.name,
+  "--model", w.model ?? LATEST.opus, "--effort", w.effort ?? "high", "--append-system-prompt", `${say(SPOKEN + named(w))} ${skillRule(CONFIG)}${MOD ? HEAVY_RULE : ""}`, "--name", w.name,
   ...(w.agent ? ["--agent", w.agent] : []),
 ];
 
@@ -5354,7 +5363,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         "One request goes to one worker. When the user changes the worker in the middle of the words (\"or actually, tell 11\"), only the last worker gets it. " +
         "If the worker runs, the message goes into its current turn, and the worker gets it after its next step, as a message that the user types in Claude Code while it works. " +
         "If that is not possible, the message waits in a queue, and the worker gets all its queued messages as its next turn when it finishes. " +
-        "With the Steer setting on, it never waits: the worker stops its turn and continues at once with the message. " +
+        "With the Steer setting on, a message of the user never waits: the worker stops its turn and continues at once with the message. " +
         "With now, or with a new model, effort, mode or profile, a running worker stops its turn and continues at once with the message, in the same conversation. " +
         "A background session that Yonder did not start becomes a worker with the same number, and continues the same session. " +
         "A message to a sub-agent (\"tell 21B to ...\") goes to its agent, which passes it on with SendMessage. " +
@@ -5503,7 +5512,9 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
           // bridge, because one session runs one turn at a time. With the Steer row on, it never waits: the turn
           // stops, and the worker continues at once with the message, as with now, as the steer of T3 Code.
           // Steer does not try typeIn: a typed message waits for the next step, and else the user must still tap it.
-          if (w.status === "running" && !now && !model && !effort && !mode && profile === undefined && !state.steer) {
+          // Steer is for the messages of the user. A message from another agent (caller) never stops the turn: a
+          // coordinator that wrote to five agents stopped all of them, with their builds.
+          if (w.status === "running" && !now && !model && !effort && !mode && profile === undefined && (!state.steer || caller)) {
             if (!w.queue?.length && (await typeIn(w, message)))
               return { ...brief(w), note: `Sent. Worker ${w.id} gets it after its next step, in the turn that runs now.` };
             w.queue = [...(w.queue ?? []), message];

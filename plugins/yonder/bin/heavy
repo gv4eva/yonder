@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Run a heavy command, such as a full build or a full test run, when this computer has room for it.
+
+    heavy cargo test --release
+
+All the agents share one line. Two commands always run. One more starts each time the CPU and the memory have room, so
+many run at the same time on a big computer, and a command that hangs with no work holds nobody back.
+The command stops after 60 minutes. HEAVY_MINUTES=120 heavy ... gives it more.
+"""
+import os
+import signal
+import stat
+import subprocess
+import sys
+import time
+
+ALWAYS = 2  # So many run with no check: else a busy computer never starts one.
+ROOM = 0.75  # One more starts below this share of busy CPU.
+
+
+def busy():
+    """The share of the CPU in use, measured for one second. A load average is too slow: all the waiters start at once."""
+    if "HEAVY_BUSY" in os.environ:  # For the check only.
+        return float(os.environ["HEAVY_BUSY"])
+    if sys.platform == "darwin":
+        out = subprocess.run(["/usr/sbin/iostat", "-n0", "-w1", "-c2"], capture_output=True, text=True).stdout
+        return 1 - int(out.split()[-4]) / 100
+    ticks = lambda: [int(n) for n in open("/proc/stat").readline().split()[1:9]]
+    a = ticks()
+    time.sleep(1)
+    d = [y - x for x, y in zip(a, ticks())]
+    return 1 - (d[3] + d[4]) / max(1, sum(d))
+
+
+def memory():
+    """True when the computer has free memory. A computer that swaps makes each command slow."""
+    if sys.platform == "darwin":
+        return subprocess.run(["/usr/sbin/sysctl", "-n", "kern.memorystatus_vm_pressure_level"], capture_output=True, text=True).stdout.strip() in ("", "1")
+    info = {k: int(v.split()[0]) for k, v in (line.split(":") for line in open("/proc/meminfo"))}
+    return info["MemAvailable"] > info["MemTotal"] / 10
+
+
+def slot(folder, fcntl):
+    """A free slot and the number of the commands that run. The system frees a slot when its process ends, also after a crash."""
+    mine, taken = None, 0
+    for i in range(max(ALWAYS, os.cpu_count() or ALWAYS)):
+        f = open(os.path.join(folder, f"slot-{i}"), "w")
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            taken += 1
+            continue
+        if mine:
+            f.close()
+        else:
+            mine = f
+    return mine, taken
+
+
+def wait_for_room(folder, fcntl):
+    os.makedirs(folder, exist_ok=True)
+    start = time.time()
+    # Only the first in the line checks. It starts its command before the next one measures the CPU.
+    gate = open(os.path.join(folder, "gate"), "w")
+    said = False
+    while True:
+        try:
+            fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            mine, taken = slot(folder, fcntl)
+            if mine and (taken < ALWAYS or (busy() < ROOM and memory())):
+                if said:
+                    print(f"heavy: starts after {time.time() - start:.0f} s", file=sys.stderr, flush=True)
+                return mine, gate
+            if mine:
+                mine.close()
+        except BlockingIOError:
+            pass
+        if not said and time.time() - start > 3:
+            said = True
+            print("heavy: this computer is busy, so the command waits for room", file=sys.stderr, flush=True)
+        time.sleep(0.3)
+
+
+def stop(pid):
+    """Stops a process and all its children."""
+    rows = [r.split() for r in subprocess.run(["ps", "-Ao", "pid=,ppid="], capture_output=True, text=True).stdout.splitlines()]
+    tree = [pid]
+    for p in tree:
+        tree += [int(c) for c, parent in rows if int(parent) == p]
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        for p in tree:
+            try:
+                os.kill(p, sig)
+            except OSError:
+                pass
+        time.sleep(1)
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    try:
+        import fcntl
+    except ImportError:  # Windows has no flock, so the command starts at once.
+        sys.exit(subprocess.call(sys.argv[1:]))
+    if os.environ.get("YONDER_HEAVY"):  # A heavy command that starts a heavy command keeps its slot.
+        os.execvp(sys.argv[1], sys.argv[1:])
+    mine, gate = wait_for_room(os.environ.get("HEAVY_DIR") or os.path.expanduser("~/.cache/yonder-heavy"), fcntl)
+    # Half of the cores for each build. The rest is for the other commands and the agents.
+    half = str(max(2, (os.cpu_count() or 4) // 2))
+    env = {"CARGO_BUILD_JOBS": half, "RAYON_NUM_THREADS": half, **os.environ, "YONDER_HEAVY": "1"}
+    os.nice(5)  # The agents and the user come first.
+    # The input of an agent is a socket that never ends, so a command with a question ("Type 'yes'") waits forever.
+    nobody = stat.S_ISSOCK(os.fstat(0).st_mode)
+    try:
+        proc = subprocess.Popen(sys.argv[1:], env=env, stdin=subprocess.DEVNULL if nobody else None)
+    except OSError as e:
+        sys.exit(f"heavy: {e}")
+    gate.close()
+
+    def ended(sig, _):
+        stop(proc.pid)
+        os._exit(128 + sig)
+
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sig, ended)
+    minutes = float(os.environ.get("HEAVY_MINUTES") or 60)
+    try:
+        code = proc.wait(minutes * 60)
+    except subprocess.TimeoutExpired:
+        stop(proc.pid)
+        sys.exit(f"heavy: stopped the command after {minutes:g} minutes")
+    sys.exit(code if code >= 0 else 128 - code)
+
+
+if __name__ == "__main__":
+    main()
