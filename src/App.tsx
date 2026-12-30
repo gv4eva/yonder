@@ -174,7 +174,7 @@ type Hunk = { old: number; new: number; lines: string[] };
 // A "page" is an artifact, an app of the Canvas tab (src/Canvas.tsx).
 type Media = { src: string; kind: "image" | "video" | "audio" | "pdf" | "page"; v?: number };
 // A tool call also gives its ID, the first lines of its result (`out`, and `more` lines after them) and `error`.
-type Turn = { who: "user" | "assistant" | "tool" | "thinking"; text: string; diff?: Hunk[]; media?: Media[]; running?: true; id?: string; out?: string[]; more?: number; error?: true };
+type Turn = { who: "user" | "assistant" | "tool" | "thinking"; text: string; diff?: Hunk[]; media?: Media[]; running?: true; waits?: true; id?: string; out?: string[]; more?: number; error?: true };
 
 // The actions of the user show at once: the app changes its own list of agents, and then calls the bridge.
 // Until the bridge answers, each poll keeps the change. Then the app reads the agents again and drops the change.
@@ -7583,10 +7583,11 @@ function ToolTurn({ t, worker, media }: { t: Turn; worker: string; media?: React
     yonder.chat.tool(worker, t.id!, link.fetch).then(setFull, () => setFailed(true));
   };
   return (
-    <li className={`tool${t.error ? " error" : ""}${t.running ? " running" : ""}`}>
+    <li className={`tool${t.error ? " error" : ""}${t.waits ? " waits" : t.running ? " running" : ""}`}>
       <details onToggle={open}>
         <summary>
           {t.diff ? <Diff text={t.text} hunks={t.diff} /> : <div className="head">{swatches(t.text)}</div>}
+          {t.waits && <div className="out">Waiting…</div>}
           {t.out && (
             <div className="out">
               {t.out.map((l, i) => <div key={i}>{l || " "}</div>)}

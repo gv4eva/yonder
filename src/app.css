@@ -2827,8 +2827,8 @@ html:not([data-bubbles="off"]) .convo.bubbles > .user:is(.queued, .waits) {
   color: var(--muted);
   opacity: 0.8;
 }
-/* A tool call as the terminal of Claude Code shows it (ToolTurn): a green dot, a red dot for an error and a dot that
-   blinks while it runs, then the first lines of the result after "⎿". A tap opens the full input and result. */
+/* A tool call as the terminal of Claude Code shows it (ToolTurn): a green dot, a red dot for an error, a dot that
+   blinks while it runs and a gray dot while it waits for the call before it, then the first lines of the result after "⎿". A tap opens the full input and result. */
 .convo .tool:has(details) {
   margin: 4px 0;
   white-space: normal;
@@ -2853,8 +2853,11 @@ html:not([data-bubbles="off"]) .convo.bubbles > .user:is(.queued, .waits) {
 .convo .tool.error .head::before {
   background: var(--red);
 }
-.convo .tool.running .head::before {
+.convo .tool.running .head::before,
+.convo .tool.waits .head::before {
   background: var(--muted);
+}
+.convo .tool.running .head::before {
   animation: tool-blink 1s steps(2, jump-none) infinite;
 }
 @keyframes tool-blink {

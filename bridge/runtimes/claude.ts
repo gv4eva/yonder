@@ -142,13 +142,26 @@ export async function newestModels(binary: string, known: Record<string, string>
 // the first call with no result is the one that runs. The last call of the step often still waits for it.
 export type Call = { name: string; input?: Record<string, unknown> };
 export function callNow(events: Record<string, any>[]): Call | "thinking" | undefined {
+  const { step, open } = lastStep(events);
+  if (step.length) return open.length ? (open[0] as Call) : step.at(-1)!.type === "text" ? undefined : "thinking";
+}
+
+// The IDs of the calls that did not start yet: each call after a call that runs alone. Other calls, such as a read, a
+// search or a sub-agent, run at the same time.
+const ALONE = new Set(["Bash", "PowerShell", "Edit", "Write", "NotebookEdit"]);
+export function callsWaiting(events: Record<string, any>[]): Set<string> {
+  const { open } = lastStep(events);
+  const alone = open.findIndex((b) => ALONE.has(b.name));
+  return new Set(alone < 0 ? [] : open.slice(alone + 1).map((b) => b.id));
+}
+
+// The blocks of the last step of the agent, oldest first, and its calls with no result yet.
+function lastStep(events: Record<string, any>[]) {
   const blocks = (e: Record<string, any>): Record<string, any>[] => (Array.isArray(e.message?.content) ? e.message.content : []);
-  const id = events.find((e) => e.type === "assistant")?.message?.id;
-  if (!id) return;
-  const step = events.filter((e) => e.type === "assistant" && e.message?.id === id).reverse().flatMap(blocks);
+  const last = events.find((e) => e.type === "assistant")?.message?.id;
+  const step = last ? events.filter((e) => e.type === "assistant" && e.message?.id === last).reverse().flatMap(blocks) : [];
   const done = new Set(events.flatMap(blocks).map((b) => b.tool_use_id));
-  const call = step.find((b) => (b.type === "tool_use" || b.type === "server_tool_use") && !done.has(b.id));
-  return call ? (call as Call) : step.at(-1)?.type === "text" ? undefined : "thinking";
+  return { step, open: step.filter((b) => (b.type === "tool_use" || b.type === "server_tool_use") && !done.has(b.id)) };
 }
 
 if (import.meta.main) {
@@ -177,5 +190,9 @@ if (import.meta.main) {
   is(now(...step, ends("a"), ends("b"), says("3", { type: "thinking" })), "thinking", "the model writes its next step");
   is(now(...step, ends("a"), ends("b"), says("3", { type: "text" })), undefined, "a text is the last thing");
   is(now({ type: "user", message: { content: "Go" } }), undefined, "nothing yet");
+  const waiting = (...events: object[]) => [...callsWaiting(events.reverse())].join();
+  is(waiting(...step), "b", "the read waits for the command");
+  is(waiting(...step, ends("a")), "", "the read runs");
+  is(waiting(says("4", use("c", "Agent")), says("4", use("d", "Agent"))), "", "sub-agents run at the same time");
   console.log("ok: callNow gives the call that runs, not the last one of the step");
 }

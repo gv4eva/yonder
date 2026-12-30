@@ -41,7 +41,7 @@ import { answer, install as installRun, loginOf, logins, type SignIn, signedOut,
 import { type Added, BUILT_IN, install, registry } from "./runtimes/acp/registry";
 import { acpHost } from "./runtimes/acp/client";
 import * as Herdr from "./runtimes/herdr";
-import { type Agent, callNow, CLAUDE, CLAUDE_INSTALL, CLAUDE_SIGN_IN, control as claudeControl, fetchUsage, newerModel, newestModels, OWN_FLAGS, sessionsIn, SIGNED_OUT_CLAUDE, storedLogin } from "./runtimes/claude";
+import { type Agent, callNow, callsWaiting, CLAUDE, CLAUDE_INSTALL, CLAUDE_SIGN_IN, control as claudeControl, fetchUsage, newerModel, newestModels, OWN_FLAGS, sessionsIn, SIGNED_OUT_CLAUDE, storedLogin } from "./runtimes/claude";
 import { type Effort, isTrigger, type Mode, nextRun, type Reminder, type Schedule, schedules } from "./schedule";
 import { judge } from "./judge";
 import { keepOpen } from "./keep-open";
@@ -1832,6 +1832,8 @@ type Turn = {
   diff?: Hunk[];
   media?: Media[];
   running?: true;
+  // A running call that did not start yet: it waits for the call before it (callsWaiting).
+  waits?: true;
   id?: string;
   out?: string[];
   more?: number;
@@ -1970,6 +1972,7 @@ async function turns(w: Worker, count: number, bytes?: number, full = false) {
   // where the agent reads it or a copy of it (printOf).
   const events = await transcript(w.path, w.sessionId, bytes);
   const flagged = classified(events);
+  const waiting = callsWaiting(events);
   const attached = new Set(
     events
       .filter((e) => e.type === "user" || e.attachment?.type === "queued_command")
@@ -2012,7 +2015,7 @@ async function turns(w: Worker, count: number, bytes?: number, full = false) {
         const read: { media?: Media[] } = block.name === "Read" ? fresh(`\`${block.input?.file_path}\``) : {};
         const media = [...(result?.media ?? []), ...(read.media ?? [])];
         const detail = full && { id: block.id, ...(result && !diff && firstLines(block.name, result.text)), ...(result?.error && { error: true as const }) };
-        out.push({ who: "tool", text: full ? head(w.path, block) : describe(w.path, block), ...(diff && { diff }), ...(media.length && { media }), ...detail, ...(!result && { running: true as const }) });
+        out.push({ who: "tool", text: full ? head(w.path, block) : describe(w.path, block), ...(diff && { diff }), ...(media.length && { media }), ...detail, ...(!result && { running: true as const }), ...(waiting.has(block.id) && { waits: true as const }) });
       } else if (full && block.type === "thinking" && block.thinking?.trim()) out.push({ who: "thinking", text: block.thinking.trim().slice(0, 20_000) });
     }
     if (out.length >= count) break;
