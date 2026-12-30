@@ -5243,6 +5243,11 @@ export const profileName = (c: Cli, all: Cli[]) => (c.base ? `${c.name} · ${all
 // Code and a profile with the same account show twice.
 export const pickable = (list: Cli[], value: string) =>
   list.some((c) => c.base === "claude" && c.profile?.own) ? list.filter((c) => c.id !== "claude" || value === "claude") : list;
+// A row that starts an agent on this computer: it is on, and its program is here. The bridge says that Claude Code is on
+// even when it is not installed, because `cliOn` also picks the default CLI (`fine`), and a profile says on while its CLI
+// is in the list. So a menu that offers a CLI asks for the path too: the binary of the CLI, or the own program of a
+// profile (Program in Settings › Runtimes).
+export const runnable = (c: Cli) => c.on && !!(c.path || c.profile?.program);
 // WebKit makes a field of field-sizing: content 1 or 2 px narrower than its text and the caret. A caret at the end then
 // scrolls the field, and the first letter loses its left edge: "Wireframe" shows as "Nireframe". The width
 // of the scroll holds the caret. An empty field keeps field-sizing, so that it fits its placeholder.
@@ -5723,10 +5728,11 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
   // The action sheet of a theme in place of the native menu of the three dots (src/ask.tsx).
   const [acting, setActing] = useState(false);
   useEffect(() => setNext({}), [w.id]);
-  // Each CLI that is on, and each profile of those CLIs. A choice of another CLI copies the conversation on the next message.
-  // The list gives the profile name. The menu stores the id.
+  // Each CLI that runs on this computer, and each profile of those CLIs, and the CLI of this agent, which the menu shows
+  // as the value it has now. A choice of another CLI copies the conversation on the next message. The list gives the
+  // profile name. The menu stores the id.
   const cliId = w.cli ?? "claude";
-  const cliReady = (id: string) => id === cliId || id === "claude" || clis.clis.some((c) => c.id === id && !c.base && c.on);
+  const cliReady = (id: string) => id === cliId || clis.clis.some((c) => c.id === id && !c.base && runnable(c));
   const profileChoices = pickable(clis.clis.filter((c) => cliReady(c.base ?? c.id)), next.profile ?? w.profile ?? cliId);
   const change = (c: { model?: string; effort?: string; mode?: string; profile?: string }) => {
     // A model picked for the old profile may not exist in the CLI of the new one.
@@ -6626,15 +6632,17 @@ function NewAgent({ typed, onTalk, project, far, onBack, onStarted, onFail, imag
   const edge = useSwipeBack(onBack);
   const [sendError, setSendError] = useState("");
   useReport(sendError);
-  // The CLI of the new agent starts on the CLI row of the Agents tab. Its menu shows only when two or more CLIs are on, in
+  // The CLI of the new agent starts on the CLI row of the Agents tab. Its menu shows only when two or more CLIs can run, in
   // a row of its own, because the three other menus fill the row of a phone. The other menus then show the values of
   // that CLI: "Default model" lets the CLI pick its model.
   // A profile is in the menu too, and its CLI (`base`) gives the other menus.
-  const on = pickable(clis.clis.filter((c) => c.on), clis.cli);
+  const on = pickable(clis.clis.filter(runnable), clis.cli);
   // The CLI that the user picked here, or else the default profile, which can load after the view opens: the profile of
-  // the project (set_project_profile), else the one of the Settings.
+  // the project (set_project_profile), else the one of the Settings. A default that cannot run — Claude Code on a
+  // computer without it — gives the first CLI that can run, and the start names that one.
   const [picked, setCli] = useState("");
-  const base = (!far && clis.clis.find((c) => c.base && c.name === project.profile)?.id) || clis.cli;
+  const wanted = (!far && clis.clis.find((c) => c.base && c.name === project.profile)?.id) || clis.cli;
+  const base = on.some((c) => c.id === wanted) ? wanted : (on[0]?.id ?? wanted);
   const cli = picked || base;
   const kind = (id: string) => clis.clis.find((c) => c.id === id)?.base ?? id;
   const other = kind(cli) !== "claude" ? clis.clis.find((c) => c.id === kind(cli)) : undefined;
@@ -6668,10 +6676,11 @@ function NewAgent({ typed, onTalk, project, far, onBack, onStarted, onFail, imag
       // The images leave the screen at once, and come back when the agent does not start.
       back = paths.length ? images.sent(paths) : undefined;
       // The default profile goes as no CLI, so the bridge can start the agent on another account when the default has
-      // used all of its session or its week (roomy in bridge/main.ts).
+      // used all of its session or its week (roomy in bridge/main.ts). A CLI that the view picked up because the default
+      // cannot run is named, since the bridge would use the default.
       const args = {
         project: all ? "" : (far?.project ?? project).path, task, name: "",
-        ...(cli !== base && { cli }),
+        ...(cli !== wanted && { cli }),
         ...(model !== "auto" && { model }),
         ...(effort !== "auto" && { effort }),
         mode,

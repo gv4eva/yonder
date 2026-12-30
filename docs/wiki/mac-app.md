@@ -93,6 +93,12 @@ Tauri wraps a React web app with Base UI. The phone app shows the same front end
 
 ## A new agent
 
+- **A CLI that is not on the computer is not offered.** Claude Code answers `on: true` in `/clis` even when it is not
+  installed, because `cliOn` also picks the default CLI of the bridge (`fine`). So the New agent view, the profile menu
+  of an agent and the Default profile row of the Settings ask for `path` too: the binary of the CLI, or the program of a
+  profile (`runnable` in `src/App.tsx`), and a menu keeps the value it has. A default that cannot run gives the New agent
+  view the first CLI that can run, and the start names that CLI, so the bridge does not use the default. Settings ›
+  Agents still lists Claude Code, for its install and its sign-in.
 - **The chat of a new agent opens after the send** (Open new agents, on by default). The user wants to stay with the
   agent that got the message, and goes back with the back button. It opens on the poll 300 ms after the send, with the
   short ID `new…`, and follows the new ID by the number of the agent, because the other CLIs give no `startId`. A

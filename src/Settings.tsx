@@ -17,7 +17,7 @@ import { loadPairing, loadPairings, macName, type Pairing, renamePairing, switch
 import { Pair } from "./Pair";
 import { ProfilePage } from "./Profiles";
 import { isTrigger, loadSchedules, type Schedule, ScheduleList, SchedulePage } from "./Schedules";
-import { ago, CallRow, type CallLog, type ClaudeUsage, EFFORTS, Logins, MODELS, MODES, pickable, profileLabel, profileName, resets, shrink, usageLabel, useSwipeBack, weekLimit } from "./App";
+import { ago, CallRow, type CallLog, type ClaudeUsage, EFFORTS, Logins, MODELS, MODES, pickable, profileLabel, profileName, resets, runnable, shrink, usageLabel, useSwipeBack, weekLimit } from "./App";
 import { ask as nativeAsk, message as nativeMessage } from "./ask";
 import { themed, useLook } from "./look";
 import { invoke } from "@tauri-apps/api/core";
@@ -1215,7 +1215,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                 <div className="group">
                   <div className="row">
                     <span>Default profile</span>
-                    <Dropdown value={clis.cli} onChange={(cli) => setClis({ cli })} options={pickable(clis.clis.filter((c) => c.on), clis.cli).map((c) => ({ value: c.id, label: profileLabel(profileName(c, clis.clis), c) }))} />
+                    <Dropdown value={clis.cli} onChange={(cli) => setClis({ cli })} options={pickable(clis.clis.filter((c) => c.id === clis.cli || runnable(c)), clis.cli).map((c) => ({ value: c.id, label: profileLabel(profileName(c, clis.clis), c) }))} />
                   </div>
                 </div>
                 <p className="page-note">{swap(`A new task on ${pairing ? macName(pairing) : "this computer"} uses this default profile. Each computer has its own.`)}</p>
