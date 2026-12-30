@@ -30,6 +30,8 @@ export type Look = {
   chrome?: "native" | "page";
   copy?: Record<string, string>;
   page?: string;
+  // The pages of a style (docs/wiki/screens.md): the HTML by name. A tab names one with `page`.
+  pages?: Record<string, string>;
   tools?: string[];
   abilities?: string[];
   calls?: string[];

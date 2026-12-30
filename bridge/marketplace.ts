@@ -212,6 +212,8 @@ export async function install(root: string, e: Theme, get: Get = fetch, byUser =
   if (!got["theme.json"]) throw new Error(`${e.name} has no theme.json.`);
   const look = JSON.parse(got["theme.json"]);
   if (!look || typeof look !== "object" || Array.isArray(look) || "page" in look) throw new Error(`The theme.json of ${e.name} is not a theme.`);
+  // A page can act on the agents, and the entry of a style tells the person of no page. So a style with pages does not install.
+  if ("pages" in look) throw new Error(`Yonder refused ${e.name}: a style of the Marketplace cannot bring its own pages.`);
   // The list and the file must agree: a style names no page, and an own screen has its page.
   if ((look.kind === "screen") !== screen || (screen && !got["page.html"])) throw new Error(`Yonder refused ${e.name}: its files do not match its entry.`);
   take(root, name, screen ? { ...look, kind: "screen", page: got["page.html"], from: e.id } : { ...look, kind: "style", from: e.id }, "From the Marketplace");

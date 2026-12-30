@@ -268,18 +268,23 @@ type Link = { fetch: typeof bridgeFetch; call: (tool: string, args: Record<strin
 const HERE_LINK: Link = { fetch: bridgeFetch, call: callTool, act };
 const LinkOf = createContext<Link>(HERE_LINK);
 
-// A tab that shows an installed screen in the content area (docs/wiki/screens.md). It is an own screen with the same frame
+// A tab that shows an installed screen, or a page of the style in use, in the content area (docs/wiki/screens.md). It is an own screen with the same frame
 // and the same gates (src/OwnScreen.tsx). A page that fails shows the reason in its tab, and the rest of the app stays.
 // A page that never gives the thread back stops the app too, because WebKit runs them on one thread. So the name of the
 // page stays in `pageStart` for its first 10 seconds, and a start that still finds it there does not open the page again.
 // shortcut: a page that hangs later still needs a restart of the app; run the frame in a process of its own to stop that.
 const PAGE_START = "pageStart";
 function PageTab({ route, mode, context, onBadge }: { route: PageRoute; mode: string; context: () => unknown; onBadge: (n: number) => void }) {
-  const [look, setLook] = useState<Theme | undefined>(() => pageCopy(route.screen));
+  // A page of the style comes with the look in use, so there is nothing to ask the computer for.
+  const style = shownLook();
+  const carried = route.page ? style.look.pages?.[route.page] : undefined;
+  const [loaded, setLook] = useState<Theme | undefined>(() => (route.page ? undefined : pageCopy(route.screen)));
+  const look = useMemo(() => (route.page ? (carried ? { ...style.look, kind: "screen" as const, page: carried } : undefined) : loaded), [style.look, carried, route.page, loaded]);
   const [error, setError] = useState(() => (localStorage.getItem(PAGE_START) === route.screen ? "It stopped the app the last time that it opened." : ""));
   const [missing, setMissing] = useState(""); // Why there is no page to show yet.
   const [tries, setTries] = useState(0);
   useEffect(() => {
+    if (route.page) return setMissing(carried ? "" : `The theme has no page "${route.page}".`);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let live = true;
     // It asks again until it has the page: a start can come before the computer answers, and a screen can come later.
@@ -292,7 +297,12 @@ function PageTab({ route, mode, context, onBadge }: { route: PageRoute; mode: st
       });
     load();
     return () => ((live = false), clearTimeout(timer));
-  }, [route.screen, tries]);
+  }, [route.screen, route.page, tries, carried]);
+  // A new version of the style brings a new page, so an error of the page before goes.
+  const first = useRef(carried);
+  useEffect(() => {
+    if (first.current !== carried) (first.current = carried), setError("");
+  }, [carried]);
   const why = error || (look && look.kind !== "screen" ? `"${route.screen}" is a style, and a tab shows a screen.` : "");
   const runs = !!look && !why;
   useEffect(() => {
@@ -313,7 +323,7 @@ function PageTab({ route, mode, context, onBadge }: { route: PageRoute; mode: st
       </Empty>
     );
   if (!look) return missing ? <Empty title="No page here"><span className="page-error">{missing}</span></Empty> : null;
-  return <OwnScreen key={tries} id={route.screen} look={look} mode={mode} route={{ id: route.id, screen: route.screen, mode: "tab" }} context={context} onBadge={onBadge} onError={setError} />;
+  return <OwnScreen key={tries} id={route.page ? style.id : route.screen} look={look} mode={mode} route={{ id: route.id, screen: route.screen, mode: "tab" }} context={context} onBadge={onBadge} onError={setError} />;
 }
 
 export function App() {

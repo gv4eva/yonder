@@ -13,8 +13,17 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
 
 ## A style
 
-- **A style is data only (`themes/<name>/theme.json`).** So it cannot break the app: a value that is not valid keeps
-  its default.
+- **A style is data, and the pages that it carries (`themes/<name>/theme.json`).** So it cannot break the app: a value
+  that is not valid keeps its default, and a page runs in the frame of an own screen.
+- **A style can carry its own pages (`pages`), so the Look list shows one entry.** Before, a page that served only one
+  style was a second theme in the list. A tab names a page with `page`, and the page has the grants of the style. A page
+  installed on its own stays a theme, and a tab names it with `screen`.
+- **`pages` is a list of names, not of paths (`pageNames` in `bridge/ui.ts`).** The page `inbox` is `inbox.html` next to
+  theme.json, or in `dist/` of a build. With a path, a theme could put any file of the computer into a page.
+- **A style of the Marketplace cannot carry pages.** A page can act on the agents, so an own screen installs only after
+  the person reads what it can do, and the iPhone lists none that is not built in. A style asks nothing.
+- **Each page of a style goes to the account as a file, as the page of an own screen.** So the backup stays small. A
+  bridge of before drops the tab of such a page and keeps the rest of the style.
 - **A screen draws its own controls unless it asks for the native ones (`themedOf` in `src/look.ts`).** A style that
   sets `"chrome": "native"` keeps the tab bar, the buttons, the switches, the menus, the alerts and the attach sheet of
   iOS, so a restyle of the default screen keeps the glass of the shell. Every other style draws them itself, in its own

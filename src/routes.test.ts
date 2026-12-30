@@ -79,3 +79,17 @@ test("the bar keeps at most 8 tabs", () => {
   const many = Array.from({ length: 12 }, (_, i) => ({ id: `tab-${i}`, screen: "agents" }));
   expect(routesOf(many)).toHaveLength(8);
 });
+
+test("a tab shows a page that the theme carries", () => {
+  const routes = routesOf([
+    { id: "inbox", page: "inbox", title: "Inbox" },
+    { id: "closed", title: "Closed" },
+    { id: "bad", page: "Not A Name" },
+    { id: "sneaky", screen: "agents", page: "inbox" },
+  ]);
+  expect(routes).toEqual([
+    { id: "inbox", screen: "inbox", page: "inbox", title: "Inbox" },
+    { id: "closed", screen: "closed", title: "Closed" },
+    { id: "sneaky", screen: "agents" },
+  ]);
+});

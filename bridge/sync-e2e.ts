@@ -92,7 +92,7 @@ try {
   // A: the first computer. B: a new computer with its own values.
   const work = { id: "work", name: "Work", cli: "claude", own: true };
   const page = `<p>Grid</p><script>yonder.ready()</script><!-- ${"x".repeat(3_000_000)} -->`;
-  const a = start("a", { contextDetail: "verbose", steer: true, accent: "#0090ff", defaultFolder: "/a/work", mode: "auto", cli: "work", profiles: [{ ...work, env: { KEY: "a-secret" }, program: "/a/claude" }] }, { theme: "dark", wake: "on" }, { night: style, grid: { name: "Grid", kind: "screen" }, shop: { name: "Shop", kind: "screen" } }, { grid: page, shop: "<p>Shop</p><script>yonder.ready()</script>" }, { "shop/package.json": JSON.stringify({ scripts: { build: "mkdir -p dist && cp index.html dist/index.html" } }), "shop/src/app.js": "export const shop = 1;" });
+  const a = start("a", { contextDetail: "verbose", steer: true, accent: "#0090ff", defaultFolder: "/a/work", mode: "auto", cli: "work", profiles: [{ ...work, env: { KEY: "a-secret" }, program: "/a/claude" }] }, { theme: "dark", wake: "on" }, { night: style, tabs: { name: "Tabs", kind: "style", pages: ["inbox"], tabs: [{ id: "inbox", page: "inbox" }, { id: "closed" }] }, grid: { name: "Grid", kind: "screen" }, shop: { name: "Shop", kind: "screen" } }, { grid: page, shop: "<p>Shop</p><script>yonder.ready()</script>" }, { "tabs/inbox.html": "<p>Inbox</p><script>yonder.ready()</script>", "shop/package.json": JSON.stringify({ scripts: { build: "mkdir -p dist && cp index.html dist/index.html" } }), "shop/src/app.js": "export const shop = 1;" });
   const b = start("b", { contextDetail: "minimal", defaultFolder: "/b/work", profiles: [{ id: "work", name: "Old", cli: "claude", env: { KEY: "b-secret" } }] }, { theme: "light", wake: "off" });
   for (const x of [a, b]) await until(`the bridge on ${x.port} answers`, () => call(x, "/sync").then((s) => s.token === false));
   await until("the screen of A has version 1", () => existsSync(join(a.config, "ui", "night", "1.json")));
@@ -113,6 +113,8 @@ try {
   // The page of an own screen goes as a file, and the backup names it by its sha256.
   const grid = backup.data["screen:grid"]?.v as { page?: { sha256: string; size: number } };
   assert(grid?.page?.sha256 && files.get(grid.page.sha256) === readFileSync(join(a.config, "ui", "grid", "1.html"), "utf8"), "the page goes to the files, and the backup names its sha256");
+  const tabs = backup.data["screen:tabs"]?.v as { pages?: Record<string, { sha256: string }> };
+  assert(files.get(tabs?.pages?.inbox?.sha256 ?? "")?.includes("<p>Inbox</p>"), "a page of a style goes to the files, and the backup names its sha256");
   assert(JSON.stringify(backup.data).length < 100_000, "the backup stays small with a page of 3 MB");
   const shop = backup.data["screen:shop"]?.v as { bundle?: { sha256: string } };
   assert(shop?.bundle?.sha256 && files.get(shop.bundle.sha256) === readFileSync(join(a.config, "ui", "shop", "1.src.json"), "utf8"), "the source of a built theme goes to the files, and the backup names its sha256");
@@ -126,6 +128,7 @@ try {
   await until("B gets the theme of the account", () => read(b, "phone.json").theme === "dark");
   await until("B gets the screen and uses it", () => existsSync(join(b.config, "ui", "night", "1.json")) && read(b, "phone.json").ui?.startsWith("night@"));
   await until("B gets the page of the own screen from the files", () => readFileSync(join(b.config, "ui", "grid", "1.html"), "utf8") === page);
+  await until("B gets the page that a style carries", () => readFileSync(join(b.config, "ui", "tabs", "1-inbox.html"), "utf8").includes("<p>Inbox</p>") && read(b, "ui/tabs/theme.json").pages[0] === "inbox");
   await until("B takes a page that a bridge of before put in the backup", () => readFileSync(join(b.config, "ui", "old", "1.html"), "utf8").includes("<p>Old</p>"));
   await until("B gets the source of the built theme, to change it there", () => readFileSync(join(b.config, "ui", "shop", "src", "app.js"), "utf8") === "export const shop = 1;" && existsSync(join(b.config, "ui", "shop", "package.json")));
   assert(!existsSync(join(b.config, "ui", "shop", "theme.json")) || !("bundle" in JSON.parse(readFileSync(join(b.config, "ui", "shop", "theme.json"), "utf8"))), "the name of the source does not go into theme.json");

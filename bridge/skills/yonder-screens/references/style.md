@@ -71,12 +71,13 @@ areas.
 | `look.icons` | `plain` shows each app of the Canvas tab as an icon of Yonder on a plain tile, picked from its name, as in Terminal. An icon that the user picked or uploaded still shows. Leave it out for the icons that the agents draw. |
 | `look.rail` | `starred` shows a column of icons at the left, as the servers of Discord: All projects, then Yonder and the starred projects. A tap selects the project. Leave it out for no rail. |
 | `talk` | `bar` or `big`. `big` gives a large call screen. |
-| `tabs` | The tab bar, as a list of `{ "id", "screen", "title", "icon" }`. `id` names the tab, `screen` is what it shows, `title` renames it, and `icon` gives it an icon (a name of an icon of Yonder, or SVG markup). `screen` is a built-in view (`agents`, `completed`, `saved`, `closed`, `preview` or `search`), or the name of an installed own screen: a page tab. Only these tabs show, in this order, at most 8. The first one opens at the start. Leave it out for the six tabs of Yonder. |
+| `tabs` | The tab bar, as a list of `{ "id", "screen", "title", "icon" }`. `id` names the tab, `screen` is what it shows, `title` renames it, and `icon` gives it an icon (a name of an icon of Yonder, or SVG markup). `screen` is a built-in view (`agents`, `completed`, `saved`, `closed`, `preview` or `search`), or the name of an installed own screen: a page tab. For a page of the style itself, use `page` in place of `screen`. Only these tabs show, in this order, at most 8. The first one opens at the start. Leave it out for the six tabs of Yonder. |
+| `pages` | The pages that the style carries, as a list of names: `["inbox"]`. The page `inbox` is the file `inbox.html` next to theme.json, or in `dist/` of a build. A tab shows it with `"page": "inbox"`. Settings lists the style once. A style with pages cannot go to the Marketplace. |
 | `chrome` | `native` keeps the native tab bar, the glass buttons, the switches and the menus of the iPhone, with the routes, the counts, the badge and the accent of the style. Leave it out, or use `page`, for the controls that the page draws. An own screen always draws its own. |
 | `copy` | Other words for `title`, `call`, `endCall` and `message`. |
-| `tools` | Own screen: the MCP tools of Yonder that `yonder.tool` can call. |
-| `abilities` | Own screen: the abilities of the phone that `yonder.phone.ability` can use. |
-| `calls` | Own screen: the calls of the API that `yonder.api` can make, such as `mice.start`, and each path that `yonder.host(name).api` may reach on another computer, such as `/conversation`. |
+| `tools` | Own screen, or a style with `pages`: the MCP tools of Yonder that `yonder.tool` can call. |
+| `abilities` | Own screen, or a style with `pages`: the abilities of the phone that `yonder.phone.ability` can use. |
+| `calls` | Own screen, or a style with `pages`: the calls of the API that `yonder.api` can make, such as `mice.start`, and each path that `yonder.host(name).api` may reach on another computer, such as `/conversation`. |
 
 A value that is not valid keeps its default, and an unknown key does
 nothing. A tab title or a `copy` value with "agent" or "agents" gets the
@@ -90,7 +91,7 @@ use them.
 
 A page tab shows an own screen in the content area, with the same gates as
 over the whole screen: `tools`, `abilities` and `calls` of its own
-theme.json. The page gets `yonder.route`, `yonder.context` and
+theme.json. A page of the style (`pages`) has those of the style. The page gets `yonder.route`, `yonder.context` and
 `yonder.tab.badge` (references/api.md). It starts again each time its tab
 opens, so it keeps nothing between two visits. A page that does not start
 shows the reason in its tab. It draws under the tab bar, as the lists do, so

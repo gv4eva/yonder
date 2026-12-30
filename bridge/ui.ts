@@ -11,7 +11,7 @@ import { lintScreen } from "./screen-lint";
 import { REACT_STARTER } from "./starter-react";
 import { AGENTS, PROJECTS, USAGE } from "../src/playground/data";
 
-export type Look = Record<string, unknown> & { name?: string; about?: string; kind?: string; page?: string; from?: string };
+export type Look = Record<string, unknown> & { name?: string; about?: string; kind?: string; page?: string; pages?: Record<string, string>; from?: string };
 type Meta = { note?: string; by?: string; bad?: boolean; error?: string };
 // `source`: the last change time and the hash of the folder that the last version came from, so a folder that did not
 // change makes no new version. `error`: why the last build failed.
@@ -25,6 +25,19 @@ const NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
 // bridge gzips the answer of a large page (/ui in bridge/main.ts), and the phone unzips it (src/look.ts).
 const MAX_PAGE = 4_000_000;
 const MAX_ZIP = 1_000_000;
+
+// The pages that a style carries (docs/wiki/screens.md). theme.json lists their names, and each one is the file
+// <name>.html next to theme.json, or in dist/ of a build. So a theme names no path, and it can reach no file outside its
+// folder. A version keeps each page as <n>-<name>.html. In a look, `pages` holds the HTML by name.
+// A name starts with a letter, so its file is never one of the versions (3.html).
+const PAGE_NAME = /^[a-z][a-z0-9-]{0,39}$/;
+export function pageNames(pages: unknown): string[] {
+  const names = Array.isArray(pages) ? pages : pages && typeof pages === "object" ? Object.keys(pages) : [];
+  if (pages !== undefined && !names.length) throw new Error('"pages" is a list of names, such as ["inbox"].');
+  const bad = names.find((n) => typeof n !== "string" || !PAGE_NAME.test(n) || n === "index");
+  if (bad !== undefined) throw new Error(`${JSON.stringify(bad)} is not the name of a page. Use a to z, 0 to 9 and -, and start with a letter. The page "inbox" is the file inbox.html.`);
+  return names;
+}
 
 export const slug = (s: string) =>
   s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "") || "screen";
@@ -91,6 +104,7 @@ export function read(root: string, name: string, n?: number): { n: number; look:
   if (!v) throw new Error(n ? `The screen ${name} has no version ${n}.` : all.length ? `Each version of ${name} failed.` : `There is no screen ${name}.`);
   const look = JSON.parse(readFileSync(join(dir, `${v.n}.json`), "utf8")) as Look;
   if (look.kind === "screen") look.page = existsSync(join(dir, `${v.n}.html`)) ? readFileSync(join(dir, `${v.n}.html`), "utf8") : "";
+  if (look.pages) look.pages = Object.fromEntries(pageNames(look.pages).map((p) => [p, readFileSync(join(dir, `${v.n}-${p}.html`), "utf8")]));
   return { n: v.n, look };
 }
 
@@ -145,6 +159,9 @@ const withRoutes = (look: Look): Look => (look.tabs === undefined ? look : { ...
 
 const sized = (look: Look) => {
   if (typeof look.page === "string" && look.page.length > MAX_PAGE) throw new Error("The page is larger than 4 MB.");
+  for (const [name, page] of Object.entries(look.pages ?? {})) {
+    if (typeof page === "string" && page.length > MAX_PAGE) throw new Error(`The page "${name}" is larger than 4 MB.`);
+  }
   if (Bun.gzipSync(JSON.stringify(look)).length > MAX_ZIP) throw new Error("The page is larger than 1 MB when gzipped. Make the pictures and the scripts smaller.");
 };
 
@@ -155,9 +172,13 @@ export function save(root: string, name: string, look: Look, m: Meta = {}) {
   const dir = dirOf(root, name);
   mkdirSync(dir, { recursive: true });
   const n = (numbers(dir)[0] ?? 0) + 1;
-  const { page, ...data } = look;
+  const { page, pages, ...data } = look;
+  const names = pageNames(pages);
   sized(look);
   if (data.kind === "screen") writeFileSync(join(dir, `${n}.html`), typeof page === "string" ? page : "");
+  // The pages of a style keep their own files, and the version keeps their names.
+  for (const p of names) writeFileSync(join(dir, `${n}-${p}.html`), String(pages![p]));
+  if (names.length) data.pages = names;
   writeFileSync(join(dir, `${n}.json`), JSON.stringify(data, null, 2) + "\n");
   if (m.note || m.by) meta(dir, n, m);
   return n;
@@ -180,7 +201,7 @@ const sourceOf = (dir: string) => (existsSync(join(dir, "source")) ? join(dir, "
 export const MANIFESTS = ["theme.json", "screen.json"];
 const manifestOf = (dir: string) => [sourceOf(dir), dir].flatMap((d) => MANIFESTS.map((f) => join(d, f))).find((f) => existsSync(f));
 // The files that the bridge writes, and the folders of a build, are not changes of the source.
-const OWN = /^(\d+\.(json|html|src\.json)|state\.json|build\.log|CLAUDE\.md)$/;
+const OWN = /^(\d+\.(json|html|src\.json)|\d+-[a-z][a-z0-9-]*\.html|state\.json|build\.log|CLAUDE\.md)$/;
 const SKIP = new Set(["node_modules", ".git", "dist", "starter"]);
 // The newest change time of the files of a screen folder, with its source.
 // shortcut: reads up to 2000 files each 3 seconds; watch the folders if that ever costs.
@@ -299,7 +320,18 @@ function pack(dir: string, built: boolean): Look {
   const base = built ? join(src, String(conf.dist ?? "dist")) : src;
   const html = join(base, "index.html");
   const kind = conf.kind ?? (existsSync(html) ? "screen" : "style");
-  if (kind !== "screen") return withRoutes({ ...conf, kind });
+  if (kind !== "screen") {
+    // A link out of the folder is no page of the theme.
+    const pages = pageNames(conf.pages).map((name) => {
+      const file = join(base, `${name}.html`);
+      if (!existsSync(file) || !realpathSync(file).startsWith(realpathSync(src) + sep)) throw new Error(`The theme has no page ${name}.html${built ? ` in ${String(conf.dist ?? "dist")}/` : ""}.`);
+      const page = inline(readFileSync(file, "utf8"), base, src);
+      if (!page.trim()) throw new Error(`The page ${name}.html is empty.`);
+      return [name, page];
+    });
+    return withRoutes({ ...conf, kind, ...(pages.length && { pages: Object.fromEntries(pages) }) });
+  }
+  if (conf.pages !== undefined) throw new Error('"pages" is for a style. An own screen has one page, index.html.');
   if (!existsSync(html)) throw new Error(`The screen has no ${built ? `${String(conf.dist ?? "dist")}/` : ""}index.html.`);
   return withRoutes({ ...conf, kind, page: inline(readFileSync(html, "utf8"), base, src) });
 }
@@ -343,8 +375,14 @@ export async function publish(root: string, name: string, force = false) {
     const look = pack(dir, !!pkg?.scripts?.build);
     // A page that throws, does not start, or cuts a control at the Mac or the phone size does not become a version.
     sized(look);
-    const bad = Bun.hash(JSON.stringify(look)).toString(36) !== last?.hash ? await lintScreen(look) : undefined;
-    if (bad) throw new Error(`The check failed: ${bad}`);
+    if (Bun.hash(JSON.stringify(look)).toString(36) !== last?.hash) {
+      const bad = await lintScreen(look);
+      if (bad) throw new Error(`The check failed: ${bad}`);
+      for (const [name, page] of Object.entries(look.pages ?? {})) {
+        const why = await lintScreen({ ...look, kind: "screen", page });
+        if (why) throw new Error(`The check of ${name}.html failed: ${why}`);
+      }
+    }
     const n = commit(root, name, look, mtime, { note: "From the folder" });
     // The source of a built theme goes with its version, so the sync can carry it. An imported folder keeps its own.
     const source = n && pkg?.scripts?.build && src === dir ? bundle(dir) : undefined;
@@ -377,7 +415,10 @@ export async function watch(root: string, done?: (name: string, n: number) => vo
 function write(root: string, name: string, look: Look, m: Meta) {
   const dir = dirOf(root, name);
   mkdirSync(dir, { recursive: true });
-  const { page, ...data } = look;
+  const { page, pages, ...data } = look;
+  const names = pageNames(pages);
+  if (names.length) data.pages = names;
+  for (const p of names) writeFileSync(join(dir, `${p}.html`), String(pages![p]));
   rmSync(join(dir, "screen.json"), { force: true });
   writeFileSync(join(dir, "theme.json"), JSON.stringify(data, null, 2) + "\n");
   if (typeof page === "string") writeFileSync(join(dir, "index.html"), page);

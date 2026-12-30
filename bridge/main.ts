@@ -907,7 +907,12 @@ const sync = syncer({
         // the blank page to every computer (docs/wiki/screens.md).
         const { look, n } = latestScreen(SCREENS, name);
         const source = readSource(SCREENS, name, n);
-        out[`screen:${name}`] = typeof look.page === "string" ? { ...look, page: pageRef(look.page), ...(source && { bundle: pageRef(source) }) } : look;
+        out[`screen:${name}`] = {
+          ...look,
+          ...(typeof look.page === "string" && { page: pageRef(look.page) }),
+          ...(look.pages && { pages: Object.fromEntries(Object.entries(look.pages).map(([p, html]) => [p, pageRef(html)])) }),
+          ...(source && { bundle: pageRef(source) }),
+        };
       } catch {} // Each version of it failed.
     return out;
   },
@@ -917,6 +922,7 @@ const sync = syncer({
         const { look, n } = latestScreen(SCREENS, name);
         const files: [string, "page.html" | "source.json"][] = [];
         if (typeof look.page === "string" && look.page.trim()) files.push([look.page, "page.html"]);
+        for (const html of Object.values(look.pages ?? {})) files.push([html, "page.html"]);
         const source = readSource(SCREENS, name, n);
         if (source) files.push([source, "source.json"]);
         for (const [text, kind] of files) if (!sentPages.has(pageRef(text).sha256)) sentPages.add((await sendFile(SITE, token, kind, text)).sha256);
@@ -932,19 +938,20 @@ const sync = syncer({
         if (existsSync(join(SCREENS, name))) deleteScreen(name);
         return;
       }
-      const { bundle, ...look } = v as Look & { page?: unknown; bundle?: PageRef };
+      const { bundle, pages: refs, ...look } = v as Omit<Look, "pages"> & { page?: unknown; pages?: Record<string, PageRef>; bundle?: PageRef };
       const ref = look.page && typeof look.page === "object" ? (look.page as PageRef) : undefined;
       // An empty page never replaces a page that this computer has: a version that built to 0 bytes on another computer
       // would blank the screen here too (docs/wiki/screens.md). A style has no page, so it comes as before.
       if (ref?.size === 0) return;
       // The source of a built theme comes with its page, so the next change on this computer starts from the source.
       const [page, source] = await Promise.all([ref && getFile(SITE, token, ref.sha256), bundle?.sha256 ? getFile(SITE, token, bundle.sha256) : undefined]);
-      const next = page ? { ...look, page } : (look as Look);
+      const pages = refs && Object.fromEntries(await Promise.all(Object.entries(refs).map(async ([p, r]) => [p, await getFile(SITE, token, r.sha256)])));
+      const next = { ...look, ...(page && { page }), ...(pages && { pages }) } as Look;
       const screen = next.kind === "screen" || next.page !== undefined;
       if (screen && !(typeof next.page === "string" && next.page.trim()) && pageHere(SCREENS, name).trim()) return;
       const n = takeScreen(SCREENS, name, next) ?? readScreen(SCREENS, name).n;
       if (source) takeSource(SCREENS, name, n, source);
-      for (const r of [ref, bundle]) if (r?.sha256) sentPages.add(r.sha256);
+      for (const r of [ref, bundle, ...Object.values(refs ?? {})]) if (r?.sha256) sentPages.add(r.sha256);
       return;
     }
     // The profiles of the user stay on this computer, and the Hermes installation finds its own: a profile is a home with
@@ -6970,6 +6977,7 @@ async function publishTheme(theme: string, o: { name?: string; about?: string; l
   if (SCREEN_SAMPLES[theme]) throw new Error(`${theme} is a built-in theme. Fork it with customize, change it, then publish the fork.`);
   const { look } = readScreen(SCREENS, theme);
   const { page, from: _, ...json } = look;
+  if (json.pages) throw new Error(`${theme} brings its own pages, and the Marketplace takes a style with no page. Publish each page as an own screen, and name it with "screen" in the tab.`);
   if (json.kind === "screen" && typeof page !== "string") throw new Error(`${theme} has no page.`);
   const files = { theme: (await sendFile(SITE, token, "theme.json", JSON.stringify(json, null, 2) + "\n")).sha256, page: typeof page === "string" ? (await sendFile(SITE, token, "page.html", page)).sha256 : null };
   const res = await fetch(`${SITE}/api/app/marketplace`, {

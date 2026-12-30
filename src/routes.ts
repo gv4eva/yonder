@@ -10,7 +10,8 @@ export type Screen = (typeof SCREENS)[number];
 // A tab of the bar: `id` is its route, `screen` the view that it shows, or the name of an installed screen: a page tab.
 // `title` and `icon` come from the theme.
 export type ViewRoute = { id: string; screen: Screen; title?: string; icon?: string };
-export type PageRoute = { id: string; screen: string; title?: string; icon?: string };
+// `page` names a page of the style itself (docs/wiki/screens.md). It has no installed screen, so `screen` is the same name.
+export type PageRoute = { id: string; screen: string; page?: string; title?: string; icon?: string };
 export type Route = ViewRoute | PageRoute;
 export const isScreen = (s: unknown): s is Screen => typeof s === "string" && (SCREENS as readonly string[]).includes(s);
 export const isView = (r: Route): r is ViewRoute => isScreen(r.screen);
@@ -31,15 +32,17 @@ export function routesOf(tabs: unknown): Route[] {
   const out: Route[] = [];
   for (const raw of tabs) {
     if (!raw || typeof raw !== "object" || out.length >= MAX_ROUTES) continue;
-    const { id, screen, title, icon } = raw as Record<string, unknown>;
+    const { id, screen, page, title, icon } = raw as Record<string, unknown>;
     if (typeof id !== "string" || !id.trim()) continue;
     const key = id.trim().slice(0, 2 * MAX_TITLE);
     if (RESERVED.includes(key) || out.some((r) => r.id === key)) continue;
-    const view = isScreen(screen) ? screen : isScreen(key) ? key : typeof screen === "string" && PAGE.test(screen) ? screen : undefined;
+    const carried = !isScreen(screen) && typeof page === "string" && PAGE.test(page) ? page : "";
+    const view = isScreen(screen) ? screen : isScreen(key) ? key : carried || (typeof screen === "string" && PAGE.test(screen) ? screen : undefined);
     if (!view) continue;
     out.push({
       id: key,
       screen: view,
+      ...(carried ? { page: carried } : {}),
       ...(typeof title === "string" && title.trim() ? { title: title.trim().slice(0, MAX_TITLE) } : {}),
       ...(typeof icon === "string" && icon.trim() ? { icon: icon.trim() } : {}),
     });

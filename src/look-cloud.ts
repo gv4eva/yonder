@@ -88,10 +88,13 @@ export async function cloudScreen(id: string): Promise<Look | undefined> {
   const s = saved();
   if (!s || localStorage.getItem("lookSync") !== "on") return undefined;
   const { data } = (await (await ask(s.token, "sync")).json()) as { data?: Entries };
-  const found = data?.[`screen:${id.split("@")[0]}`]?.v as (Omit<Look, "page"> & { page?: string | { sha256: string }; bundle?: unknown }) | null | undefined;
+  const found = data?.[`screen:${id.split("@")[0]}`]?.v as (Omit<Look, "page" | "pages"> & { page?: string | { sha256: string }; pages?: Record<string, { sha256: string }>; bundle?: unknown }) | null | undefined;
   if (!found) return undefined;
-  const { bundle: _, page, ...look } = found;
+  const { bundle: _, page, pages: refs, ...rest } = found;
+  const file = async (sha256: string) => (await ask(s.token, `files/${sha256}`)).text();
+  const pages = refs && Object.fromEntries(await Promise.all(Object.entries(refs).map(async ([p, r]) => [p, await file(r.sha256)])));
+  const look = { ...rest, ...(pages && { pages }) };
   if (!page || typeof page === "string") return { ...look, ...(page && { page }) } as Look;
-  const html = await (await ask(s.token, `files/${page.sha256}`)).text();
+  const html = await file(page.sha256);
   return html.trim() ? ({ ...look, page: html } as Look) : undefined; // An older bridge could send an empty page.
 }
