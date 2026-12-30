@@ -9,6 +9,8 @@ one home folder or none.
 - Star a workspace to show it first.
 - Give a workspace a default profile, so that each new agent there uses
   that account.
+- The workspace button in the title bar opens the list of workspaces, and
+  closes it again. The app goes back to the tab that you opened it from.
 
 ## Add a workspace
 

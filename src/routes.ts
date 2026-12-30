@@ -52,3 +52,15 @@ export function routesOf(tabs: unknown): Route[] {
 // The tab that shows a view: the first route of it. A view that the theme hides opens under its own name, with no tab in
 // the bar, so a link, the voice and the search key still reach it.
 export const tabFor = (routes: Route[], screen: Screen) => routes.find((r) => r.screen === screen)?.id ?? screen;
+// The panels with no tab in the bar that the app opens itself: the list of workspaces and the calls of the past. A theme
+// cannot take their ids, and the app keeps them across a start, as it keeps a tab of the bar.
+export const PANELS = ["projects", "calls"];
+// Home is the first tab of the theme. A page tab counts, so a theme whose first tab is a page opens on the page, and a
+// tab that the theme does not carry comes back there, never to the built-in Agents view (docs/wiki/screens.md).
+export const homeTab = (routes: Route[]) => routes[0].id;
+// The tab that the app shows for an id: a tab of the bar, a panel, or the tab that shows the view that the id names. Any
+// other id gives home, so a theme that drops a tab never opens the view of it, also when the app saved it before.
+export const tabOfId = (routes: Route[], id: string) => {
+  if (routes.some((r) => r.id === id) || PANELS.includes(id)) return id;
+  return (isScreen(id) && routes.find((r) => r.screen === id)?.id) || homeTab(routes);
+};
