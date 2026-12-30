@@ -440,6 +440,8 @@ export function App() {
       .then((r) => r.json())
       .then((r: { id?: string; error?: string }) => {
         if (!r.id) return failed(r.error ?? "The task did not start.");
+        // A theme with no Agents tab keeps the tab of the card, and its page shows the agent (docs/wiki/screens.md).
+        if (!routes.some((rt) => rt.screen === "agents")) return;
         if (viewOf(viewRef.current.tab) === "agents" && selectedRef.current === ALL.path) setOpened(r.id);
         else ((openNext.current = r.id), setSelected(ALL.path), setTab(tabOfScreen("agents")));
       }, (e: Error) => failed(e.message));
@@ -1994,7 +1996,7 @@ export function App() {
     projectsEdited.current = Date.now();
     setProjects((list) => (list.some((p) => p.path === path) ? list : [...list, { name: path.split("/").pop() ?? path, path, starred: false }]));
     setSelected(path);
-    setTab(tabOfScreen("agents"));
+    closePanel();
     yonder.tool(tool, args)
       .catch((e) => setError(`Yonder cannot add ${path}: ${(e as Error).message}`))
       .finally(loadProjects);
