@@ -3,6 +3,7 @@
 // speaks. The app sends to it with POST /brain and reads its texts with GET /brain (src/brain.ts). It runs on the
 // Claude subscription, as the summaries do.
 import { homedir } from "node:os";
+import { ROUTING } from "../src/routing";
 
 // Short, because the brain does the routing itself. Most of the 48,000 characters of rules for Grok are guards.
 export const BRAIN_PROMPT = [
@@ -14,6 +15,7 @@ export const BRAIN_PROMPT = [
   "The tools of Yonder start, read, message and close Claude Code agents. Each agent has a number, and it does the real work in its project folder. A tool never waits for an agent.",
   "Never guess the state of an agent: read it with list_workers or get_worker.",
   "A new request goes to a new agent with start_worker. Use message_worker only when the user names the agent, answers it, or reads its conversation on the screen.",
+  ROUTING,
   "Close, complete or remove an agent only when the user asks for it.",
   'A close ("close it", "done") is close_worker with no done, also for a done agent: it moves to the Closed tab. Set done only for "mark it done" or "completed".',
   'When the user gives work and then says to close the agent ("deploy it and close it", "then close"), set closeWhenDone on that start_worker or ' +

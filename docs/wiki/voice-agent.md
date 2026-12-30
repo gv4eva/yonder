@@ -72,6 +72,12 @@ user docs are in `docs/voice/`.
   still calls its own tool. Else it goes to the agent of the conversation.
 - **A request that uses what an agent made goes to that agent**, because it knows its files, its dev server and
   its sign-in. A question about earlier work first calls `list_workers` with `query`. Else it starts a new agent.
+- **A note goes only to the agent whose own work it is about** (`ROUTING` in `src/routing.ts`). A note with no agent
+  number is not a new request, so the rule above does not cover it. Else a decision on prices goes to an agent of the
+  same project that only draws the map, and that agent then edits the docs of another one. The text is also in the
+  description of `message_worker`, because the Claude app and other MCP clients never see the prompt of a call. It is
+  not in `talk.md`, which holds only how the voice talks. Limit: in a call, the first agent of a split note still gets
+  the last lines of the call as `context`.
 - **One request goes to one agent.** After "no wait" or "I mean", only the later words count. Else both agents get it.
 - **Grok says fixed words before the tool call: "Agent 4 started." or "Sent to 3."** The two tools take about
   1.5 s. The median wait for a sound was 0.7 s with the words first, and about 3 s with the call first.

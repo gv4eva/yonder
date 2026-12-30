@@ -75,6 +75,22 @@ before it goes.
 A new model, effort or profile for an agent starts a copy of its session
 with the same conversation.
 
+### Which agent gets a note
+
+When you tell the voice or the Claude app something and name no agent,
+the note goes by the work of each agent:
+
+- It goes only to the agent whose own work it is about. The same project
+  is not enough, and neither is an earlier side note.
+- A note with parts for different agents is split. Each agent gets only
+  its own part.
+- A part that no agent works on, such as a business decision for the
+  docs, starts a small new agent.
+- A note goes to all the agents only when it is a rule for each of them.
+
+To choose the agent yourself, say its number, such as "tell 3 to check
+the tests".
+
 ## Stop, close and remove
 
 | Action | What it does |

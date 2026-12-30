@@ -59,6 +59,7 @@ import { choiceOf, LOCAL, serviceOf, SERVICE, type SourceId } from "../src/speec
 import * as voices from "./speech";
 import { check as checkLink, isIssueLink, isLink, issue as issueOf, parse as parseLink, prune as pruneNonces } from "./link";
 import { type AgentName, callName, type Naming, prOf, stripNoun, swap, voiceRef } from "../src/names";
+import { ROUTING } from "../src/routing";
 // The compiled bridge of a downloaded app carries a copy of the README, the FAQ and the user manual (manual.ts) for
 // about_yonder, so it answers as a copy from the source does.
 import README from "../README.md" with { type: "file" };
@@ -5194,7 +5195,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
     {
       description:
         "Start a new agent (a worker) for a new task, job, request or question: Claude Code, or another CLI that the user names, in a workspace. It returns at once, and the agent runs in the background. " +
-        "Put the full request in the task, in the words of the user. Each new request gets a new worker, also when a worker in the same workspace runs or finished, unless the user reads the conversation of a worker in the app.",
+        "Put the full request in the task, in the words of the user. For a part of a note that no worker owns, put only that part. Each new request gets a new worker, also when a worker in the same workspace runs or finished, unless the user reads the conversation of a worker in the app.",
       inputSchema: {
         workspace: z.string().describe("The workspace name or id, or an absolute folder path. Empty: Yonder picks the workspace from the task, or the default folder of the user"),
         task: z.string().describe(`What the worker must do. ${ULTRATHINK}`),
@@ -5364,7 +5365,8 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         "Send a message to an existing agent (a worker), so that it continues the same conversation: answer it, reply to it, tell it more or correct it. It returns at once. " +
         "Use it only to answer, continue, correct or add to the task of that worker, when the user names the worker, or when the user reads the conversation of that worker in the app. " +
         "A reply to the result of a worker that you just told about (the user rejects, changes or builds on it) goes to that worker. A new task goes to start_worker. " +
-        "One request goes to one worker. When the user changes the worker in the middle of the words (\"or actually, tell 11\"), only the last worker gets it. " +
+        `${ROUTING} ` +
+        "One request, or one part of a note, goes to one worker. When the user changes the worker in the middle of the words (\"or actually, tell 11\"), only the last worker gets it. " +
         "If the worker runs, the message goes into its current turn, and the worker gets it after its next step, as a message that the user types in Claude Code while it works. " +
         "If that is not possible, the message waits in a queue, and the worker gets all its queued messages as its next turn when it finishes. " +
         "With the Steer setting on, a message of the user never waits: the worker stops its turn and continues at once with the message. " +
@@ -7561,6 +7563,7 @@ Turn what the user says into work for the agents, keep track of the agents, and 
 ## Conversation Flow
 ${state.agentNaming === "numbers" ? "" : `- Call each agent by the name before its number in the lines of the section "Agents", such as "${callName(agents[0] ?? { num: 1, project: "Yonder" }, state.workers, agentWord())}". The tools take the number.\n`}- To start work, first say only "Agent started.", and then call start_worker in the same answer. Give start_worker the workspace, the full request in the words of the user, and a title of two or three words that tells what the agent does (up to six words for a complex task).
 - Each new request gets a new agent. Call message_worker ONLY when the user answers, continues or corrects an agent, or tells a named agent to do something ("tell 3 to ..."). Then first say only "Sent to" and the number, such as "Sent to 3.", and call message_worker in the same answer.
+- ${ROUTING}
 - When the user changes the agent or the request in the middle of the words ("or actually", "no wait", "I mean"), only the words after the change count.
 - When the user takes back what they said ("never mind", "forget it", "scratch that"), call NO tool, and say only "Okay."
 - The user often stops to think. When the words stop in the middle of a sentence or end with "um", "uh" or "and", the user is not done: call NO tool, and say nothing.
