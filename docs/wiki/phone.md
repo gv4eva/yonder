@@ -28,7 +28,11 @@ through a relay, with QR pairing and end-to-end encryption. The code: `src/link.
   takes only a private address, because a cafe or a hotel can give the Mac a public address.
 - **Android always uses the relay.** Its release build blocks clear text. The iPhone needs `NSAllowsLocalNetworking`,
   because from iOS 17 App Transport Security blocks an IP address without it.
-- **A connect through the relay has no time limit of its own.** So a handshake has 10 seconds, and a silent link gets
+- **The bridge drops a silent connection after 4 pings with no answer, about 15 seconds.** The relay shows the computer
+  as offline after 15 seconds too, so an earlier drop only cost a new connection. A network that stood still for 9 seconds
+  closed each open request of the phone. After a sleep one ping with no answer is enough: a Mac that sleeps wakes about
+  each 15 minutes and drops each time, which is normal. The log of the bridge has the code of each drop.
+- **A connect through the relay has no time limit of its own.** So the connect of the bridge has 10 seconds, a handshake has 10 seconds, and a silent link gets
   a ping. A request under way keeps its 2 minutes, because a large answer can still be on its way.
 - **The phone sends again only a call that did not leave the phone.** When the relay closes during a call, the phone
   cannot know if the computer got it. So the call has a key, and the bridge runs a key one time (`replyOnce`).

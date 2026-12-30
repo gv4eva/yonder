@@ -144,6 +144,9 @@ function lanUrls(port: number) {
 // `connector` answers a request of the Claude connector, with the id of the connector. The relay sends it in clear, not
 // end to end encrypted, so it goes only to the connector, which checks the OAuth token of each request.
 // `lanPort`: the port of the local network for the phones (LAN_PORT), 0 for any free port, or none.
+// The pings with no answer, one each 3 seconds, before the bridge connects again.
+const MISSES = 4;
+
 export function connectRelay(
   relay: string,
   dir: string,
@@ -220,18 +223,30 @@ export function connectRelay(
     socket.binaryType = "arraybuffer";
     ws = socket;
     // The relay answers each ping, and it shows the Mac as offline to the phones after 15 seconds with no frame.
-    // Without an answer for 6 seconds, for example after a sleep, connect again. While a large frame is on its way, the
-    // pongs wait behind it, so the pings go on but count no miss.
+    // Without an answer for that long, connect again. After a sleep the socket is most likely dead, so there one ping with
+    // no answer is enough. While a large frame is on its way, the pongs wait behind it, so the pings go on but count no miss.
     let missed = 0;
+    let last = Date.now();
     busy = 0;
     const beat = setInterval(() => {
+      if (Date.now() - last > 10_000) missed = MISSES - 1;
+      last = Date.now();
       if (socket.readyState !== WebSocket.OPEN) return;
       // The code 4001 tells the relay statistics that this is a drop, not a normal close.
       if (Date.now() < busy) missed = 0;
-      else if (++missed > 2) return socket.close(4001, "No answer to the pings");
+      else if (++missed > MISSES) return socket.close(4001, "No answer to the pings");
       socket.send("ping");
     }, 3000);
+    // A connect with no answer never ends by itself, and Bun gives no close event for a socket that closes while it
+    // connects. So the timer runs onclose itself.
+    const late = setTimeout(() => {
+      const closed = socket.onclose!;
+      socket.onclose = null;
+      socket.close();
+      closed.call(socket, { code: 4001, reason: "No answer to the connect" } as CloseEvent);
+    }, 10_000);
     socket.onopen = () => {
+      clearTimeout(late);
       connected = true;
       delay = 1000;
       console.log(`Yonder relay: connected to ${url}`);
@@ -259,7 +274,8 @@ export function connectRelay(
     };
     socket.onclose = (e) => {
       clearInterval(beat);
-      if (connected) console.log(`Yonder relay: disconnected from ${url}`);
+      clearTimeout(late);
+      if (connected || e.code === 4001) console.log(`Yonder relay: disconnected from ${url} (${e.code}${e.reason ? ` ${e.reason}` : ""})`);
       connected = false;
       for (const id of sessions.keys()) if (id > 0) sessions.delete(id);
       if (ws !== socket || stopped) return;

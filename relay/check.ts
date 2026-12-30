@@ -55,6 +55,41 @@ assert(mac.status().phones.map((p) => p.name).join() === "Test phone", "the phon
 const again = await pair(link, "Again").then(() => undefined, (e: Error) => e.message);
 assert(again?.includes("paired Test phone already"), `a pairing code works one time, and a second scan says that it paired already (${again})`);
 
+// The way to the relay can hang: a connect that gets no answer, and a network that stands still for some seconds.
+if (local) {
+  let sockets = 0;
+  let still = false;
+  const held: (() => void)[] = [];
+  const pass = (to: Socket) => (d: Buffer) => void (still ? held.push(() => to.write(d)) : to.write(d));
+  const path = createServer((a) => {
+    a.on("error", () => {}).once("data", (first) => {
+      // Another program of the computer, such as a search for dev servers, can open the port too.
+      if (!first.toString().startsWith("GET /host")) return void a.destroy();
+      if (++sockets === 1) return; // The first connect gets no answer.
+      const b = tcp(local.port!, "127.0.0.1");
+      b.on("error", () => {});
+      b.write(first);
+      a.on("data", pass(b)).on("close", () => b.destroy());
+      b.on("data", pass(a)).on("close", () => a.destroy());
+    });
+  });
+  await new Promise<void>((r) => path.listen(0, "127.0.0.1", r));
+  const slow = connectRelay(`ws://127.0.0.1:${(path.address() as AddressInfo).port}`, mkdtempSync(join(tmpdir(), "yonder-relay-")), "TEAM", async () => new Response());
+  for (let i = 0; i < 150 && !slow.status().connected; i++) await Bun.sleep(100);
+  assert(slow.status().connected && sockets === 2, "a connect with no answer ends after 10 seconds, and the next one works");
+  still = true;
+  await Bun.sleep(10_000);
+  still = false;
+  held.forEach((send) => send());
+  await Bun.sleep(4000);
+  assert(slow.status().connected && sockets === 2, "the bridge keeps its connection when the network stands still for 10 seconds");
+  still = true;
+  for (let i = 0; i < 250 && sockets === 2; i++) await Bun.sleep(100);
+  assert(sockets === 3, "a connection that stays silent ends, and the bridge connects again");
+  await slow.stop("The check ends");
+  path.close();
+}
+
 const call = linkFetch(phone);
 const bridge = "http://127.0.0.1:7787";
 assert((await (await call(`${bridge}/version`)).json()) === word, "a request goes to the bridge and back");
