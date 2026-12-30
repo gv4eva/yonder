@@ -80,10 +80,10 @@ The code: `src/sounds.ts`, `play` and `soundBuffer` in `src/bridge.ts`, `Sounds`
   poll sees a top agent go from running to another state, while the page is in front and no call runs. `ask` wins over
   `finish`, and one poll plays one sound. The first poll plays nothing, so a start of the app does not play for old
   turns.
-- **The choice of each event is a key of phone.json (`sound.<event>`), as the screen in use.** So the phones of a
-  computer share it, the Mac window follows a change in the file (`follow` in `src/phone-config.ts`), the backup and the
-  sync of the account carry it, and the `marketplace` tool sets it. One key for each event, not one object: the sync
-  of phone.json merges by key and keeps each value as a string. Limit: a pick in the Mac window stays in the Mac
+- **The choice of each event is a key of the look (`sound.<event>`), as the screen in use.** So each phone has its own
+  ([Screens and styles](screens.md#the-look-of-a-phone)), the Mac window follows a change in phone.json (`follow` in
+  `src/phone-config.ts`), the sync of the account carries it, and the `marketplace` tool sets it. The push of a
+  finished agent names the sound of each phone. One key for each event, not one object: the sync merges by key and keeps each value as a string. Limit: a pick in the Mac window stays in the Mac
   window, as for the screen in use.
 - **A choice of a pack that this computer does not have plays the default of the event.** A choice can come from the
   sync of another computer.
@@ -164,8 +164,8 @@ The code: `src/orbs.ts`, `src/Orb.tsx`, `orbs/`, `installOrb` in `bridge/marketp
 - **The orb gets only the voice level, the state, the colors of the theme and its size, and it calls nothing.** The
   colors stay with the theme and the Accent setting (`--orb`), so a person can use the orb of one entry with the colors
   of another. Reduced motion stops the orb, as before.
-- **The choice is the key `orb` of phone.json, as the screen in use.** So the phones of a computer share it, the Mac
-  window follows a change in the file, and the backup, the sync of the account and the tool reach it. A choice of an orb
+- **The choice is the key `orb` of the look, as the screen in use.** So each phone has its own, the Mac window follows
+  a change in phone.json, and the sync of the account and the tool reach it. A choice of an orb
   that this computer does not have draws Rings. Limit: a pick in the Mac window stays in the Mac window, as for the
   screen in use.
 - **An orb of the list passes only with one file, `orb.json`, with a sha256 (`clean`).**
@@ -174,7 +174,7 @@ The code: `src/orbs.ts`, `src/Orb.tsx`, `orbs/`, `installOrb` in `bridge/marketp
   for each key that the app knows. A value out of its range clamps. The bridge saves the clamped values, with the id of
   the entry, as a new `orb.json` in `orbs/<name>/`, through a temporary folder, so a wrong file saves nothing.
 - **The bridge serves the saved orbs with their values at `/orbs`.** A phone that did not install the orb gets only its
-  name from phone.json, so the talk view asks `/orbs` each time it opens, and keeps the answer for a start with no
+  name from its look, so the talk view asks `/orbs` each time it opens, and keeps the answer for a start with no
   computer.
 - **The page of an orb shows the real orb with a soft voice.** For an orb that is not installed, the bridge gives its
   values with the checks of an install and no save (`/marketplace?orb=`).

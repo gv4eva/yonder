@@ -56,8 +56,8 @@ Open **Settings › Sounds**. It has one row for each sound:
   on your computer that has a sound for that row.
 - During a call, only Call starts and Call ends play.
 
-The phones of a computer share the sounds, as they share the theme. A
-change in the Mac window stays in the Mac window.
+Each phone has its own sounds, as it has its own theme. A change in the
+Mac window stays in the Mac window.
 
 The notch of the Mac plays the sounds of the Mac window. On the iPhone, a
 push of a finished agent plays the Finished sound when you pick a pack for
@@ -88,9 +88,9 @@ and pick an orb in the row **Orb**:
 - **Calm**: one ring, with no glow and no dots. It moves little, and it
   is fast on an older phone.
 
-The orb takes the colors of your theme and of **Color**. The phones of a
-computer share the orb, as they share the theme. A change in the Mac
-window stays in the Mac window.
+The orb takes the colors of your theme and of **Color**. Each phone has
+its own orb, as it has its own theme. A change in the Mac window stays in
+the Mac window.
 
 ### Get an orb
 

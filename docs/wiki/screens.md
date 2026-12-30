@@ -78,8 +78,8 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
   (`src/elsewhere.ts`), so the app switches as the environment dropdown of the title bar does (`switchPairing`): a live
   call goes on, and the page of the new computer loads. A page on a computer gets an empty list, because a computer
   shows the environments as a filter and cannot switch.
-  A key outside phone.json (`KEYS` in `src/phone-config.ts`) fails, also a key for the data of the page: phone.json
-  goes to each phone of the computer. An op that throws at once still answers the page with its error, else the call
+  A key that is no setting of the phone (`KEYS` in `src/phone-config.ts`) fails, also a key for the data of the page: the
+  settings go to the computer and to the account. An op that throws at once still answers the page with its error, else the call
   of the page waits forever and the error goes to Sentry as an error of the app.
 - **The default screen uses the same API.** So a new feature reaches each front end. `bun src/api-check.ts` counts
   the direct calls left in the default screen. The count is 0, and the check fails when it rises.
@@ -114,9 +114,46 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
 
 ## The stores
 
-- **The key `ui` of phone.json, the route `/ui` and the `ui/` paths of an export keep their old names.** The phone
+- **The key `ui` of phone.json and looks.json, the route `/ui` and the `ui/` paths of an export keep their old names.** The phone
   apps in the stores and older bridges use them. The folder itself is `themes/` now, and `ui/` is a link to it
   (`screensRoot` in `bridge/ui.ts`), so an agent in the old path keeps working.
+
+## The look of a phone
+
+The code: `src/phone-config.ts`, `src/look-cloud.ts`, `src/look-sync.ts`, `bridge/looks.ts`.
+
+- **The look belongs to the phone, not to the computer (`LOOK_KEYS`).** It is the screen, the mode, the fonts, the
+  sounds, the orb and the other rows of the schema with `"store": "phone"`, without `onboarded`. Before, all the phones
+  of a computer shared `phone.json`, so a pick of one person changed the phone of another person.
+- **The bridge keeps one copy for each phone in `looks.json`, by the ID that the relay gives the phone.** An agent
+  can then still change the look, and a new version of a screen reaches the phones that show it. The bridge gives each
+  phone its own copy at the old route, `/phone-config`, so a phone app with an older screen also gets its own look.
+- **The phone wins on a computer that it comes to.** So the look stays the same after a switch. Limit: an order of an
+  agent to a phone that uses another computer at that time is lost.
+- **A new phone starts with the look of its first computer, and is on its own from then on.** So a second phone of one
+  person needs no setup.
+- **A phone that asks for another look changes only itself, and an order of an agent goes to the devices of its person
+  (`devicesFor`).** The bridge knows the phone of a voice command, but only the person of an agent. The main person also
+  has the window of the computer. Limit: with no `people` in `config.json`, an order goes to each phone of the computer. A pick on a phone
+  stays on that phone in each case.
+- **`phone.json` keeps the look of the window, and what depends on the computer: `stt`, `tts`, the voice and
+  `onboarded`.** A speech model is a program or a key of the computer. The window does not follow a pick on a phone,
+  unless the phone and the computer use the same account.
+- **The phone saves its look to the account itself, with its own sign-in.** A computer has one sign-in, so through the
+  bridge the look of a second person would go to the account of the first. It is the same backup with the same merge as
+  `bridge/sync.ts`, and the phone sends the other keys back as they came. The Sync switch of the computer in use also
+  stops it.
+- **With two people or more, only a phone of the main person gives its sign-in to the computer.** Else the settings of
+  the computer go to the account of the other person.
+- **A screen that the computer does not have comes from the copy on the phone, else from the account
+  (`cloudScreen`).** So a person sees their own screen on the computer of another person. Limit: two people with a
+  screen of the same name on one computer share that screen, because `themes/` has one folder for each name.
+- **The bridge gives the version of a screen (`screenHere`).** Each computer numbers the versions in its own way.
+- **A phone leaves the look of a bridge from before alone.** That bridge has one look for all of its phones, and it can
+  also serve an older front end, which puts the shared look on the phone. So the phone keeps its own look in `lookOwn`,
+  which an older front end does not write, and takes it back at the next computer.
+- Limit: a page sends plain JSON to yonder.so, 2 MB at most. A backup with the pages of an older bridge can be larger,
+  and the look of the phone then does not go up.
 
 ## Settings and sync
 
@@ -127,7 +164,8 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
 - **The paths, the CLIs, the logins, the permission mode and the Tunnel stay on each device, and never sync.**
 - **The newer change wins, key by key, and a delete is a value of null.** So a deleted screen goes from the other
   devices too. The first sync of a device is a restore: the account wins.
-- **The bridge syncs, not the app.** `sync.json` keeps the sign-in with mode 600. A phone cannot sign a computer out.
+- **The bridge syncs the settings and the screens, and each phone syncs its own look.** `sync.json` keeps the sign-in of
+  the bridge with mode 600. A phone cannot sign a computer out.
 - **The page of an own screen goes as a file of the account, not in the backup (`prepare` in `bridge/sync.ts`).** The
   backup names it by its sha256 (`page: { sha256, size }`), and the bridge sends the page to `/api/app/files` first. The
   bridge of another computer gets the page there and checks its sha256 before it saves the theme. So the backup stays

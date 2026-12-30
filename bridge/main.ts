@@ -51,6 +51,7 @@ import { check as checkScreen, DEFAULT as DEFAULT_SCREEN, fork as forkScreen, re
 import { getFile, pageRef, sendFile, syncer, type PageRef } from "./sync";
 import { hermesProfiles } from "./profiles";
 import * as People from "./people";
+import * as Looks from "./looks";
 import * as market from "./marketplace";
 import { BUILTIN as SOUND_PACKS, EVENTS, fileFor, packFor, packInUse, phoneSound, type SoundEvent, usePack } from "../src/sounds";
 import { BUILTIN as ORB_BUILTIN, orbFor } from "../src/orbs";
@@ -503,7 +504,8 @@ const clamp = <T extends string>(list: readonly T[], [lo, hi]: T[], value: strin
 // The keys of SETTINGS stay `state.preview` and so on in the code: accessors that are not enumerable read and write
 // config.json, so they are not in state.json.
 const CONFIG_FILE = join(CONFIG, "config.json");
-// The screens of the user in themes/ (bridge/ui.ts), and the screen in use: `ui` in phone.json, which the phones sync.
+// The screens of the user in themes/ (bridge/ui.ts). The screen in use is `ui` in phone.json for the window of the
+// computer, and in looks.json for each phone.
 const SCREENS = screensRoot(CONFIG);
 // Yonder's own mod (bridge/mod.ts): each Claude Code worker loads it, and it posts what the mods of the agent show to
 // /mods, by session ID, with the time of the post. The mod posts each 30 seconds, so an older drawing is of a session
@@ -520,6 +522,8 @@ installSkills(CONFIG, HOME, !TEST);
 const mods = new Map<string, { at: number; band?: unknown; panes: unknown[]; status: string[]; toasts: { at: number }[] }>();
 refreshRules(SCREENS);
 const PHONE_FILE = join(CONFIG, "phone.json");
+// The look of each phone (bridge/looks.ts).
+const LOOKS_FILE = join(CONFIG, "looks.json");
 // The packs of sounds from the Marketplace (bridge/marketplace.ts), and the pack of each event: `sound.<event>` in
 // phone.json, as the screen in use (src/sounds.ts).
 const SOUNDS = join(CONFIG, "sounds");
@@ -535,39 +539,50 @@ const modelOf: voices.Model = async (choice) => {
   const e = (await market.list()).find((x) => x.id === s.id);
   return e?.kind === "speech" ? e.speech.sources.find((x) => x.id === s.source) : undefined;
 };
-const soundValue = (key: string): string | null => {
-  try {
-    return JSON.parse(readFileSync(PHONE_FILE, "utf8"))[key] ?? null;
-  } catch {
-    return null;
-  }
-};
-const screenInUse = (): string => {
-  try {
-    return JSON.parse(readFileSync(PHONE_FILE, "utf8")).ui || DEFAULT_SCREEN;
-  } catch {
-    return DEFAULT_SCREEN;
-  }
-};
+// A broken phone.json gives its .bak (bridge/backup.ts), and the next save moves it aside.
+const readPhone = (): Record<string, unknown> => readSafe(PHONE_FILE, console.error, false).data ?? {};
+const readLooks = (): Looks.Looks => readSafe(LOOKS_FILE, console.error, false).data ?? {};
+// Changes the look of some devices: "mac" is the window of the computer (phone.json), and each other one is a phone.
+function editLook(devices: string[], change: Looks.Look) {
+  if (devices.includes("mac")) editJson(PHONE_FILE, (c) => void Looks.patch(c, change));
+  const phones = devices.filter((d) => d !== "mac");
+  if (phones.length)
+    editJson(LOOKS_FILE, (all) => {
+      for (const d of phones) all[d] = Looks.patch({ ...Looks.lookOf(all, readPhone(), d) }, change);
+    });
+}
+// The devices that show a screen of the user, in any version.
+const showing = (name: string) => [
+  ...(String(readPhone().ui ?? "").split("@")[0] === name ? ["mac"] : []),
+  ...Object.entries(readLooks()).flatMap(([d, look]) => (String(look.ui ?? "").split("@")[0] === name ? [d] : [])),
+];
 // A screen with its own theme brings it, as a pick on the phone does (src/look.ts). A screen of the user goes in with
-// its version, "my-chat@2", so that a new version changes phone.json and reaches the phone: a second `use` of
+// its version, "my-chat@2", so that a new version changes the file and reaches the phone: a second `use` of
 // "my-chat" after a new version left the file as it was, and the phone kept the old version.
-const setScreen = (id: string) => {
+const setScreen = (id: string, devices: string[]) => {
   const [name, n] = id.split("@");
   const one = SCREEN_SAMPLES[name] ? undefined : readScreen(SCREENS, name, Number(n) || undefined);
-  const look = one?.look ?? SCREEN_SAMPLES[name]();
-  editJson(PHONE_FILE, (c) => {
-    if (id === DEFAULT_SCREEN) delete c.ui;
-    else c.ui = one ? `${name}@${one.n}` : id;
-  });
+  editLook(devices, { ui: id === DEFAULT_SCREEN ? null : one ? `${name}@${one.n}` : id });
 };
-// The Chat sample is gone: phone.json set to it goes back to the default.
-if (screenInUse() === "chat" && !existsSync(join(SCREENS, "chat"))) setScreen(DEFAULT_SCREEN);
-// Deletes a screen of the user. The phones go back to the default first when it is in use.
+// The Chat sample is gone: a device set to it goes back to the default.
+if (!existsSync(join(SCREENS, "chat"))) editLook(showing("chat"), { ui: null });
+// Deletes a screen of the user. Each device that shows it goes back to the default first.
 const deleteScreen = (name: string) => {
-  if (screenInUse().split("@")[0] === name) setScreen(DEFAULT_SCREEN);
+  editLook(showing(name), { ui: null });
   removeScreen(SCREENS, name);
 };
+// The screen that a phone sends, with the newest version that this computer has of it. Each computer numbers the
+// versions in its own way, so the number of another computer (`moved`), or no number, says nothing here. A screen that
+// this computer does not have stays as the phone names it, and the phone shows its own copy.
+function screenHere(ui: unknown, moved: boolean) {
+  const [name, n] = String(ui ?? "").split("@");
+  if (!name || SCREEN_SAMPLES[name] || (n && !moved)) return ui;
+  try {
+    return `${name}@${readScreen(SCREENS, name).n}`;
+  } catch {
+    return ui;
+  }
+}
 const buildTask = (name: string, words: string, react = false) =>
   `Build a screen for the Yonder app on the phone of the user, in this folder (the screen "${name}"). The user said: "${words}". ` +
   (react
@@ -587,9 +602,9 @@ const setupTask = () => `Set up Yonder for me. First read the guide with \`curl 
 const CUSTOMIZE = "Customize Yonder with me.";
 const customizePrompt = () => `${CUSTOMIZE}\n\n<guide>First read the guide with \`curl -s http://127.0.0.1:${PORT}/setup-guide\`. Then follow it step by step.</guide>`;
 // Builds a new screen from the words of the user: Build your own on the phone, and customize with new by voice.
-async function newScreen(words: string, from = "dashboard") {
+async function newScreen(words: string, from = "dashboard", owner?: string) {
   const { name, dir } = starter(SCREENS, words, from);
-  const w = await startWorker({ project: dir, task: buildTask(name, words, from === "react"), name: "Screen builder" });
+  const w = await startWorker({ project: dir, task: buildTask(name, words, from === "react"), name: "Screen builder", owner });
   return { name, worker: w.id, num: w.num };
 }
 // A new version of a source folder (bridge/ui.ts) shows at once on the phones when its screen is in use. Each bridge
@@ -598,7 +613,8 @@ async function newScreen(words: string, from = "dashboard") {
 setInterval(
   () =>
     void watchScreens(SCREENS, (name) => {
-      if (screenInUse().split("@")[0] === name) setScreen(name);
+      const on = showing(name);
+      if (on.length) setScreen(name, on);
     }).catch((e) => console.error(`Yonder screens: ${(e as Error).message}`)),
   3000,
 );
@@ -772,12 +788,31 @@ function phonesOf(owner?: string) {
   if (!People.shared(list)) return undefined;
   return People.devicesOf(list, People.ownerOf(list, owner), pairedPhones().map((d) => d.id));
 }
+// The devices that an order changes the look of. A phone that asks changes only itself. An order of an agent goes to the
+// phones of its person, and to the window of the computer for the main person. With one person, to each phone.
+function devicesFor(device: string, person?: People.Person) {
+  if (isPhone(device)) return [device];
+  const list = people();
+  const phones = [...new Set([...pairedPhones().map((d) => d.id), ...Object.keys(readLooks())])];
+  if (!person || !People.shared(list)) return ["mac", ...phones];
+  const one = People.ownerOf(list, person.id);
+  return [...(one === People.mainOf(list) ? ["mac"] : []), ...People.devicesOf(list, one, phones)];
+}
+// The look that a person means with "the screen in use": the phone that asks, else the phone of the last message. At the
+// computer it is the window. The window keeps its own pick for itself, so with no screen in phone.json, a phone of the
+// person tells the screen.
+function lookNow(device: string, person?: People.Person): Looks.Look {
+  const from = [device, lastDeviceOf(person)].find(isPhone);
+  const [phone, looks] = [readPhone(), readLooks()];
+  if (from) return Looks.lookOf(looks, phone, from);
+  const ui = phone.ui ?? devicesFor("", person).map((d) => looks[d]?.ui).find(Boolean);
+  return { ...phone, ui };
+}
+const screenOf = (look: Looks.Look) => String(look.ui || DEFAULT_SCREEN);
 // The settings that follow the user to each device (bridge/sync.ts): each setting of the schema with "sync", as
 // "<store>:<key>", and each screen of the user, as "screen:<name>". The screen in use (`ui`) goes with no version,
 // because each computer numbers the versions of a screen in its own way. `sync` in config.json is the Sync switch of
 // the Account settings, and it stays on each device.
-// A broken phone.json gives its .bak (bridge/backup.ts), and the next save moves it aside.
-const readPhone = (): Record<string, unknown> => readSafe(PHONE_FILE, console.error, false).data ?? {};
 // The questions of the first run (src/Setup.tsx) are only for a new install: a computer that has a phone.json or agents
 // already is marked as onboarded at each start.
 if (!readPhone().onboarded && (existsSync(PHONE_FILE) || state.workers.length)) editJson(PHONE_FILE, (c) => void (c.onboarded = "on"));
@@ -913,7 +948,7 @@ const sync = syncer({
       if (v !== null && !(SETTINGS[name] ? SETTINGS[name].ok(v) : fitsSetting(s, v))) throw new Error(`${name} cannot be ${JSON.stringify(v)}.`);
       v === null ? delete config()[name] : (config()[name] = v);
       save();
-    } else if (name === "ui") setScreen(typeof v === "string" ? v : DEFAULT_SCREEN);
+    } else if (name === "ui") setScreen(typeof v === "string" ? v : DEFAULT_SCREEN, ["mac"]);
     else if (v === null || ["string", "number", "boolean"].includes(typeof v)) editJson(PHONE_FILE, (c) => (v === null ? delete c[name] : (c[name] = v)));
   },
 });
@@ -1066,13 +1101,16 @@ let hereUntil = 0;
 const push = (title: string, body: string, w?: { owner?: string }, finished = false) => {
   const to = w && phonesOf(w.owner);
   if (Date.now() < hereUntil && (!to || People.ownerOf(people(), w!.owner) === People.mainOf(people()))) return;
-  void relay?.push(title, body, to, finished ? finishSound() : undefined);
+  if (!finished) return void relay?.push(title, body, to);
+  // Each phone has its own sound of `finish`.
+  for (const { id } of pairedPhones()) if (!to || to.includes(id)) void relay?.push(title, body, [id], finishSound(id));
 };
-// The sound of the push of a finished agent: the file of the pack of `finish` in phone.json, which the phone saved in
+// The sound of the push of a finished agent: the file of the pack of `finish` of that phone, which it saved in
 // Library/Sounds (saveSounds in src/bridge.ts). With `finish` Off, the default, the push names no file and keeps the
 // default sound of the phone. A phone that did not save the file plays the default sound too.
-const finishSound = () => {
-  const pack = packFor("finish", soundValue("sound.finish"), [...Object.values(SOUND_PACKS), ...market.packs(SOUNDS)]);
+const finishSound = (device: string) => {
+  const own = Looks.lookOf(readLooks(), readPhone(), device)["sound.finish"];
+  const pack = packFor("finish", typeof own === "string" ? own : null, [...Object.values(SOUND_PACKS), ...market.packs(SOUNDS)]);
   return pack && phoneSound(pack, "finish");
 };
 // A call is live until this time: the /awake pings of the phone and of the window on Omarchy. The bar shows it (/status).
@@ -3331,8 +3369,8 @@ async function sideQuestion(w: Worker, question: string) {
 // A new server can have no such file yet.
 // shortcut: a read and a write of a file that Claude Code also writes; a lost write is possible but unlikely.
 function editJson(file: string, change: (config: any) => void) {
-  // phone.json keeps a .bak, as state.json and config.json do. The files of Claude Code get none.
-  if (file === PHONE_FILE) {
+  // phone.json and looks.json keep a .bak, as state.json and config.json do. The files of Claude Code get none.
+  if (file === PHONE_FILE || file === LOOKS_FILE) {
     const read = readSafe(file, console.error, false);
     // A broken file is kept as phone.json.broken-<time>, so the save neither loses it nor makes it the .bak.
     if (read.from !== "file" && existsSync(file)) moveBroken(file, "not valid JSON");
@@ -6825,7 +6863,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
     "customize",
     {
       description:
-        "Change the look, the style or the layout of the Yonder app on the phones and the Mac window of this computer: its screen, the default (\"yonder\"), a sample (\"dashboard\", \"big\" for Big button, \"terminal\", \"omarchy\", \"playful\", \"duet\", \"grok-bot\", \"muse\" or \"dots\"), or a screen of the user's own in ~/.config/yonder/ui/<name>/. " +
+        "Change the look, the style or the layout of the Yonder app (from a phone, that phone; from an agent, the phones of its person and the Mac window): its screen, the default (\"yonder\"), a sample (\"dashboard\", \"big\" for Big button, \"terminal\", \"omarchy\", \"playful\", \"duet\", \"grok-bot\", \"muse\" or \"dots\"), or a screen of the user's own in ~/.config/yonder/ui/<name>/. " +
         "list: the samples, the screens of the user with their versions, and the screen in use. use: show a screen on the phones and the Mac window in about 10 seconds (a name, or name@version for one version). " +
         "reset: back to the default screen. fork: copy a sample or a screen into a new screen of the user's own (\"My Terminal\"), and use it. versions: the versions of a screen of the user, the newest first. " +
         "change: the one step for each change of the look, the theme or the layout, with the words of the user, such as \"make the buttons bigger\" or \"the terminal one, but with green text\". " +
@@ -6847,21 +6885,23 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
     ({ action, screen, words, from }) =>
       reply(async () => {
         const id = screen?.trim() || "";
+        const inUse = screenOf(lookNow(device, me));
+        const mine = devicesFor(device, me);
         if (action === "new") {
           if (!words?.trim()) throw new Error("Give the words of the user for the new screen.");
-          const n = await newScreen(words.trim(), from?.trim() || "dashboard");
+          const n = await newScreen(words.trim(), from?.trim() || "dashboard", me?.id);
           return { ...n, note: `Agent ${n.num} builds the screen ${n.name}, and shows it on the phones when it is ready.` };
         }
         // A change in one step: a sample, or the default, becomes a screen of the user first.
         if (action === "change") {
           if (!words?.trim()) throw new Error("Give the words of the user for the change.");
-          let name = (id || screenInUse()).split("@")[0];
+          let name = (id || inUse).split("@")[0];
           const forked = !!SCREEN_SAMPLES[name];
           if (forked) {
             name = forkScreen(SCREENS, name).name;
-            setScreen(name);
+            setScreen(name, mine);
           }
-          const w = await startWorker({ project: join(SCREENS, name), task: changeTask(name, words.trim()), name: "Screen change" });
+          const w = await startWorker({ project: join(SCREENS, name), task: changeTask(name, words.trim()), name: "Screen change", owner: me?.id });
           return {
             name,
             forked,
@@ -6873,29 +6913,29 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         if (action === "import") {
           if (!from?.trim()) throw new Error("Give the folder or the Git URL to import.");
           const m = await importScreen(SCREENS, tilde(from.trim()), id || undefined);
-          setScreen(m.name);
+          setScreen(m.name, mine);
           return { name: m.name, version: m.n, source: m.dir, note: "It is in use now. Each change of the source reaches the phones in seconds." };
         }
         if (action === "list")
           return {
-            in_use: screenInUse(),
+            in_use: inUse,
             samples: Object.entries(SCREEN_SAMPLES).map(([id, f]) => ({ id, name: f().name, about: f().about })),
             mine: listScreens(SCREENS).map((m) => ({ name: m.name, title: m.title, kind: m.kind, newest: m.versions[0]?.n, folder: join(SCREENS, m.name) })),
           };
-        if (action === "reset") return setScreen(DEFAULT_SCREEN), "The phones show the default screen in about 5 seconds.";
+        if (action === "reset") return setScreen(DEFAULT_SCREEN, mine), "The phones show the default screen in about 5 seconds.";
         if (action === "use") {
           if (!id) throw new Error("Give the screen to use.");
-          setScreen(id);
+          setScreen(id, mine);
           const failed = lastError(SCREENS, id.split("@")[0]);
           if (failed) return `The last change of ${id} did not become a version: ${failed} Fix it in the folder; the next change makes the version. Until then the phones show the newest good version.`;
           return `The phones and the Mac window show ${id} in about 10 seconds. A shake of the phone, or customize with reset, goes back.`;
         }
         if (action === "rename") {
           if (!words?.trim()) throw new Error("Give the new name in words.");
-          let name = (id || screenInUse()).split("@")[0];
+          let name = (id || inUse).split("@")[0];
           if (SCREEN_SAMPLES[name]) {
             name = forkScreen(SCREENS, name).name;
-            setScreen(name);
+            setScreen(name, mine);
           }
           await renameScreen(SCREENS, name, words);
           return `The screen ${name} is now called ${words.trim().slice(0, 40)}.`;
@@ -6906,11 +6946,11 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
           return `The screen ${id.split("@")[0]} is deleted.`;
         }
         if (action === "fork") {
-          const f = forkScreen(SCREENS, id || screenInUse());
-          setScreen(f.name);
+          const f = forkScreen(SCREENS, id || inUse);
+          setScreen(f.name, mine);
           return { name: f.name, version: f.n, folder: join(SCREENS, f.name), note: "It is in use now." };
         }
-        return { screen: (id || screenInUse()).split("@")[0], versions: screenVersions(SCREENS, (id || screenInUse()).split("@")[0]) };
+        return { screen: (id || inUse).split("@")[0], versions: screenVersions(SCREENS, (id || inUse).split("@")[0]) };
       }),
   );
 // Publish of a theme of the user to the Marketplace (`publish` of yonder.so, in the lane "pending" until a check): its
@@ -6963,9 +7003,12 @@ async function publishTheme(theme: string, o: { name?: string; about?: string; l
     },
     ({ action, query, entry, event, source, theme, name: title, about, long, repo }) =>
       reply(async () => {
-        if (action === "publish") return publishTheme(theme ?? screenInUse().split("@")[0], { name: title, about, long, repo });
+        const look = lookNow(device, me);
+        const mine = devicesFor(device, me);
+        const lookValue = (key: string) => (typeof look[key] === "string" ? (look[key] as string) : null);
+        if (action === "publish") return publishTheme(theme ?? screenOf(look).split("@")[0], { name: title, about, long, repo });
         const row = (id: string) => EVENTS.find((e) => e.id === id)!;
-        const setSounds = (values: Record<string, string>) => editJson(PHONE_FILE, (c) => void Object.assign(c, values));
+        const setSounds = (values: Record<string, string>) => editLook(mine, values);
         if (action === "use" && event && entry?.trim() === "off") {
           setSounds({ [row(event).key]: "off" });
           return `The sound of ${row(event).row} is off on the phones and the Mac window in a few seconds.`;
@@ -6973,13 +7016,13 @@ async function publishTheme(theme: string, o: { name?: string; about?: string; l
         const entries = await market.list();
         // A speech model is here when one of its sources is ready.
         const where = (e: market.Entry) => (e.kind === "speech" ? Object.entries(speechStates(e)).find(([, v]) => v === "")?.[0] : market.here(SCREENS, e, SOUNDS, ORBS));
-        const slotValue = (e: market.Speech) => soundValue(e.speech.slot) ?? "";
+        const slotValue = (e: market.Speech) => String(readPhone()[e.speech.slot] ?? "");
         const all = () => [...Object.values(SOUND_PACKS), ...market.packs(SOUNDS)];
-        const orbInUse = () => orbFor(soundValue("orb"), [...Object.values(ORB_BUILTIN), ...market.savedOrbs(ORBS)]).name;
+        const orbInUse = () => orbFor(lookValue("orb"), [...Object.values(ORB_BUILTIN), ...market.savedOrbs(ORBS)]).name;
         const using = (e: market.Entry) =>
           e.kind === "speech"
             ? e.speech.sources.some((x) => choiceOf(e.id, x.id) === slotValue(e))
-            : e.kind === "theme" ? where(e) === screenInUse().split("@")[0] : e.kind === "orb" ? where(e) === orbInUse() : !!where(e) && packInUse(all().find((p) => p.name === where(e))!, soundValue, all());
+            : e.kind === "theme" ? where(e) === screenOf(look).split("@")[0] : e.kind === "orb" ? where(e) === orbInUse() : !!where(e) && packInUse(all().find((p) => p.name === where(e))!, lookValue, all());
         if (action === "search") {
           const words = (query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
           return entries
@@ -7016,16 +7059,16 @@ async function publishTheme(theme: string, o: { name?: string; about?: string; l
         if (e.kind === "sounds") {
           const pack = all().find((p) => p.name === name)!;
           if (event && !fileFor(pack, event)) throw new Error(`${e.name} has no sound for ${row(event).row}.`);
-          const values = event ? { [row(event).key]: name } : usePack(pack, soundValue);
+          const values = event ? { [row(event).key]: name } : usePack(pack, lookValue);
           setSounds(values);
           return `The phones and the Mac window play ${e.name} for ${Object.keys(values).map((k) => row(k.slice("sound.".length)).row).join(", ")} in a few seconds.`;
         }
         if (event) throw new Error("event is only for a pack of sounds.");
         if (e.kind === "orb") {
-          editJson(PHONE_FILE, (c) => void (c.orb = name));
+          editLook(mine, { orb: name });
           return `The talk button of the phones and the Mac window draws ${e.name} in a few seconds.`;
         }
-        setScreen(name);
+        setScreen(name, mine);
         return `The phones and the Mac window show ${e.name} in about 10 seconds. A shake of the phone, or customize with reset, goes back.`;
       }),
   );
@@ -7036,13 +7079,13 @@ async function publishTheme(theme: string, o: { name?: string; about?: string; l
       "set_theme",
       {
         description:
-          "Switch the Yonder app on the phones of this computer to light mode, dark mode, or the theme of the system (system: it follows the light or dark mode of the phone). " +
+          "Switch the Yonder app on the phones of the person who asks to light mode, dark mode, or the theme of the system (system: it follows the light or dark mode of the phone). " +
           "The phones change in a few seconds. Call it when the user asks for light mode, dark mode, night mode or the system theme.",
         inputSchema: { theme: z.enum(["light", "dark", "system"]) },
       },
       ({ theme }) =>
         reply(() => {
-          editJson(PHONE_FILE, (c) => void (c.theme = theme));
+          editLook(devicesFor(device, me), { theme });
           return `The phones use the ${theme === "system" ? "theme of the system" : `${theme} theme`} in a few seconds.`;
         }),
     );
@@ -9271,24 +9314,33 @@ Bun.serve({
       if (url.searchParams.has("run")) await sync.run(true);
       if (req.method === "POST") {
         const token = (await req.json().catch(() => ({}))).token;
-        if (!fromPhone(req) || (typeof token === "string" && !sync.status().token)) sync.signIn(typeof token === "string" && token ? token : null);
+        // With two people or more, only a phone of the main person gives it: the computer backs up to one account.
+        const main = !fromPhone(req) || !People.shared(people()) || personFor(deviceOf(req))?.id === People.mainOf(people()).id;
+        if (!fromPhone(req) || (main && typeof token === "string" && !sync.status().token)) sync.signIn(typeof token === "string" && token ? token : null);
       }
       res = Response.json(sync.status());
     } else if (url.pathname === "/phone-config") {
-      // phone.json: the settings that each phone keeps, such as the theme and the fonts, so that the
-      // user or a Claude Code agent can change them on the Mac. GET it, or POST a patch, where null removes a key. The
-      // phone pulls the file when it opens or comes to the front, and pushes its own changes (src/phone-config.ts).
-      const file = join(CONFIG, "phone.json");
+      // The settings of a device: GET them, or POST a patch, where null removes a key. A phone gets its own look
+      // (looks.json, bridge/looks.ts) and the shared settings of phone.json, and `own`: `new` when this computer has no
+      // look of that phone yet, and `sync`, the Sync switch. The window and an agent get phone.json. The phone pulls when
+      // it opens or comes to the front, and pushes its own changes (src/phone-config.ts). `?moved`: the look comes from
+      // another computer, so the version of its screen does too.
+      const device = deviceOf(req);
+      const own = isPhone(device);
       if (req.method === "POST") {
-        const patch = await req.json();
-        editJson(file, (c) => {
-          for (const [k, v] of Object.entries(patch ?? {})) v === null ? delete c[k] : (c[k] = v);
-        });
+        const patch = (await req.json()) ?? {};
+        // The first run on the computer (src/Setup.tsx) and an agent change the devices of their person, as customize does.
+        const { look, shared } = Looks.split(patch);
+        if (look.ui) look.ui = screenHere(look.ui, url.searchParams.has("moved"));
+        if (Object.keys(look).length) editLook(devicesFor(device, personFor(device)), look);
+        if (Object.keys(shared).length) editJson(PHONE_FILE, (c) => void Looks.patch(c, shared));
       }
       try {
-        res = Response.json(existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {});
+        const phone = existsSync(PHONE_FILE) ? JSON.parse(readFileSync(PHONE_FILE, "utf8")) : {};
+        const looks = own ? readLooks() : {};
+        res = Response.json(own ? { ...Looks.forPhone(looks, phone, device), own: { new: !Object.hasOwn(looks, device), sync: config().sync !== false } } : phone);
       } catch (e) {
-        res = Response.json({ error: `${file} is not valid JSON: ${(e as Error).message}` }, { status: 500 });
+        res = Response.json({ error: `${PHONE_FILE} is not valid JSON: ${(e as Error).message}` }, { status: 500 });
       }
     } else if (url.pathname === "/marketplace") {
       // The Marketplace (bridge/marketplace.ts): GET gives the list, and the screen or the pack of each entry that this
@@ -9371,7 +9423,7 @@ Bun.serve({
           else if (b.action === "delete") res = Response.json((deleteScreen(String(b.name)), { ok: true }));
           else if (b.action === "rename") res = Response.json({ n: await renameScreen(SCREENS, String(b.name), String(b.title ?? "")) });
           else if (b.action === "bad") res = Response.json({ good: markBad(SCREENS, String(b.name), Number(b.n) || undefined, String(b.error ?? "")) });
-          else if (b.action === "build" && String(b.words ?? "").trim()) res = Response.json(await newScreen(String(b.words), String(b.from ?? "dashboard")));
+          else if (b.action === "build" && String(b.words ?? "").trim()) res = Response.json(await newScreen(String(b.words), String(b.from ?? "dashboard"), personFor(deviceOf(req))?.id));
           else if (b.action === "check") {
             const error = await checkScreen(SCREENS, String(b.name));
             res = Response.json(error ? { ok: false, error } : { ok: true });
@@ -9447,6 +9499,7 @@ Bun.serve({
         const list = config().people;
         const next = People.ok(list) ? People.drop(list, deviceId(pub)) : undefined;
         if (next) (config().people = next), save();
+        if (Object.hasOwn(readLooks(), deviceId(pub))) editJson(LOOKS_FILE, (all) => void delete all[deviceId(pub)]);
       }
       else res = Response.json({ ...relay.status(), default: DEFAULT_RELAY });
     } else if (url.pathname === "/front") {
@@ -9470,8 +9523,8 @@ Bun.serve({
       if (!url.searchParams.has("bundle")) {
         const css = existsSync(join(dist, "index.html")) ? /<link[^>]+href="(\/assets\/[^"]+\.css)"/.exec(readFileSync(join(dist, "index.html"), "utf8"))?.[1] : undefined;
         const testflight = SOURCE && existsSync(join(CONFIG, "testflight.txt")) ? readFileSync(join(CONFIG, "testflight.txt"), "utf8").trim() : undefined;
-        // `config`: the version of phone.json, so a change of the look or the settings reaches the phone in seconds.
-        const config = existsSync(join(CONFIG, "phone.json")) ? statSync(join(CONFIG, "phone.json")).mtimeMs : 0;
+        // `config`: the version of phone.json and looks.json, so a change of the look or the settings reaches the phone in seconds.
+        const config = Math.max(...[PHONE_FILE, LOOKS_FILE].map((f) => (existsSync(f) ? statSync(f).mtimeMs : 0)));
         // `channel`: where this environment comes from, dev for a bridge that runs from the source folder, else the
         // channel of its install (channel.json). Settings shows it next to the version.
         res = Response.json({ build, needs, code, css, testflight, config, channel: SOURCE ? "dev" : updateChannel(), shell: shellChanged(), platform: process.platform, terminal: terminalName(chosenTerminal()), building: rebuild?.exitCode === null || updating, ready: readyVersion, ...(taking() && { take: build, install: statSync(TAKE).mtimeMs }) });

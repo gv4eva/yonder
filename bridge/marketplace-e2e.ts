@@ -99,7 +99,15 @@ const opened = (page: Page, url: string) => page.evaluate((u) => (window as unkn
 const text = (page: Page, selector: string) => page.evaluate((s) => [...document.querySelectorAll(s)].map((el) => el.textContent ?? "").join("|"), selector);
 // The title of the page at the top: the Settings, a section, or the page of an entry.
 const title = (page: Page) => page.evaluate(() => [...document.querySelectorAll(".page-title")].at(-1)?.textContent ?? "");
-// The screen in use of the page. The window of the computer keeps it for itself, and a phone gives it to phone.json.
+// The look of the fake phone on the computer (looks.json).
+const phoneLook = () => {
+  try {
+    return Object.values(JSON.parse(readFileSync(join(CONFIG, "looks.json"), "utf8")))[0] as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+};
+// The screen in use of the page. The window of the computer keeps it for itself, and a phone gives it to looks.json.
 const inUse = (page: Page) => page.evaluate(() => localStorage.getItem("ui"));
 const look = (page: Page) => page.evaluate(() => document.documentElement.dataset.look);
 const shot = async (page: Page, name: string) => {
@@ -405,7 +413,7 @@ try {
   }, link);
   await phone.reload();
   await until(() => phone.evaluate(() => !!document.querySelector(".worker.row")), "the paired phone shows the agents");
-  // The phone keeps the screen of the computer (phone.json). The pictures show the default screen.
+  // The phone starts with the screen of the computer (phone.json). The pictures show the default screen.
   await phone.evaluate(async () => (await import("/src/look.ts" as string)).pickScreen("yonder"));
 
   await opened(phone, "yonder://marketplace");
@@ -420,10 +428,10 @@ try {
   await phone.waitForTimeout(700);
   await phone.screenshot({ path: join(SHOTS, "phone-keep.png") });
   await phone.locator(".keep-bar .go").click();
-  await until(async () => phoneJson().ui === "terminal" && (await look(phone)) === "terminal", "Keep on the phone uses the theme, and the computer gets it");
+  await until(async () => phoneLook().ui === "terminal" && (await look(phone)) === "terminal", "Keep on the phone uses the theme, and the computer gets it");
 
   // The sounds on the phone come through the relay: a saved pack, and the built-in pack of a phone app from before it,
-  // which has no such file (the page answers 404 for it here). A pick on the phone goes to phone.json.
+  // which has no such file (the page answers 404 for it here). A pick on the phone goes to its look.
   const far = await phone.evaluate(async () => {
     const B = await import("/src/bridge.ts" as string);
     return Promise.all(["/sounds/bells/drip.wav", "/sounds/yonder/whoosh.wav"].map((p) => B.soundBuffer(p).then((b: AudioBuffer | null) => b?.duration ?? 0)));
@@ -435,8 +443,8 @@ try {
   await phone.screenshot({ path: join(SHOTS, "phone-pack.png") });
   await phone.locator(".page-back").last().click();
   await phone.evaluate(async () => (localStorage.setItem("sound.ask", "bells"), (await import("/src/phone-config.ts" as string)).syncPhoneConfig()));
-  await until(async () => phoneJson()["sound.ask"] === "bells", "a pick of a sound on the phone goes to phone.json, as the screen in use");
-  // The phone lists the orbs, gets the saved orb from the computer through the relay, and a pick goes to phone.json.
+  await until(async () => phoneLook()["sound.ask"] === "bells", "a pick of a sound on the phone goes to its look, as the screen in use");
+  // The phone lists the orbs, gets the saved orb from the computer through the relay, and a pick goes to its look.
   const saved = await phone.evaluate(async () => (await (await import("/src/bridge.ts" as string)).loadOrbs()).map((o: { name: string }) => o.name).join());
   assert(saved === "rings,calm,drift", `the phone gets the saved orb from the computer, through the relay (${saved})`);
   await opened(phone, "yonder://marketplace?entry=heyyonder/drift");
@@ -447,7 +455,7 @@ try {
   await phone.waitForTimeout(500);
   await phone.screenshot({ path: join(SHOTS, "phone-orbs.png") });
   await phone.evaluate(async () => (localStorage.setItem("orb", "drift"), (await import("/src/phone-config.ts" as string)).syncPhoneConfig()));
-  await until(async () => phoneJson().orb === "drift", "a pick of an orb on the phone goes to phone.json, as the screen in use");
+  await until(async () => phoneLook().orb === "drift", "a pick of an orb on the phone goes to its look, as the screen in use");
   // A touch screen swipes the pictures, so it has no arrows.
   await opened(phone, "yonder://marketplace?entry=heyyonder/terminal");
   await until(async () => (await title(phone)) === "Terminal", "the phone opens the page of a theme");

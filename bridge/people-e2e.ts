@@ -88,6 +88,36 @@ try {
   const short = await call(M, "list_workers", { scope: "all" });
   assert(short.list.find((w: { id: string }) => w.id === "marc3")?.owner === "Marco" && short.counts.completed === 3, "the short list names the owner of each task in scope all");
 
+  // Each phone has its own look (looks.json). A pick of Marco, and an order of his agent, change nothing for Alex.
+  type Config = Record<string, unknown> & { own?: { new: boolean; sync: boolean } };
+  const look = (device: string, patch?: object, query = ""): Promise<Config> =>
+    fetch(`${BASE}/phone-config${query}`, { headers: { "content-type": "application/json", ...(device && { "x-yonder-device": device }) }, ...(patch && { method: "POST", body: JSON.stringify(patch) }) }).then((r) => r.json());
+  await look("", { ui: "terminal", stt: "whisper" });
+  const fresh = await look(M);
+  assert(fresh.ui === "terminal" && fresh.stt === "whisper" && fresh.own?.new && fresh.own.sync, "a new phone starts with the look of the computer");
+  await look(P, { ui: "dots", theme: "dark" });
+  await look(M, { ui: "duet", theme: "light" });
+  assert((await look(P)).ui === "dots" && (await look(P)).theme === "dark" && (await look("")).ui === "terminal", "a pick of Marco changes neither the phone of Alex nor the window");
+  const use = (device: string, name: string, args: Record<string, unknown>) => call(device, name, args).catch((e) => { if (!(e instanceof SyntaxError)) throw e; });
+  await use(M, "customize", { action: "use", screen: "muse" });
+  assert((await look(M)).ui === "muse" && (await look(P)).ui === "dots" && (await look("")).ui === "terminal", "customize of Marco changes only his phone");
+  assert((await call(M, "customize", { action: "list" })).in_use === "muse", "the screen in use of Marco is the one of his phone");
+  await use("", "customize", { action: "use", screen: "big" });
+  assert((await look(P)).ui === "big" && (await look("")).ui === "big" && (await look(M)).ui === "muse", "an order of an agent of the main person changes their phone and the window");
+  await look("mac", { ui: "terminal" });
+  assert((await look(P)).ui === "terminal" && (await look(M)).ui === "muse", "the first run on the computer changes the phone of the main person only");
+  await look("", { ui: "big" });
+  await look(M, { stt: null });
+  assert(!("stt" in (await look(P))), "the phones still share the speech model");
+  // A screen of the user: the version is the one of this computer, and a delete sends each phone back to the default.
+  const mine = await call(M, "customize", { action: "fork", screen: "terminal" });
+  assert((await look(M)).ui === `${mine.name}@1` && (await look(P)).ui === "big", "a fork of Marco shows on his phone only");
+  assert((await look(M, { ui: `${mine.name}@9` }, "?moved")).ui === `${mine.name}@1`, "a screen from another computer gets the version of this one");
+  assert((await look(M, { ui: "not-here@3" }, "?moved")).ui === "not-here@3", "a screen that this computer does not have stays as it is");
+  await look(M, { ui: mine.name });
+  await use(P, "customize", { action: "delete", screen: mine.name });
+  assert(!("ui" in (await look(M))) && (await look(P)).ui === "big", "a deleted screen goes from the phone that shows it");
+
   // A schedule and a reminder keep the person who saved them.
   await call(M, "schedule", { action: "save", name: "Daily", project: WORK, task: "check", every: 24 });
   await call(M, "remind", { action: "save", text: "call the bank", minutes: 600 });

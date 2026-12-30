@@ -144,7 +144,7 @@ list again there.
 
 | Call | What it does |
 |---|---|
-| `yonder.settings.get()` | The settings of this phone: `theme`, `chatFont`, `chatSize` and the other keys of phone.json. |
+| `yonder.settings.get()` | The settings of this phone: `theme`, `chatFont`, `chatSize` and the other settings of the phone. They belong to this phone, not to the computer. |
 | `yonder.settings.schema()` | Each setting of the Settings, with its `key`, `label`, `section`, `control` and `value`. |
 | `yonder.settings.set(key, value)` | Changes a setting of the phone, one of the keys that `yonder.settings.get()` gives. Another key, such as the data of the page, fails with an error. A page cannot change a setting of the computer. |
 | `yonder.settings.open()` | Opens the Settings of Yonder over the page. |
