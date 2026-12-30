@@ -81,6 +81,16 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
   A key that is no setting of the phone (`KEYS` in `src/phone-config.ts`) fails, also a key for the data of the page: the
   settings go to the computer and to the account. An op that throws at once still answers the page with its error, else the call
   of the page waits forever and the error goes to Sentry as an error of the app.
+- **A page reads the other computers of the user through `yonder.hosts` and `yonder.host`.** The list is the device's
+  own: the pairings of a phone, else the computers of a Mac's bridge. So a second person's computer never shows up in
+  someone else's inbox, and a computer hidden in the Show list shows nothing either. `yonder.host(name).api(path, args)`
+  reaches that computer as the Mac already opens the chat of a far agent (`/peer` through the relay, `viaPeer` in
+  `src/elsewhere.ts`), and a phone through its own link, because the relay lets a phone reach only `PATHS` and `/peer`
+  is not one of them. The path is one of `HOST_PATHS`, which hold the agents and their chats: the link of a phone
+  also reaches paths with keys and files, such as `/token` and `/media`, and no page may read them. A path of `/mcp` runs
+  a tool there: a page reads `list_workers` of another computer, and names the path in `calls` and the
+  tool in `tools`. Limit: a Mac's list has no computer in use, because no path of a bridge that a page may reach gives
+  the name of the computer itself, so its page reads this computer with `yonder.mice`.
 - **The default screen uses the same API.** So a new feature reaches each front end. `bun src/api-check.ts` counts
   the direct calls left in the default screen. The count is 0, and the check fails when it rises.
 - **A page is 4 MB or less, and 1 MB or less when gzipped.** The relay sends one answer in one frame of 1 MiB.
@@ -172,6 +182,12 @@ The code: `src/phone-config.ts`, `src/look-cloud.ts`, `src/look-sync.ts`, `bridg
   small, and a theme of 4 MB syncs. A bridge of before sends the page in the backup itself, and this bridge still takes
   it. A bridge of before that gets a name in place of a page keeps the version that it has. A page that does not come
   keeps its older time in the base, so the next sync tries it again. The body of the backup goes gzipped.
+- **An empty page never goes to the account, and never replaces a page that a computer has.** A version of an own screen
+  that builds to 0 bytes would arrive at every computer as a blank page, which happened once: a page of 0 bytes went up,
+  and the account named it with the sha256 of an empty page. So the sync reads a screen as its newest version that has a
+  page (`latest` in `bridge/ui.ts`), so `prepare` sends only a page that is not empty, and a page that arrives empty keeps
+  the page that this computer has (`pageHere`). Limit: a screen whose every version has an empty page goes from the
+  account as a deleted screen, as one whose every version failed.
 - **The source of a theme with a build goes with each version (`<n>.src.json`), and the sync carries it as one more file
   (`bundle` of the look).** So another computer changes the theme from its source, not from the built page. It holds
   only code, styles, pictures and fonts, 4 MB at most, with no `node_modules`, `dist`, lockfile or file of the bridge.

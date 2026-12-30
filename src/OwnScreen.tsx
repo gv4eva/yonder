@@ -62,6 +62,8 @@ const SDK = `<script>(() => {
     settings: { get: () => ask("settings.get"), schema: () => ask("settings.schema"), set: (key, value) => ask("settings.set", { key, value }), open: () => ask("settings.open") },
     screen: { list: () => ask("screen.list"), use: (id) => ask("screen.use", { id }), rename: (id, name) => ask("screen.rename", { id, name }) },
     environment: { list: () => ask("environment.list"), switch: (name) => ask("environment.switch", { name }) },
+    hosts: { list: () => ask("hosts.list") },
+    host: (name) => ({ api: (path, args) => ask("host.api", { name, path, args }) }),
     attach: { camera: () => ask("attach.camera"), photo: () => ask("attach.photo"), file: () => ask("attach.file"), paste: () => ask("attach.paste"), location: () => ask("attach.location"), version: () => ask("attach.version") },
     apps: {
       list: () => ask("apps.list"), archived: () => ask("apps.archived"), open: (id) => ask("apps.open", { id }),
@@ -274,6 +276,17 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   "screen.rename": (a) => yonder.screen.rename(String(a.id ?? ""), String(a.name ?? "")),
   "environment.list": () => yonder.environment.list(),
   "environment.switch": (a) => yonder.environment.switch(String(a.name ?? "")),
+  "hosts.list": () => yonder.hosts.list(),
+  // A call of the bridge API of another computer, so a page shows the agents of every computer that the user paired. The
+  // same gate as `api`: the page names the path in `calls` of its theme.json. A tool of another computer is a tool, so
+  // its name also goes in `tools`, as for this computer (`yonder.tool`).
+  "host.api": (a, c) => {
+    const path = String(a.path ?? "");
+    if (!c.look.calls?.includes(path)) throw new Error(`This screen may not call ${path} on another computer. Add it to "calls" in its theme.json.`);
+    const tool = path === "/mcp" ? String(a.args?.tool ?? "") : "";
+    if (tool && !c.look.tools?.includes(tool)) throw new Error(`This screen may not call ${tool} on another computer. Add it to "tools" in its theme.json.`);
+    return yonder.host(String(a.name ?? "")).api(path, a.args && typeof a.args === "object" && !Array.isArray(a.args) ? a.args : {});
+  },
   "apps.list": () => yonder.apps.list(),
   "apps.open": (a) => yonder.apps.open(String(a.id)),
   "attach.camera": () => yonder.attach.camera(),

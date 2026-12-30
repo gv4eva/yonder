@@ -47,7 +47,7 @@ import { judge } from "./judge";
 import { keepOpen } from "./keep-open";
 import { inTerminal as openTerminal, terminalName, terminals } from "./terminal";
 import { handoffText } from "./handoff";
-import { check as checkScreen, DEFAULT as DEFAULT_SCREEN, fork as forkScreen, readSource, refreshRules, importScreen, lastError, list as listScreens, rename as renameScreen, markBad, remove as removeScreen, read as readScreen, SAMPLES as SCREEN_SAMPLES, screensRoot, starter, take as takeScreen, takeSource, tryPage, versions as screenVersions, watch as watchScreens, type Look } from "./ui";
+import { check as checkScreen, DEFAULT as DEFAULT_SCREEN, fork as forkScreen, latest as latestScreen, pageHere, readSource, refreshRules, importScreen, lastError, list as listScreens, rename as renameScreen, markBad, remove as removeScreen, read as readScreen, SAMPLES as SCREEN_SAMPLES, screensRoot, starter, take as takeScreen, takeSource, tryPage, versions as screenVersions, watch as watchScreens, type Look } from "./ui";
 import { getFile, pageRef, sendFile, syncer, type PageRef } from "./sync";
 import { hermesProfiles } from "./profiles";
 import * as People from "./people";
@@ -903,7 +903,9 @@ const sync = syncer({
     // The page of an own screen goes as its sha256 (bridge/sync.ts), and `prepare` sends the page first.
     for (const { name } of listScreens(SCREENS))
       try {
-        const { look, n } = readScreen(SCREENS, name);
+        // The newest version that has a page: a version that built to 0 bytes never goes to the account, which would give
+        // the blank page to every computer (docs/wiki/screens.md).
+        const { look, n } = latestScreen(SCREENS, name);
         const source = readSource(SCREENS, name, n);
         out[`screen:${name}`] = typeof look.page === "string" ? { ...look, page: pageRef(look.page), ...(source && { bundle: pageRef(source) }) } : look;
       } catch {} // Each version of it failed.
@@ -912,9 +914,9 @@ const sync = syncer({
   prepare: async (token) => {
     for (const { name } of listScreens(SCREENS))
       try {
-        const { look, n } = readScreen(SCREENS, name);
+        const { look, n } = latestScreen(SCREENS, name);
         const files: [string, "page.html" | "source.json"][] = [];
-        if (typeof look.page === "string") files.push([look.page, "page.html"]);
+        if (typeof look.page === "string" && look.page.trim()) files.push([look.page, "page.html"]);
         const source = readSource(SCREENS, name, n);
         if (source) files.push([source, "source.json"]);
         for (const [text, kind] of files) if (!sentPages.has(pageRef(text).sha256)) sentPages.add((await sendFile(SITE, token, kind, text)).sha256);
@@ -932,9 +934,15 @@ const sync = syncer({
       }
       const { bundle, ...look } = v as Look & { page?: unknown; bundle?: PageRef };
       const ref = look.page && typeof look.page === "object" ? (look.page as PageRef) : undefined;
+      // An empty page never replaces a page that this computer has: a version that built to 0 bytes on another computer
+      // would blank the screen here too (docs/wiki/screens.md). A style has no page, so it comes as before.
+      if (ref?.size === 0) return;
       // The source of a built theme comes with its page, so the next change on this computer starts from the source.
       const [page, source] = await Promise.all([ref && getFile(SITE, token, ref.sha256), bundle?.sha256 ? getFile(SITE, token, bundle.sha256) : undefined]);
-      const n = takeScreen(SCREENS, name, page ? { ...look, page } : (look as Look)) ?? readScreen(SCREENS, name).n;
+      const next = page ? { ...look, page } : (look as Look);
+      const screen = next.kind === "screen" || next.page !== undefined;
+      if (screen && !(typeof next.page === "string" && next.page.trim()) && pageHere(SCREENS, name).trim()) return;
+      const n = takeScreen(SCREENS, name, next) ?? readScreen(SCREENS, name).n;
       if (source) takeSource(SCREENS, name, n, source);
       for (const r of [ref, bundle]) if (r?.sha256) sentPages.add(r.sha256);
       return;

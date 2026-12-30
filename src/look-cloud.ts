@@ -92,5 +92,6 @@ export async function cloudScreen(id: string): Promise<Look | undefined> {
   if (!found) return undefined;
   const { bundle: _, page, ...look } = found;
   if (!page || typeof page === "string") return { ...look, ...(page && { page }) } as Look;
-  return { ...look, page: await (await ask(s.token, `files/${page.sha256}`)).text() } as Look;
+  const html = await (await ask(s.token, `files/${page.sha256}`)).text();
+  return html.trim() ? ({ ...look, page: html } as Look) : undefined; // An older bridge could send an empty page.
 }

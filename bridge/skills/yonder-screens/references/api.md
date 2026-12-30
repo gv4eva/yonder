@@ -168,6 +168,39 @@ screen: the phone moves to that computer, and the page is replaced by the screen
 computer, so the switch needs no state after the call. Show the computer in use with a tick,
 and hide the switch on a computer, where the list is empty.
 
+## Every computer
+
+A page shows the agents of every computer that the user paired, and the computer in use is one
+of them. Read its own rows with `yonder.mice.list()`, and the rows of each other computer with
+`list_workers` there.
+
+| Call | What it does |
+|---|---|
+| `yonder.hosts.list()` | The computers that this device knows: `{ name, current }`. On a phone they are the computers that it is paired with, and `current` marks the one in use. On a computer they are the computers of its bridge, as the environment filter of the title bar, and the computer in use is not one of them. A computer hidden in the Show list of the Settings is left out. |
+| `yonder.host(name).api(path, args)` | A call of the bridge of that computer. `path` is `"/conversation"`, `"/summary"`, `"/commands"`, `"/subagents"`, `"/tool"`, `"/version"`, `"/claude-usage"` or `"/mcp"`, and `args` go in the query string of it. Another path fails. The answer is the value that the bridge gives, and a refusal comes back as the message of the bridge. A path of `"/mcp"` runs a tool there, with `{ tool, args }`. Name each path in `calls` of theme.json, and each tool of `"/mcp"` in `tools` too. |
+
+For the rows of every computer, name `"/mcp"` in `calls` and `list_workers` in `tools`:
+
+```json
+{ "calls": ["/conversation", "/mcp"], "tools": ["list_workers"] }
+```
+
+```js
+const hosts = await yonder.hosts.list();
+const lists = await Promise.all(
+  hosts.map(async ({ name, current }) => {
+    if (current) return (await yonder.mice.list()).map((m) => ({ ...m, computer: name }));
+    const all = await yonder.host(name).api("/mcp", { tool: "list_workers", args: { full: true } }).catch(() => []);
+    return all.filter((w) => !w.parent && w.status !== "closed").map((w) => ({ ...w, computer: name }));
+  }),
+);
+```
+
+A chat of another computer comes from its own bridge, so show the same turns as one here:
+`await yonder.host(name).api("/conversation", { worker: id })`. A computer that is asleep gives
+no answer, so catch the error and show a line for it. A computer that the user hid in the Show
+list is not in the list, so its agents stay off the page.
+
 ## The phone and the tools
 
 | Call | What it does |

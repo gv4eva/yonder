@@ -66,17 +66,25 @@ export async function computers(all = false): Promise<{ mac: string; name: strin
   return list.filter((c) => all || !hidden().includes(c.mac));
 }
 
-// The environments of the phone for a screen of the user (docs/wiki/screens.md): the computers that this phone is
-// paired with, and a switch to one of them. A page has no pairings of its own, so it reaches them only through
-// `yonder.environment` (src/api.ts). The computer in use stays, as in the Show list of the Settings, and a computer
-// hidden there is left out. A computer lists its bridge's computers as a filter and cannot switch, so its list is empty.
-export async function environments(): Promise<{ name: string; current: boolean }[]> {
-  if (!phone) return [];
+// The computers that this device knows, for a page (docs/wiki/screens.md): the pairings of this phone, never the union of
+// the relay peers, so a second person's computer does not show up in someone else's inbox; on a Mac, the list of its
+// bridge, as the environment filter of the title bar. The computer in use stays, and `current` marks it. A computer
+// hidden in the Show list of the Settings is left out, as in that list. A Mac is not in its own list: its page reads this
+// computer's agents with `yonder.mice`, and the list is the other computers.
+export async function hosts(): Promise<{ name: string; current: boolean }[]> {
+  if (!phone) return (await computers()).map(({ name }) => ({ name, current: false }));
   const [current, all] = await Promise.all([loadPairing().catch(() => undefined), loadPairings().catch(() => [] as Pairing[])]);
   return all
     .filter((p) => p.mac === current?.mac || !hidden().includes(p.mac))
     .map((p) => ({ name: macName(p), current: p.mac === current?.mac }));
 }
+
+// The environments of the phone for a screen of the user (docs/wiki/screens.md): the computers that this phone is
+// paired with, and a switch to one of them. A page has no pairings of its own, so it reaches them only through
+// `yonder.environment` (src/api.ts), which is the list of `hosts` that a page reads with `yonder.hosts`: the computer
+// in use stays, as in the Show list of the Settings, and a computer hidden there is left out. A computer shows its
+// environments as a filter and cannot switch, so its list is empty.
+export const environments = async (): Promise<{ name: string; current: boolean }[]> => (phone ? hosts() : []);
 
 // Moves the phone to another computer: the same path as the environment dropdown of the title bar, the voice
 // (`switch_environment`) and the one-time `environment` order of phone.json (src/phone-config.ts). `restart` is true when
@@ -256,4 +264,49 @@ export function reach(mac: string) {
       return r.text;
     },
   };
+}
+
+// One call of the bridge API of another computer, for a page (`yonder.host(name).api`, docs/wiki/screens.md). The phone
+// reaches it through its own link, a Mac through its bridge (`/peer`), as the chat of a far agent loads. `path` is a path
+// of that bridge, such as "/conversation", and `args` go in its query. A path of "/mcp" runs a tool there, with
+// `{ tool, args }`, so a page reads the agents of another computer with `list_workers`. The page names the path in
+// `calls` of its theme.json, and the tool in `tools`, in src/OwnScreen.tsx. The answer is the value of the bridge, and a
+// refusal of the bridge goes to the page as its message.
+// Only these paths: the link of a phone also reaches paths that no page may read, such as /token with the key of a voice
+// provider, and the files of /media.
+const HOST_PATHS = ["/mcp", "/conversation", "/summary", "/commands", "/subagents", "/tool", "/version", "/claude-usage"];
+export async function hostApi(name: string, path: string, args: Record<string, unknown> = {}) {
+  const p = String(path ?? "");
+  if (!HOST_PATHS.includes(p)) throw new Error(`A page cannot call ${p || "this path"} on another computer. It can call ${HOST_PATHS.join(", ")}.`);
+  // A Mac names a computer by its key, which is its name (computers). A phone has the pairing of each computer, and a
+  // page sees the name of them all.
+  const to = async () => {
+    if (!phone) return name;
+    const one = (await loadPairings()).find((x) => macName(x) === name || x.mac === name);
+    if (!one) throw new Error(`This device does not know the computer "${name}".`);
+    return one.mac;
+  };
+  if (p === "/mcp") {
+    const tool = String(args.tool ?? "");
+    if (!tool) throw new Error(`A call of /mcp on another computer names its tool, as { tool: "list_workers" }.`);
+    const given = args.args && typeof args.args === "object" && !Array.isArray(args.args) ? (args.args as Record<string, unknown>) : {};
+    const text = String(await within(reach(await to()).call(tool, given)));
+    try {
+      return JSON.parse(text);
+    } catch {
+      return text;
+    }
+  }
+  const query = Object.entries(args)
+    .filter(([, v]) => v !== undefined && v !== null && v !== "")
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+    .join("&");
+  const res = await reach(await to()).fetch(query ? `${p}?${query}` : p);
+  const text = await res.text();
+  if (!res.ok) throw new Error(text.trim() || `The computer answered ${res.status}.`);
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
 }

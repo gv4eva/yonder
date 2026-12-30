@@ -9,7 +9,7 @@ function assert(ok: unknown, what: string) {
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} } as unknown as Storage;
 mock.module("./bridge", () => ({ bridgeFetch: async () => Response.json({}), call: async () => [], callTool: async () => "", onceMore: (f: () => unknown) => f(), phone: true }));
 for (const [name, exports] of Object.entries({
-  "./phone-config": ["syncPhoneConfig"], "./elsewhere": ["environments", "switchEnvironment"], "./abilities": ["runAbility", "setCalls"], "./dictate": ["dictate"], "./look": ["loadMine", "pickScreen", "rename"], "./Canvas": ["changeCanvas", "goneApp", "holdApp", "showArtifact"],
+  "./phone-config": ["syncPhoneConfig"], "./elsewhere": ["environments", "hostApi", "hosts", "switchEnvironment"], "./abilities": ["runAbility", "setCalls"], "./dictate": ["dictate"], "./look": ["loadMine", "pickScreen", "rename"], "./Canvas": ["changeCanvas", "goneApp", "holdApp", "showArtifact"],
 }))
   mock.module(name, () => ({ ...Object.fromEntries(exports.map((e) => [e, () => {}])), DEFAULT: "yonder", SAMPLES: {}, KEYS: [] }));
 const { attach, snapshot, yonder } = await import("./api");

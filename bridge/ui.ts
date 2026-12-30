@@ -94,6 +94,27 @@ export function read(root: string, name: string, n?: number): { n: number; look:
   return { n: v.n, look };
 }
 
+// The newest version of a screen that the account gets: the newest one whose page is not empty. A version that built to 0
+// bytes never goes to the account, where it would replace the good page of every computer with a blank one
+// (docs/wiki/screens.md). A style has no page, so it goes as before.
+export function latest(root: string, name: string): { n: number; look: Look } {
+  for (const v of versions(root, name).filter((x) => !x.bad)) {
+    const { look } = read(root, name, v.n);
+    if (look.kind !== "screen" || (typeof look.page === "string" && !!look.page.trim())) return { n: v.n, look };
+  }
+  throw new Error(`Each version of ${name} has an empty page.`);
+}
+
+// The page of the newest version of a screen on this computer, or "" when it has none.
+export function pageHere(root: string, name: string): string {
+  try {
+    const page = read(root, name).look.page;
+    return typeof page === "string" ? page : "";
+  } catch {
+    return "";
+  }
+}
+
 // The screens of the user, the newest change first.
 export function list(root: string) {
   if (!existsSync(root)) return [];
@@ -486,7 +507,7 @@ export function tryPage(look: Look, given?: object[]) {
 const ok=async()=>({ok:true}),on=(e)=>(f)=>((subs[e]=subs[e]||[]).push(f),()=>{});
 window.yonder={word:{one:"agent",many:"agents",One:"Agent",Many:"Agents"},
 route:{id:"try",screen:"try",mode:"full"},context:{workers:mice,closed:[],projects:${JSON.stringify(projects)},approvals:[],usage:${JSON.stringify(usage)},people:{people:[],me:null},environment:[],call,theme:{mode:"light"},device:{phone:true,mac:false},counts:{agents:mice.length,completed:0,saved:0,closed:0},at:Date.now(),refresh:async()=>window.yonder.context},tab:{badge:ok},
-people:{list:async()=>({people:[],me:null}),scope:async()=>"mine",setScope:ok},environment:{list:async()=>[],switch:ok},level:()=>()=>{},theme:()=>"light",api:ok,
+people:{list:async()=>({people:[],me:null}),scope:async()=>"mine",setScope:ok},environment:{list:async()=>[],switch:ok},hosts:{list:async()=>[]},host:()=>({api:ok}),level:()=>()=>{},theme:()=>"light",api:ok,
 attach:{camera:async()=>null,photo:async()=>null,file:async()=>null,paste:async()=>null,location:async()=>null,version:async()=>null},apps:{list:async()=>[],archived:async()=>[],open:ok,archive:ok,restore:ok,remove:ok},ready:async()=>{window.__ready=true;document.title=document.title||"ready"},
 mice:Object.assign(async()=>mice,{list:async()=>mice,closed:async()=>[],on:on("mice"),start:async()=>({num:15}),send:ok,stop:ok,done:ok,close:ok,rename:ok,avatar:ok,choices:async()=>({models:[],efforts:[],modes:[]})}),chat:{get:async()=>turns,subs:async()=>[]},media:{get:async()=>${JSON.stringify(PICTURE)}},
 call:{state:async()=>call,on:on("call"),start:async()=>call,end:async()=>call,mute:async()=>call},dictation:{start:ok,stop:async()=>"Make the hero one line",cancel:ok,on:on("dictation")},projects:{list:async()=>${JSON.stringify(projects)},current:async()=>({name:"All projects",path:"*"}),select:ok,on:on("project"),star:ok,icon:async()=>""},
