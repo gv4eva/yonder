@@ -7,7 +7,8 @@ restart.
 | File | What it holds |
 |---|---|
 | `config.json` | The settings of the computer: the workspaces, the profiles, the people, the model range, the permissions, the word for an agent, the name of the computer, the settings of each plugin (`plugins`), and the `port` and `token` of the bridge. |
-| `phone.json` | The settings of the phone, such as the theme and the fonts. |
+| `phone.json` | The look of the Mac window, and the settings that the phones of the computer share, such as the speech models. |
+| `looks.json` | The look of each phone: the theme, the mode, the fonts, the sounds and the orb. Each phone changes only its own. |
 | `.env` | The keys, such as `XAI_API_KEY`, `OPENROUTER_API_KEY` for the speech models from OpenRouter, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` for Clef, and `YONDER_RELAY` for your own relay. |
 | `state.json` | The agents, the stars and the schedules. |
 | `keybindings.json` | The keys that you changed in **Settings › Keys** on the Mac, such as `"settingsKey": "cmd+k"`. A value is a shortcut (`ctrl+option+k`, `f13`), several shortcuts with commas, or `off`. |
@@ -39,7 +40,7 @@ another computer, read [Back up and move](backup.md).
 - **General › Open new agents** (on by default): after you send the
   first message of a new agent, its chat opens. Off: the screen goes back
   to where you were before you tapped +. The value is `openNewAgent` in
-  `phone.json`.
+  `looks.json`.
 - **General › Terminal** (Default by default): the terminal that opens
   an agent and a sign-in. Default uses the default terminal of the
   computer. The list shows the terminals that the computer has.
@@ -53,10 +54,10 @@ another computer, read [Back up and move](backup.md).
   writes the summaries, so a computer without it gets none.
 - **Sounds**: the pack of each sound, as `sound.start`, `sound.send`,
   `sound.done`, `sound.finish`, `sound.ask`, `sound.call-start` and
-  `sound.call-end` in `phone.json`. The value is the name of a pack, such
+  `sound.call-end` in `looks.json`. The value is the name of a pack, such
   as `"yonder"`, or `"off"`. No key gives the default.
 - **Appearance › Orb**: the orb of the talk button, as `orb` in
-  `phone.json`. The value is the name of an orb, such as `"rings"` or
+  `looks.json`. The value is the name of an orb, such as `"rings"` or
   `"calm"`. No key gives Rings.
 - **Voice › Speech to text** and **Voice › Text to speech** (in Talk to an
   agent): the speech model of each slot, as `stt` and `tts` in `phone.json`. No key, or

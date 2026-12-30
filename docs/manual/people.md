@@ -23,6 +23,9 @@ Or tell an agent: "add Sam as a person on this computer".
   the phones of its owner.
 - The app has a **Mine / Everyone** switch, and each row shows the name
   of its owner.
+- Each person has their own look: a pick on a phone, or a change by an agent
+  of that person, changes nothing for the others. The **main** person also
+  has the Mac window.
 - Each person can have their own default profile and default workspace.
 
 With one person, none of this shows, and Yonder works as before.

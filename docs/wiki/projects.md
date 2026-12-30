@@ -14,7 +14,7 @@ folders, the config files in `~/.config/yonder`, and the backup. The code: `brid
 
 ## Config files
 
-- **The settings are plain files** (`config.json`, `keybindings.json`, `phone.json`). So the user or an agent can
+- **The settings are plain files** (`config.json`, `keybindings.json`, `phone.json`, `looks.json`). So the user or an agent can
   change each setting by hand, from each device: each agent runs on the computer of the bridge.
 - **`hiddenComputers` stays on each device and never syncs** (`"store": "device"` in `bridge/settings/`). Else the
   Isolate switch of one phone reaches each phone, each phone tells each computer to forget the others, and
@@ -23,8 +23,9 @@ folders, the config files in `~/.config/yonder`, and the backup. The code: `brid
   of the microphone is the ID of one device.
 - **Only a phone with a pairing syncs `phone.json`.** Else a fake iPhone of a test, on the bridge of the user, writes
   its test settings into the file. The real phone then loses its theme.
-- **The Mac window follows only `ui` of `phone.json`, and never writes the file.** So a pick on the Mac stays on the
-  Mac, and `customize` with `use` also switches the Mac.
+- **The Mac window follows `phone.json`, and never writes the file.** So a pick on the Mac stays on the Mac, and
+  `customize` with `use` also switches the Mac. The look of each phone is in `looks.json`
+  ([Screens and styles](screens.md#the-look-of-a-phone)).
 
 ## The word for an agent
 
