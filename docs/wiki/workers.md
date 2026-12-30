@@ -33,6 +33,10 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
 - **A `PreCompact` hook (`ASK`) tells the bridge that a compaction starts, and the app says "Compacting…".** Neither
   `claude agents` nor the transcript shows a compaction until its `compact_boundary` marker, a minute or more later.
   Limit: only the agents of Yonder get the hook, so a terminal session shows no "Compacting…".
+- **The step of an agent is the first call with no result, not the last call.** Claude Code writes all the calls of a
+  step at once, and a command or an edit runs alone. A file read behind a long test then seemed to take minutes, and
+  the agent seemed slow. A call behind such a call shows "Waiting…" (`callsWaiting`).
+  Limit: two commands that only read can run at the same time, and the second one still shows "Waiting…".
 - **The context use after a compaction comes from `postTokens` of the `compact_boundary` marker.** The last answer
   still has the use from before the compaction, so else the app shows the old number until the next answer.
 - **A turn of a command that Claude Code runs itself, such as `/compact`, ends at its `<local-command-stdout>`.** It

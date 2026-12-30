@@ -135,7 +135,6 @@ export async function newestModels(binary: string, known: Record<string, string>
   return out;
 }
 
-// The check of newestModels: `bun bridge/runtimes/claude.ts`.
 // What a running agent does now, from its transcript, newest event first: the tool call that runs, or "thinking" while
 // Claude Code waits for the model. Undefined when the last thing it did is a text, or it did nothing yet.
 // A step can have many calls, and they run in their order. Each result comes into the transcript when its call ends, so
@@ -164,6 +163,7 @@ function lastStep(events: Record<string, any>[]) {
   return { step, open: step.filter((b) => (b.type === "tool_use" || b.type === "server_tool_use") && !done.has(b.id)) };
 }
 
+// The check of newestModels, callNow and callsWaiting: `bun bridge/runtimes/claude.ts`.
 if (import.meta.main) {
   const { mkdtempSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
