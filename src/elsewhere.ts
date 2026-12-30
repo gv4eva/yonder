@@ -272,9 +272,12 @@ export function reach(mac: string) {
 // `{ tool, args }`, so a page reads the agents of another computer with `list_workers`. The page names the path in
 // `calls` of its theme.json, and the tool in `tools`, in src/OwnScreen.tsx. The answer is the value of the bridge, and a
 // refusal of the bridge goes to the page as its message.
+// Only these paths: the link of a phone also reaches paths that no page may read, such as /token with the key of a voice
+// provider, and the files of /media.
+const HOST_PATHS = ["/mcp", "/conversation", "/summary", "/commands", "/subagents", "/tool", "/version", "/claude-usage"];
 export async function hostApi(name: string, path: string, args: Record<string, unknown> = {}) {
   const p = String(path ?? "");
-  if (!p.startsWith("/")) throw new Error(`A page calls another computer with a path of its bridge, such as "/conversation".`);
+  if (!HOST_PATHS.includes(p)) throw new Error(`A page cannot call ${p || "this path"} on another computer. It can call ${HOST_PATHS.join(", ")}.`);
   // A Mac names a computer by its key, which is its name (computers). A phone has the pairing of each computer, and a
   // page sees the name of them all.
   const to = async () => {
@@ -298,7 +301,7 @@ export async function hostApi(name: string, path: string, args: Record<string, u
     .filter(([, v]) => v !== undefined && v !== null && v !== "")
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
     .join("&");
-  const res = await reach(await to()).fetch(!query ? p : `${p}${p.includes("?") ? "&" : "?"}${query}`);
+  const res = await reach(await to()).fetch(query ? `${p}?${query}` : p);
   const text = await res.text();
   if (!res.ok) throw new Error(text.trim() || `The computer answered ${res.status}.`);
   try {

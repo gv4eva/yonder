@@ -136,6 +136,17 @@ try {
   console.log("ok: the look goes with the phone to another computer");
   await shot(a, "phone-a-second-computer.png");
 
+  // A page of the phone reads the agents of both computers, and no key.
+  const hosts = await a.evaluate(async () => {
+    const { yonder } = await import("/src/api.ts" as string);
+    const list: { name: string; current: boolean }[] = await yonder.hosts.list();
+    const agents = await Promise.all(list.map((h) => yonder.host(h.name).api("/mcp", { tool: "list_workers", args: { full: true } }).then((l: unknown[]) => l.length)));
+    const refused = await yonder.host(list[0].name).api("/token").then(() => "", (e: Error) => e.message);
+    return { current: list.filter((h) => h.current).length, agents, refused };
+  });
+  if (hosts.current !== 1 || hosts.agents.length !== 2 || hosts.agents.some((n) => !n) || !hosts.refused.includes("cannot call /token")) throw new Error(`FAIL: the computers of a page: ${JSON.stringify(hosts)}`);
+  console.log("ok: a page reads the agents of each computer of the phone, and not its keys");
+
   // The account: phone A signs in and saves its look, and phone B restores it with the same account.
   const signIn = (page: Page) => page.evaluate(() => localStorage.setItem("yonderAccount", JSON.stringify({ token: "t", account: { email: "a@example.com" } })));
   backup.data["config:accent"] = { v: "#0090ff", at: 1 };

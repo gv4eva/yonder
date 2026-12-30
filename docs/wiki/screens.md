@@ -86,8 +86,9 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
   someone else's inbox, and a computer hidden in the Show list shows nothing either. `yonder.host(name).api(path, args)`
   reaches that computer as the Mac already opens the chat of a far agent (`/peer` through the relay, `viaPeer` in
   `src/elsewhere.ts`), and a phone through its own link, because the relay lets a phone reach only `PATHS` and `/peer`
-  is not one of them. The path is a path of that bridge, so the call needs no table of calls to keep in step, and a path
-  of `/mcp` runs a tool there: a page reads `list_workers` of another computer, and names the path in `calls` and the
+  is not one of them. The path is one of `HOST_PATHS`, which hold the agents and their chats: the link of a phone
+  also reaches paths with keys and files, such as `/token` and `/media`, and no page may read them. A path of `/mcp` runs
+  a tool there: a page reads `list_workers` of another computer, and names the path in `calls` and the
   tool in `tools`. Limit: a Mac's list has no computer in use, because no path of a bridge that a page may reach gives
   the name of the computer itself, so its page reads this computer with `yonder.mice`.
 - **The default screen uses the same API.** So a new feature reaches each front end. `bun src/api-check.ts` counts

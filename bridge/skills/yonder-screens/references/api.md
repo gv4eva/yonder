@@ -177,7 +177,7 @@ of them. Read its own rows with `yonder.mice.list()`, and the rows of each other
 | Call | What it does |
 |---|---|
 | `yonder.hosts.list()` | The computers that this device knows: `{ name, current }`. On a phone they are the computers that it is paired with, and `current` marks the one in use. On a computer they are the computers of its bridge, as the environment filter of the title bar, and the computer in use is not one of them. A computer hidden in the Show list of the Settings is left out. |
-| `yonder.host(name).api(path, args)` | A call of the bridge of that computer. `path` is a path of its bridge, such as `"/conversation"`, and `args` go in the query string of it. The answer is the value that the bridge gives, and a refusal comes back as the message of the bridge. A path of `"/mcp"` runs a tool there, with `{ tool, args }`. Name each path in `calls` of theme.json, and each tool of `"/mcp"` in `tools` too. |
+| `yonder.host(name).api(path, args)` | A call of the bridge of that computer. `path` is `"/conversation"`, `"/summary"`, `"/commands"`, `"/subagents"`, `"/tool"`, `"/version"`, `"/claude-usage"` or `"/mcp"`, and `args` go in the query string of it. Another path fails. The answer is the value that the bridge gives, and a refusal comes back as the message of the bridge. A path of `"/mcp"` runs a tool there, with `{ tool, args }`. Name each path in `calls` of theme.json, and each tool of `"/mcp"` in `tools` too. |
 
 For the rows of every computer, name `"/mcp"` in `calls` and `list_workers` in `tools`:
 
