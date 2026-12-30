@@ -186,17 +186,11 @@ try {
   // its sends, so a check reads the last state of a screen, not the first.
   const state = () => page("window.__chromeLog[window.__chromeLog.length - 1] ?? null");
   const untilState = (test: string, what: string, ms = 20_000) => until(`(() => { const s = window.__chromeLog[window.__chromeLog.length - 1]; return !!s && (${test}); })()`, what, ms);
-  // A screen in use, as a phone picks it: the file of the bridge and this page agree, so the sync keeps it.
+  // A screen in use, as a phone picks it: the phone keeps it, and its next sync gives it to the bridge.
+  // The reload waits for that sync: a reload in the middle of it leaves the pick of before in the bridge, which then wins.
   const useScreen = async (name: string | null) => {
-    await fetch(`http://127.0.0.1:${PORT}/phone-config`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ui: name }) });
-    await page(`(() => {
-      const name = ${JSON.stringify(name)};
-      name === null ? localStorage.removeItem("ui") : localStorage.setItem("ui", name);
-      const seen = JSON.parse(localStorage.getItem("phoneConfigSeen") ?? "{}");
-      seen.ui = name;
-      localStorage.setItem("phoneConfigSeen", JSON.stringify(seen));
-      return true;
-    })()`);
+    await page(`(${name === null ? `localStorage.removeItem("ui")` : `localStorage.setItem("ui", ${JSON.stringify(name)})`}, true)`);
+    await until(`(JSON.parse(localStorage.getItem("phoneConfigSeen") ?? "{}").ui ?? "").split("@")[0] === ${JSON.stringify(name ?? "")}`, `the bridge has ${name ?? "the default screen"}`);
     await cdp("Page.reload");
     await until(`document.readyState === "complete" && !!document.querySelector("[role=tab]")`, `${name ?? "the default screen"} shows`);
   };

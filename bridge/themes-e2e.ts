@@ -114,6 +114,15 @@ const watchdog = setTimeout(() => {
 const within = <T>(p: Promise<T>, what: string, ms = 30_000) => Promise.race([p, Bun.sleep(ms).then(() => Promise.reject(new Error(`FAIL: timed out: ${what}`)))]);
 
 
+// The look of the fake phone of this engine on the computer: the last one in looks.json, because the engines pair one after
+// the other.
+const phoneLook = (): { ui?: string; theme?: string } => {
+  try {
+    return Object.values(JSON.parse(readFileSync(join(CONFIG, "looks.json"), "utf8"))).at(-1) as { ui?: string };
+  } catch {
+    return {};
+  }
+};
 // The phone page of the app, and the frame of an own screen in it.
 class App {
   constructor(
@@ -151,16 +160,8 @@ class App {
       },
       [theme, look],
     );
-    // The bridge keeps the screen and the look in phone.json, and a new load of the page takes them from there. A load
-    // before the bridge has them shows the screen before.
-    const phone = () => {
-      try {
-        return JSON.parse(readFileSync(join(CONFIG, "phone.json"), "utf8"));
-      } catch {
-        return {};
-      }
-    };
-    await this.until(async () => (phone().ui ?? "yonder") === theme && phone().theme === look, `the bridge keeps ${theme} in the ${look} look`);
+    // The bridge keeps the look of the phone, and a load in the middle of that sync shows the screen before.
+    await this.until(async () => (phoneLook().ui ?? "yonder").split("@")[0] === theme && phoneLook().theme === look, `the bridge keeps ${theme} in the ${look} look`);
     // The app opens the last chat again after a load (`view` in src/App.tsx). That chat would cover the list.
     await this.page.evaluate(() => localStorage.removeItem("view"));
     await this.page.reload();
@@ -525,13 +526,6 @@ async function flows(page: Page, theme: string, engine: string) {
 // default screen.
 async function routes(page: Page, engine: string) {
   const at = `${engine} (the tabs as routes)`;
-  const phone = () => {
-    try {
-      return JSON.parse(readFileSync(join(CONFIG, "phone.json"), "utf8")) as { ui?: string };
-    } catch {
-      return {};
-    }
-  };
   // A pick of a screen of the user, as App.use does with a sample (src/look.ts): the bridge keeps it, and a load of the
   // page takes it from there.
   const use = async (name: string) => {
@@ -539,7 +533,7 @@ async function routes(page: Page, engine: string) {
       const L = await (window as any).load("/src/look.ts");
       await L.pickScreen(n);
     }, name);
-    for (let t = Date.now(); (phone().ui ?? "") !== name && Date.now() - t < 30_000; ) await Bun.sleep(200);
+    for (let t = Date.now(); (phoneLook().ui ?? "").split("@")[0] !== name && Date.now() - t < 30_000; ) await Bun.sleep(200);
     await page.reload();
     await page.waitForSelector(".tablist [role=tab]");
     // The bar counts the agents of its view, so the check waits for the list of the first tab.
@@ -637,8 +631,8 @@ try {
     const app = new App(page, engine.name());
     await app.phone(PHONES[0]);
     await page.waitForSelector("[role=tab]");
-    // A new phone takes the values of phone.json at its first sync (src/phone-config.ts), so a pick before that sync
-    // ends goes away: the first engine left another screen in the file.
+    // A new phone takes the look of the computer at its first sync (src/phone-config.ts), so a pick before that sync
+    // ends goes away.
     await page.waitForFunction(() => !!localStorage.getItem("phoneConfigSeen"), undefined, { timeout: 30_000 });
     assert(true, `${engine.name()}: the app pairs through the relay and shows the agents of the test bridge`);
 

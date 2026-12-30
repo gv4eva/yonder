@@ -12,7 +12,8 @@ import { make } from "./link";
 import { marketList } from "./fixtures/marketplace";
 import { pictures as pagePictures } from "../src/page-pictures";
 import { hermesProfiles } from "./profiles";
-import { type Entries, keepLocal } from "./sync";
+import { keepLocal } from "./sync";
+import type { Entries } from "../src/look-sync";
 
 function assert(ok: unknown, what: string) {
   if (!ok) throw new Error(`FAIL: ${what}`);

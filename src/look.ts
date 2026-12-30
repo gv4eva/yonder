@@ -6,6 +6,7 @@
 // version) or "my-terminal@2" (one version).
 import { useEffect, useState } from "react";
 import { bridgeFetch, phone } from "./bridge";
+import { cloudScreen } from "./look-cloud";
 import { syncPhoneConfig } from "./phone-config";
 import { swap } from "./names";
 import { THEMES } from "../themes";
@@ -187,8 +188,10 @@ export const pageCopy = (name: string) => resolve(name);
 export async function loadPage(name: string) {
   if (Object.hasOwn(SAMPLES, name)) return SAMPLES[name];
   const look = await fetchLook(name, (l) => (l.page?.length ?? 0) <= 200_000);
-  if (look === undefined) store.set(`look:${name}`, null);
-  return look;
+  if (look !== undefined) return look;
+  const mine = await cloudScreen(name).catch(() => undefined);
+  if (!mine) store.set(`look:${name}`, null);
+  return mine;
 }
 // The screen in use from localStorage at the start, before the first render: a theme then never shows the native tab
 // bar, buttons and switches of the default screen for a moment.
@@ -251,14 +254,19 @@ export function loadLook() {
   if (store.get("ui") === "chat" && !cached("chat")) store.set("ui", null);
   const id = store.get("ui") || HOME;
   const look = resolve(id);
-  const next = look ? { id, look } : (olderCopy(id) ?? { id: HOME, look: SAMPLES[HOME] });
+  // The screen that shows now stays until its new version comes.
+  const now = using.id.split("@")[0] === id.split("@")[0] ? using : undefined;
+  const next = look ? { id, look } : (olderCopy(id) ?? now ?? { id: HOME, look: SAMPLES[HOME] });
   if (next.id !== using.id || next.look !== using.look) {
     using = next;
     if (!trying) paint(using.look);
     emit();
   }
   if (!SAMPLES[id])
-    void fetchLook(id).then((fresh) => {
+    // A screen that the computer does not have, and this phone has no copy of: the account of the person can have it.
+    void fetchLook(id).then(async (here) => {
+      const fresh = here === undefined && !look && next.id === HOME ? await cloudScreen(id).catch(() => undefined) : here;
+      if (fresh && !here) keep(id, fresh);
       if (!fresh || store.get("ui") !== id || (using.id === id && JSON.stringify(fresh) === JSON.stringify(using.look))) return;
       using = { id, look: fresh };
       if (!trying) paint(fresh);
@@ -266,7 +274,8 @@ export function loadLook() {
     });
 }
 
-// Uses a screen: it shows at once, and phone.json gets it. The theme of a style becomes the theme of the app.
+// Uses a screen: it shows at once, and the copy of the look on the computer gets it (src/phone-config.ts). The theme of a
+// style becomes the theme of the app.
 export async function pickScreen(id: string, look?: Look) {
   const next = look ?? resolve(id) ?? (await fetchLook(id));
   if (!next) throw new Error(`There is no screen "${id}".`);

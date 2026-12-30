@@ -1,6 +1,6 @@
 // The backup of the settings to the Yonder account, so that they follow the user to each computer and each phone
 // (/api/app/sync of yonder.so, the private backend). The bridge of each computer syncs: it owns
-// config.json, phone.json and the screens, and each phone takes its look from phone.json of its computer. Only the
+// config.json, phone.json and the screens. Each phone syncs its own look, with its own sign-in (src/look-cloud.ts). Only the
 // settings that the schema marks with "sync" (bridge/settings/) and the screens of the user go up, never a whole file,
 // so a key, a token or a login never leaves the computer. yonder.so keeps the backup encrypted at rest, so the
 // user needs no sync code.
@@ -16,6 +16,7 @@
 // bridge still takes it.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
+import { type Entries, merge, same, stamp } from "../src/look-sync";
 
 // The name of the page of an own screen in the backup.
 export type PageRef = { sha256: string; size: number };
@@ -44,31 +45,7 @@ export async function getFile(site: string, token: string, sha256: string) {
   return text;
 }
 
-export type Entry = { v: unknown; at: number };
-export type Entries = Record<string, Entry>;
 type Saved = { token?: string; version?: number; base?: Entries; checked?: number; at?: number; error?: string };
-
-// The order of the keys of an object does not count.
-const stable = (v: unknown) =>
-  JSON.stringify(v ?? null, (_, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
-export const same = (a: unknown, b: unknown) => stable(a) === stable(b);
-
-// The keys of this device, with the time of each change since the last sync. `base` is the state after the last sync.
-export function stamp(local: Record<string, unknown>, base: Entries | undefined, now: number): Entries {
-  const out: Entries = {};
-  for (const k of new Set([...Object.keys(local), ...Object.keys(base ?? {})])) {
-    const b = base?.[k];
-    out[k] = b && same(local[k], b.v) ? b : { v: local[k] ?? null, at: base ? now : 0 };
-  }
-  return out;
-}
-
-// Key by key, the newer change wins, and the account wins a tie.
-export function merge(mine: Entries, theirs: Entries): Entries {
-  const out = { ...theirs };
-  for (const [k, e] of Object.entries(mine)) if (!theirs[k] || e.at > theirs[k].at) out[k] = e;
-  return out;
-}
 
 // The keys that an older bridge synced and that stay on this device now, such as the profiles. The account can still have
 // such a key, and an older bridge on another computer takes a delete, or a newer list, as an order for its own values. So
