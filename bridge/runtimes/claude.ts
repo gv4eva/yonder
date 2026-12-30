@@ -136,6 +136,21 @@ export async function newestModels(binary: string, known: Record<string, string>
 }
 
 // The check of newestModels: `bun bridge/runtimes/claude.ts`.
+// What a running agent does now, from its transcript, newest event first: the tool call that runs, or "thinking" while
+// Claude Code waits for the model. Undefined when the last thing it did is a text, or it did nothing yet.
+// A step can have many calls, and they run in their order. Each result comes into the transcript when its call ends, so
+// the first call with no result is the one that runs. The last call of the step often still waits for it.
+export type Call = { name: string; input?: Record<string, unknown> };
+export function callNow(events: Record<string, any>[]): Call | "thinking" | undefined {
+  const blocks = (e: Record<string, any>): Record<string, any>[] => (Array.isArray(e.message?.content) ? e.message.content : []);
+  const id = events.find((e) => e.type === "assistant")?.message?.id;
+  if (!id) return;
+  const step = events.filter((e) => e.type === "assistant" && e.message?.id === id).reverse().flatMap(blocks);
+  const done = new Set(events.flatMap(blocks).map((b) => b.tool_use_id));
+  const call = step.find((b) => (b.type === "tool_use" || b.type === "server_tool_use") && !done.has(b.id));
+  return call ? (call as Call) : step.at(-1)?.type === "text" ? undefined : "thinking";
+}
+
 if (import.meta.main) {
   const { mkdtempSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
@@ -144,4 +159,23 @@ if (import.meta.main) {
   const got = await newestModels(file, { opus: "claude-opus-5-5", fable: "claude-fable-5-1", haiku: "claude-haiku-5-5", sonnet: "claude-sonnet-5-5" });
   if (got.fable !== "claude-fable-5-2" || got.opus !== "claude-opus-5-5" || got.haiku !== "claude-haiku-5-6" || got.sonnet !== "claude-sonnet-6") throw new Error(`FAIL: newestModels ${JSON.stringify(got)}`);
   console.log("ok: newestModels takes the newest named model, and never an older or an unnamed one, also with a glued name");
+  const says = (id: string, ...content: object[]) => ({ type: "assistant", message: { id, content } });
+  const use = (id: string, name: string) => ({ type: "tool_use", id, name, input: {} });
+  const ends = (id: string) => ({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id }] } });
+  const now = (...events: object[]) => {
+    const n = callNow(events.reverse());
+    return typeof n === "object" ? n.name : n;
+  };
+  // One event for each call, as Claude Code writes them.
+  const step = [says("1", use("old", "Edit")), says("2", { type: "text" }), says("2", use("a", "Bash")), says("2", use("b", "Read"))];
+  const is = (got: unknown, want: unknown, what: string) => {
+    if (got !== want) throw new Error(`FAIL: ${what}: ${got}, not ${want}`);
+  };
+  is(now(...step), "Bash", "the first call of a step runs, and the read waits for it");
+  is(now(...step, ends("a")), "Read", "the next call runs when the first one ended");
+  is(now(...step, ends("a"), ends("b")), "thinking", "no call runs");
+  is(now(...step, ends("a"), ends("b"), says("3", { type: "thinking" })), "thinking", "the model writes its next step");
+  is(now(...step, ends("a"), ends("b"), says("3", { type: "text" })), undefined, "a text is the last thing");
+  is(now({ type: "user", message: { content: "Go" } }), undefined, "nothing yet");
+  console.log("ok: callNow gives the call that runs, not the last one of the step");
 }

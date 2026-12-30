@@ -41,7 +41,7 @@ import { answer, install as installRun, loginOf, logins, type SignIn, signedOut,
 import { type Added, BUILT_IN, install, registry } from "./runtimes/acp/registry";
 import { acpHost } from "./runtimes/acp/client";
 import * as Herdr from "./runtimes/herdr";
-import { type Agent, CLAUDE, CLAUDE_INSTALL, CLAUDE_SIGN_IN, control as claudeControl, fetchUsage, newerModel, newestModels, OWN_FLAGS, sessionsIn, SIGNED_OUT_CLAUDE, storedLogin } from "./runtimes/claude";
+import { type Agent, callNow, CLAUDE, CLAUDE_INSTALL, CLAUDE_SIGN_IN, control as claudeControl, fetchUsage, newerModel, newestModels, OWN_FLAGS, sessionsIn, SIGNED_OUT_CLAUDE, storedLogin } from "./runtimes/claude";
 import { type Effort, isTrigger, type Mode, nextRun, type Reminder, type Schedule, schedules } from "./schedule";
 import { judge } from "./judge";
 import { keepOpen } from "./keep-open";
@@ -2653,6 +2653,8 @@ async function lastTurn(cwd: string, sessionId: string) {
   turn.compactedAt = Date.parse(events.find((e) => e.subtype === "compact_boundary")?.timestamp) || 0;
   turn.title = events.find((e) => e.type === "ai-title")?.aiTitle ?? "";
   turn.prompt = events.find((e) => e.type === "last-prompt")?.lastPrompt ?? "";
+  const now = callNow(events);
+  turn.activity = now === "thinking" ? "Thinking…" : now ? describe(cwd, now) : "";
   const flagged = classified(events);
   for (const event of events) {
     // A compaction that is newer than the last answer sets the context use. Else the app shows the use from before
@@ -2665,7 +2667,6 @@ async function lastTurn(cwd: string, sessionId: string) {
     if (event.message?.model?.startsWith("claude")) turn.model ||= event.message.model;
     turn.effort ||= event.effort ?? "";
     for (const block of [...(event.message?.content ?? [])].reverse()) {
-      if (!turn.activity && block.type === "tool_use") turn.activity = describe(cwd, block);
       if (block.type === "text" && visible(flagged, event, block.text)) {
         turn.text = local || unstopped(flagged, event, block.text.trim());
         turn.activity ||= turn.text.split("\n")[0].slice(0, 120);
