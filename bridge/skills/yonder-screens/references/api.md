@@ -31,6 +31,7 @@ screen over the whole screen gets the same calls, with `mode` `"full"`.
 | `yonder.context` | What the app has at the first paint, with no wait: `workers` and `closed` (as `yonder.mice.list()` and `yonder.mice.closed()`), `projects`, `approvals`, `usage`, `people`, `environment` and `call` (as the calls of these names), `theme` as `{ mode }`, `device` as `{ phone, mac }`, `counts` with the number of agents of each list, and `at`, the time of the snapshot. Each other value comes from its own call. |
 | `yonder.context.refresh()` | The latest snapshot, after the page has drawn. |
 | `yonder.tab.badge(n)` | The number on the tab of the page, 999 at most, or `0` for none. An own screen over the whole screen has no tab, so there it does nothing. |
+| `yonder.chrome.set({ header, buttons })` | The page draws the chrome of the shell itself: the title bar (`header`), and the round glass buttons that the shell puts over the composer (`buttons`). The tab bar stays in each case, and the title bar stays when the bar has only pages. A page that opens a chat inside itself sets `header: false`, because the shell cannot see that chat. A key that you leave out keeps what it has. The theme.json `chrome: "own"` does the same at the first paint. |
 
 ## The agents (the tasks)
 

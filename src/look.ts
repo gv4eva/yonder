@@ -27,7 +27,11 @@ export type Look = {
   talk?: string;
   // The tabs of the bar, as routes to a built-in view (src/routes.ts). An older theme gives only `id`.
   tabs?: { id: string; screen?: string; title?: string; icon?: string }[];
-  chrome?: "native" | "page";
+  // `native` keeps the native controls of iOS, `page` draws them, and `own` of an own screen also draws the title bar
+  // and the round buttons of the shell (docs/wiki/screens.md).
+  chrome?: "native" | "page" | "own";
+  // The parts of the title bar that a style keeps. No `header` keeps each of them, as the bar of Yonder.
+  header?: string[];
   copy?: Record<string, string>;
   page?: string;
   // The pages of a style (docs/wiki/screens.md): the HTML by name. A tab names one with `page`.
@@ -78,6 +82,27 @@ export const lookId = () => using.id;
 export const themedOf = (id: string, look?: Look) => id.split("@")[0] !== DEFAULT && (look?.kind === "screen" || look?.chrome !== "native");
 export const themed = () => themedOf(shown().id, shown().look);
 export const previewing = () => trying?.id;
+
+// The parts of the title bar that a style keeps (`header`), in the order of the bar: the workspace button, the people
+// button, the environment, the usage and the Settings.
+export const HEADER = ["workspace", "people", "environment", "usage", "settings"] as const;
+export type HeaderPart = (typeof HEADER)[number];
+// The parts that the bar keeps: no `header` keeps each of them, as the bar of Yonder. A name that is not one of the
+// five goes, and a value that is not a list keeps the bar, so a style cannot take away the way to the Settings by a
+// mistake of one word (docs/wiki/screens.md).
+export function headerOf(look?: Look): HeaderPart[] {
+  const header: unknown = look?.header;
+  if (!Array.isArray(header)) return [...HEADER];
+  return HEADER.filter((part) => header.includes(part));
+}
+// What a page draws of the chrome of the shell: its own title bar, and its own round buttons. The shell keeps the tab
+// bar in each case. A page says the other way around, as the shell has it (`yonder.chrome.set({ header: false })`: the
+// title bar of the shell goes), and `chrome: "own"` of its theme.json gives both.
+export type PageChrome = { header: boolean; buttons: boolean };
+// Whether an own screen draws the chrome of the shell from its first paint, as its theme.json says with
+// `"chrome": "own"` (docs/wiki/screens.md). A page of a tab asks at runtime too, because it opens a chat inside itself
+// and the shell cannot see that.
+export const ownsChrome = (look?: Look) => look?.kind === "screen" && look.chrome === "own";
 export function useLook() {
   const [, render] = useState(0);
   useEffect(() => onLook(() => render((n) => n + 1)), []);

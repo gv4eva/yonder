@@ -47,7 +47,7 @@ name has `a` to `z`, `0` to `9` and `-`.
 
 | File | What it is |
 |---|---|
-| `theme.json` | The manifest: `name`, `about`, `kind`, the values of a style, `tools` and `abilities`. You change it. An older folder has `screen.json`, the old name of the same file: keep it, or rename it to `theme.json`, which wins when both are there. |
+| `theme.json` | The manifest: `name`, `about`, `kind`, the values of a style, `chrome`, `tools` and `abilities`. You change it. An older folder has `screen.json`, the old name of the same file: keep it, or rename it to `theme.json`, which wins when both are there. |
 | `index.html` | The page of an own screen, with its local `.js`, `.css`, pictures and fonts. You change it. |
 | `package.json` | Optional. With a `build` script, the computer runs `bun run build` and takes `dist/index.html` (or the folder in `"dist"` of theme.json). The React starter has one. |
 | `src/` | The source of a build, such as the React starter. You change it. |
@@ -154,6 +154,15 @@ and boxes with a line, and `font: mono` adds the marks of a terminal (`>`
 rows, `*` choices, small letters).
 8. **A way back.** Keep a button that calls `yonder.settings.open()`, so
    the user can pick another screen.
+
+The shell draws a title bar over the page of a tab, with the workspace, the
+environment, the people, the usage and the Settings, and three round glass
+buttons over the composer. A page that draws them itself says `"chrome": "own"`
+in theme.json, or calls `yonder.chrome.set({ header: false, buttons: false })`
+when it opens a chat inside itself, because the shell cannot see that chat.
+The shell then hides them, and the page gets the top space. The tab bar stays.
+Its tab bar needs one built-in view at least, else the title bar stays.
+A style keeps the parts of the title bar that it lists in `header`.
 
 The app keeps each page clear of the traffic lights of the Mac and of the
 notch of the phone. Start the page at 0,0. Do not add space at the top,

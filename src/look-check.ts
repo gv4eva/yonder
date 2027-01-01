@@ -67,3 +67,20 @@ assert(!L.themedOf("terminal@3", style("native")), "a style that asks for the na
 assert(L.themedOf("terminal@3", style("glass")), "a value that is not valid keeps the controls of the page");
 assert(L.themedOf("inbox@7", { ...style("native"), kind: "screen" }), "an own screen draws its own controls, also when it asks for the native ones");
 assert(L.themed(), "the screen in use is an own screen");
+
+// The parts of the title bar that a style keeps (`header`), and the page that draws the chrome of the shell
+// (docs/wiki/screens.md): the shell hides a part that a style does not keep, and the title bar and the round buttons
+// of a page that says `chrome: "own"`.
+const parts = (look: Look) => L.headerOf(look).join();
+const bar = (header?: unknown) => parts({ name: "Terminal", header } as Look);
+assert(bar() === "workspace,people,environment,usage,settings", "a style with no header keeps each part of the title bar");
+assert(bar(["usage", "settings"]) === "usage,settings", "a header keeps the parts that it names, in the order of the bar");
+assert(bar([]) === "", "a header with nothing keeps no part, so the bar of a phone goes");
+assert(bar(["usage", "nope"]) === "usage", "a name that is no part of the bar goes");
+assert(bar(["Settings", "workspace"]) === "workspace", "a name with a capital letter is no part of the bar");
+assert(bar("usage") === "workspace,people,environment,usage,settings", "a value that is not a list keeps the bar");
+assert(bar({ usage: true }) === "workspace,people,environment,usage,settings", "a value that is an object keeps the bar");
+assert(!L.ownsChrome({ name: "Inbox", kind: "screen" }), "an own screen that asks for nothing keeps the chrome of the shell");
+assert(L.ownsChrome({ name: "Inbox", kind: "screen", chrome: "own" }), "an own screen with chrome own draws the title bar and the round buttons");
+assert(!L.ownsChrome({ name: "Terminal", chrome: "own" }), "a style draws no title bar of its own, so chrome own does nothing there");
+assert(!L.ownsChrome({ name: "Terminal", kind: "style", chrome: "own" }), "a style of kind style draws no title bar of its own");
