@@ -36,8 +36,8 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
 - **A style keeps the parts of the title bar that it names (`header`).** The user sees one title bar, so a style that
   draws its own top part in a page tab names the parts that stay: `workspace`, `people`, `environment`, `usage` and
   `settings`. No `header` keeps each of them, as the bar of Yonder, so a style of before changes nothing. A name that is
-  not one of the five goes, and a value that is not a list keeps the bar: a word with a mistake must not take away the
-  way to the Settings. A phone that keeps no part draws no title bar, and the tabs take the space. The buttons of the
+  not one of the five goes, and a value that is not a list keeps the bar. A phone that keeps no part draws no title bar
+  over a page, and the page takes the space. The buttons of the
   Mac (a call, a new chat, a new agent) are not one of the five, because they are the ones of the shell, not of a theme.
 - **With the glass off, the header of an open agent is solid.** A band of pixels under it needs the native app: the
   page cannot read the pixels under its header. A web-only band failed in the iOS 27 simulator. A copy that a scroll
@@ -66,11 +66,16 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
   shows two headers and two Settings buttons. So the page says what it draws: `"chrome": "own"` in its theme.json at the
   first paint, and `yonder.chrome.set({ header: false, buttons: false })` when it opens a chat, which the shell cannot
   see. The shell then hides them, and the tab frame takes the top space to the top inset, with no band left under the
-  status bar. The tab bar stays, because it is the way back, and a shake of the phone still asks for the default screen.
+  status bar. The tab bar stays, because it is the way back.
   A page that asks for nothing keeps the shell, as before. A page over the whole screen covers the title bar already, so
   the key is for the page of a tab. On the Mac the strip of 36 px of the traffic lights stays over the page, as under an
-  own screen over the whole screen. Limit: a page of a tab that its style does not carry loads after the first paint, so
-  the title bar shows for a moment until the page asks.
+  own screen over the whole screen. The call, a new chat and a new agent are in the title bar there, so they go with it.
+  Limits: a page of a tab that its style does not carry loads after the first paint, so the title bar shows for a moment
+  until the page asks. "Reconnecting…" and "Offline" are in the title bar, so a page that draws it hides them too.
+- **The user can always reach the Settings, and so the default screen, from a theme with pages.** A built-in view keeps
+  the Settings button, whatever `header` says, and a bar with only pages keeps the Settings over each page, whatever the
+  page asks. A theme from another person can forget its own button, Android has no shake, and the shake of the iPhone asks
+  for the default screen only over an own screen. A page that fails or goes away gives the title bar back.
 - **A page that never gives the thread back stops the app,** in a tab and over the whole screen, because WebKit runs a
   sandboxed frame on the thread of the app. The next start does not open a page tab that did this in its first 10 seconds
   (`pageStart`), and the quick action "Default screen" of the iPhone takes the theme away before anything of it runs.

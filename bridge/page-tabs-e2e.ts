@@ -88,11 +88,11 @@ writeFileSync(
 // A page that throws before it says it is ready: the error belongs to its tab. The bridge refuses such a folder (lintScreen),
 // so this one and the next are versions that an older bridge took.
 mkdirSync(join(THEMES, "broken-page"), { recursive: true });
-writeFileSync(join(THEMES, "broken-page", "1.json"), JSON.stringify({ name: "Broken page", kind: "screen" }));
+writeFileSync(join(THEMES, "broken-page", "1.json"), JSON.stringify({ name: "Broken page", kind: "screen", chrome: "own" }));
 writeFileSync(join(THEMES, "broken-page", "1.html"), `<!doctype html><meta charset="utf-8"><body><script>throw new Error("the test page fails");</script></body>`);
 // A page that draws and never calls ready: its tab says so after 5 seconds.
 mkdirSync(join(THEMES, "silent-page"), { recursive: true });
-writeFileSync(join(THEMES, "silent-page", "1.json"), JSON.stringify({ name: "Silent page", kind: "screen" }));
+writeFileSync(join(THEMES, "silent-page", "1.json"), JSON.stringify({ name: "Silent page", kind: "screen", chrome: "own" }));
 writeFileSync(join(THEMES, "silent-page", "1.html"), `<!doctype html><meta charset="utf-8"><body><div id="out">never ready</div></body>`);
 // A page opened after the agents load: it proves the name of an agent that closes a script tag reached it from the
 // snapshot. Without the escape of the snapshot, its own script would end at that name, and it could set no badge.
@@ -205,13 +205,25 @@ try {
   await page("import('/src/api.ts').then((a) => a.yonder.settings.set('theme', 'light'))");
   console.log(`ok: the page fills the content area under the tab bar (${JSON.stringify(spans)})`);
   await shot("page-tab-phone.png");
+  // The page draws the title bar and the round buttons (yonder.chrome.set): the shell hides them, and a built-in view
+  // and a page that fails bring them back, so the user can always reach the Settings.
+  const SHELL = "[!!document.querySelector('main > .titlebar [aria-label=Settings]'), !!document.querySelector('.reach')].join()";
+  const ask = (chrome: object) => page(`dispatchEvent(new MessageEvent("message", { source: document.querySelector(".page-tab").contentWindow, data: { yonder: 2, id: 9999, op: "chrome.set", args: ${JSON.stringify(chrome)} } })), true`);
+  await until(`${SHELL} === "true,true"`, "a page that asks for nothing keeps the title bar and the round buttons");
+  await ask({ header: false });
+  await until(`${SHELL} === "false,true"`, "a page that draws the header hides only the title bar");
+  await ask({ buttons: false });
+  await until(`${SHELL} === "false,false" && document.querySelectorAll(".tablist [role=tab]").length === 6`, "a page that draws the buttons hides them too, and the tab bar stays");
+  await shot("page-chrome-phone.png");
   // A built-in view beside the page keeps its own list.
   await click(".tablist [role=tab]", "Archive");
   await until("!!document.querySelector('.panel:not([hidden]) .list')", "the built-in Archive tab shows its list");
+  await until(`${SHELL} === "true,true"`, "a built-in view has the title bar again");
   await shot("archive-phone.png");
   // A page that throws fails only its tab: an error card in it, and the bar and the other tabs still work.
   await click(".tablist [role=tab]", "Broken");
   await until("!!document.querySelector('.page-error')?.textContent.includes('the test page fails')", "a page that throws shows an error in its tab");
+  await until(`${SHELL} === "true,true"`, "a page with chrome own that throws gives the title bar back");
   await until("document.querySelectorAll('.tablist [role=tab]').length === 6", "the tab bar stays after a failed page");
   const again = await page("(() => { const b = document.querySelector('.empty-state button').getBoundingClientRect(); const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return e?.textContent; })()");
   if (again !== "Try again") throw new Error(`FAIL: a tap on Try again reaches ${again}`);
@@ -224,6 +236,7 @@ try {
   // A page that never calls ready fails only its tab too, and the message names the call it missed.
   await click(".tablist [role=tab]", "Silent");
   await until("[...document.querySelectorAll('.page-error')].some((e) => e.textContent.includes('did not call yonder.ready()'))", "a page that never calls ready shows an error in its tab", 12_000);
+  await until(`${SHELL} === "true,true"`, "a page with chrome own that never starts gives the title bar back");
   await click(".tablist [role=tab]", "Inbox");
   await until("/(^|\\D)\\d+ Inbox/.test(document.querySelector('.tablist')?.textContent) && !!document.querySelector('.page-tab')", "the page tab works after a page without ready");
   // A route to a screen that is not installed shows an error in its tab, and asks for no 5 seconds.

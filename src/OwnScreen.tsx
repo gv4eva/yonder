@@ -5,7 +5,7 @@
 // the phone. The page gets no network, no keys and no storage of the app. A page that does not call `yonder.ready()` in
 // 5 seconds, or that throws first, goes back to the newest good version of its screen, else to the default
 // (`failed` in src/look.ts).
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { ask as nativeAsk } from "./ask";
 import { yonder, type CallState } from "./api";
 import type { Dictation } from "./dictate";
@@ -354,7 +354,7 @@ const typing = (on: boolean) => void document.documentElement.toggleAttribute("d
 
 // `route`: the page shows in a tab of the bar (PageTab in src/App.tsx), not over the whole screen. Its failure before it is
 // ready goes to `onError`, and the number of its tab to `onBadge`. `context` gives the snapshot of src/api.ts.
-export function OwnScreen({ id, look, mode, route, context, onBadge, onError, onChrome }: { id: string; look: Look; mode: string; route?: Ctx["route"]; context: () => unknown; onBadge?: (n: number) => void; onError?: (error: string) => void; onChrome?: (v: PageChrome) => void }) {
+export function OwnScreen({ id, look, mode, route, context, onBadge, onError, onChrome }: { id: string; look: Look; mode: string; route?: Ctx["route"]; context: () => unknown; onBadge?: (n: number) => void; onError?: (error: string) => void; onChrome?: (v?: PageChrome) => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const ready = useRef(false);
   const post = (m: object) => frame.current?.contentWindow?.postMessage(m, "*");
@@ -392,11 +392,13 @@ export function OwnScreen({ id, look, mode, route, context, onBadge, onError, on
   }, [id, look.page, routeNow.id, routeNow.screen]);
 
   // A page whose theme.json says `chrome: "own"` draws the title bar and the round buttons from its first paint, with
-  // no call. A page that asks nothing keeps the chrome of the shell, as before.
-  useEffect(() => {
+  // no call. A new version starts again from its theme.json. A page that goes away, also because it failed, gives the
+  // chrome back to the shell.
+  useLayoutEffect(() => {
     drawn.current = { header: ownsChrome(look), buttons: ownsChrome(look) };
     tell.current?.(drawn.current);
-  }, [id, look.chrome]);
+    return () => tell.current?.(undefined);
+  }, [id, doc, look.chrome]);
 
   useEffect(() => {
     ready.current = false;

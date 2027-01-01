@@ -275,7 +275,7 @@ const LinkOf = createContext<Link>(HERE_LINK);
 // page stays in `pageStart` for its first 10 seconds, and a start that still finds it there does not open the page again.
 // shortcut: a page that hangs later still needs a restart of the app; run the frame in a process of its own to stop that.
 const PAGE_START = "pageStart";
-function PageTab({ route, mode, context, onBadge, onChrome }: { route: PageRoute; mode: string; context: () => unknown; onBadge: (n: number) => void; onChrome: (v: PageChrome) => void }) {
+function PageTab({ route, mode, context, onBadge, onChrome }: { route: PageRoute; mode: string; context: () => unknown; onBadge: (n: number) => void; onChrome: (v?: PageChrome) => void }) {
   // A page of the style comes with the look in use, so there is nothing to ask the computer for.
   const style = shownLook();
   const carried = route.page ? style.look.pages?.[route.page] : undefined;
@@ -500,18 +500,20 @@ export function App() {
   const panels: Route[] = !inBar(tab) && isScreen(tab) ? [...routes, { id: tab, screen: tab }] : routes;
   // The number that a page tab sets on its tab (yonder.tab.badge), by the id of the tab.
   const [badges, setBadges] = useState<Record<string, number>>({});
-  // The parts of the title bar that the screen keeps (`header` of a style): the workspace button, the people button, the
-  // environment, the usage and the Settings (src/look.ts, docs/wiki/screens.md).
+  // What the page of the open tab draws of the shell: the title bar and the round buttons (theme.json `chrome: "own"`, and
+  // yonder.chrome.set). The claim carries the id of its tab, and it goes away with the page, so a page that fails or that
+  // the user leaves gives the shell back.
+  const [claim, setClaim] = useState<PageChrome & { id: string }>();
+  const page = claim?.id === tab ? claim : undefined;
+  // The user can always reach the Settings: a built-in view keeps them in its title bar, so a page can take them away only
+  // in a bar that also has such a view (docs/wiki/screens.md).
+  const wayOut = !!page && routes.some(isView);
+  const pageHeader = wayOut && page.header;
+  const pageButtons = !!page?.buttons;
+  // The parts of the title bar that the style keeps (`header`): the workspace button, the people button, the environment,
+  // the usage and the Settings (src/look.ts).
   const header = headerOf(look.look);
-  // The page of the open tab can draw the chrome of the shell: the title bar and the round buttons (theme.json
-  // `chrome: "own"`, and yonder.chrome.set). The id of the page goes with the claim, so a page that goes away takes its
-  // claim with it, and a page that asks nothing keeps the shell, as before.
-  const pageRoute = panels.find((r): r is PageRoute => r.id === tab && !isView(r));
-  const pageId = pageRoute ? (pageRoute.page ? look.id : pageRoute.screen) : "";
-  const [asked, setAsked] = useState<{ id: string; header: boolean; buttons: boolean }>({ id: "", header: false, buttons: false });
-  const pageChrome = asked.id === pageId ? asked : { id: pageId, header: false, buttons: false };
-  const pageHeader = !!pageId && pageChrome.header;
-  const pageButtons = !!pageId && pageChrome.buttons;
+  if (!wayOut && !header.includes("settings")) header.push("settings");
   // The Projects view has no tab in the bar, so Base UI cannot find its side, and it slid in from the right. The
   // Projects view is at the left of the Agents tab, so it slides in from the left, and the tab after it from the right.
   const [slide, setSlide] = useState({ from: tab, dir: "" });
@@ -2725,9 +2727,9 @@ export function App() {
   // The talk view of a new agent or of a conversation hides the call button and the + button, when no call is on.
   const [convoTalking, setConvoTalking] = useState(false);
   const talkView = (drafting || (!!openedAgent && convoTalking)) && phase === "idle";
-  // A phone whose title bar has nothing left to draw, because the style keeps no part of it: the bar goes, and the tab
-  // frame takes the space. The bar of the link state stays, and so does the one of a new agent.
-  const barEmpty = phone && !drafting && !pageHeader && !header.length && online && viewOf(tab) !== "preview";
+  // A phone whose title bar has nothing left to draw over a page, because the style keeps no part of it: the bar goes, and
+  // the tab frame takes the space. The bar of the link state stays.
+  const barEmpty = phone && !header.length && online;
   useEffect(() => void (hold.talk = talkView), [talkView]);
   useEffect(() => void ((openedAgent || settings || talkView) && (hold.dirty = true)), [!!openedAgent, settings, talkView]);
   // The starred projects of the rail and of the project switcher: All projects, Yonder, then the starred projects.
@@ -4085,18 +4087,14 @@ export function App() {
         {panels.map((r) => (
           <Tabs.Panel key={r.id} className="panel" value={r.id}>
             {!isView(r) ? (
-              // The page says what it draws of the shell (yonder.chrome.set). The claim carries the id of the page, so a
-              // page that goes away takes it with it.
               <PageTab
                 key={r.screen}
                 route={r}
                 mode={shownTheme}
                 context={pageContext}
                 onBadge={(n) => setBadges((b) => ({ ...b, [r.id]: n }))}
-                onChrome={(v) => {
-                  const id = r.page ? look.id : r.screen;
-                  setAsked((old) => (old.id === id && old.header === v.header && old.buttons === v.buttons ? old : { id, header: v.header, buttons: v.buttons }));
-                }}
+                // The page of the tab before goes away after this one came, so each takes away only its own claim.
+                onChrome={(v) => setClaim((old) => (v ? { ...v, id: r.id } : old?.id === r.id ? undefined : old))}
               />
             ) : LISTS.includes(r.screen as (typeof LISTS)[number]) ? listPanel(r) : r.screen === "preview" ? canvasPanel() : searchPanel(r)}
           </Tabs.Panel>

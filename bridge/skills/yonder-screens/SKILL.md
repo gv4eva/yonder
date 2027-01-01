@@ -161,6 +161,7 @@ buttons over the composer. A page that draws them itself says `"chrome": "own"`
 in theme.json, or calls `yonder.chrome.set({ header: false, buttons: false })`
 when it opens a chat inside itself, because the shell cannot see that chat.
 The shell then hides them, and the page gets the top space. The tab bar stays.
+Its tab bar needs one built-in view at least, else the title bar stays.
 A style keeps the parts of the title bar that it lists in `header`.
 
 The app keeps each page clear of the traffic lights of the Mac and of the

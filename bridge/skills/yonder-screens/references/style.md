@@ -74,7 +74,7 @@ areas.
 | `tabs` | The tab bar, as a list of `{ "id", "screen", "title", "icon" }`. `id` names the tab, `screen` is what it shows, `title` renames it, and `icon` gives it an icon (a name of an icon of Yonder, or SVG markup). `screen` is a built-in view (`agents`, `completed`, `saved`, `closed`, `preview` or `search`), or the name of an installed own screen: a page tab. For a page of the style itself, use `page` in place of `screen`. Only these tabs show, in this order, at most 8. The first one opens at the start. Leave it out for the six tabs of Yonder. |
 | `pages` | The pages that the style carries, as a list of names: `["inbox"]`. The page `inbox` is the file `inbox.html` next to theme.json, or in `dist/` of a build. A tab shows it with `"page": "inbox"`. Settings lists the style once. A style with pages cannot go to the Marketplace. |
 | `chrome` | `native` keeps the native tab bar, the glass buttons, the switches and the menus of the iPhone, with the routes, the counts, the badge and the accent of the style. Leave it out, or use `page`, for the controls that the page draws. An own screen always draws its own. `own` on an own screen also takes the title bar and the round buttons of the shell away, so the page draws them (`yonder.chrome.set` in references/api.md). |
-| `header` | The parts of the title bar of the shell that stay: a list of `workspace`, `people`, `environment`, `usage` and `settings`. Leave it out for each part, as the bar of Yonder. A name that is not one of the five goes, a value that is not a list keeps the bar, and a phone that keeps no part draws no bar. The buttons of the Mac (a call, a new chat, a new agent) are not one of the five. |
+| `header` | The parts of the title bar of the shell that stay: a list of `workspace`, `people`, `environment`, `usage` and `settings`. Leave it out for each part, as the bar of Yonder. A name that is not one of the five goes, a value that is not a list keeps the bar, and a phone that keeps no part draws no bar over a page. Only a page tab can lose `settings`: a built-in view always keeps it, and so does a bar with only pages. The buttons of the Mac (a call, a new chat, a new agent) are not one of the five. |
 | `copy` | Other words for `title`, `call`, `endCall` and `message`. |
 | `tools` | Own screen, or a style with `pages`: the MCP tools of Yonder that `yonder.tool` can call. |
 | `abilities` | Own screen, or a style with `pages`: the abilities of the phone that `yonder.phone.ability` can use. |
@@ -104,7 +104,9 @@ title bar, and its own round buttons over its composer, says `"chrome": "own"`
 in theme.json, or calls `yonder.chrome.set({ header: false, buttons: false })`
 when it opens a chat inside itself. The shell then hides them, and the page
 gets the top space. The tab bar stays in each case. A page that asks for
-nothing keeps the shell, as before.
+nothing keeps the shell. Give `tabs` at least one built-in view, such as
+`closed`: a bar with only pages keeps the title bar of Yonder, so that the
+user can always reach the Settings.
 
 A style with `chrome: "native"` and `look.glass: "off"` keeps the flat bar
 and buttons of the page, and only the switches are those of iOS.
