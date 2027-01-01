@@ -179,6 +179,7 @@ of them. Read its own rows with `yonder.mice.list()`, and the rows of each other
 |---|---|
 | `yonder.hosts.list()` | The computers that this device knows: `{ name, current }`. On a phone they are the computers that it is paired with, and `current` marks the one in use. On a computer they are the computers of its bridge, as the environment filter of the title bar, and the computer in use is not one of them. A computer hidden in the Show list of the Settings is left out. |
 | `yonder.host(name).api(path, args)` | A call of the bridge of that computer. `path` is `"/conversation"`, `"/summary"`, `"/commands"`, `"/subagents"`, `"/tool"`, `"/version"`, `"/claude-usage"` or `"/mcp"`, and `args` go in the query string of it. Another path fails. The answer is the value that the bridge gives, and a refusal comes back as the message of the bridge. A path of `"/mcp"` runs a tool there, with `{ tool, args }`. Name each path in `calls` of theme.json, and each tool of `"/mcp"` in `tools` too. |
+| `yonder.hosts.on(fn)` | `fn({ name, change })` when a row of another computer appears, changes or goes, so a page that shows every computer asks again only then. `change` is `{ added, changed, removed }`: the records that appeared and the records that changed, each as `list_workers` there gives it, and the ids of the rows that went. Apply the same filter that you apply to that call. The rows of the computer in use are not here: they come from `yonder.mice`. One event for a computer at most in 250 ms. A computer that is asleep gives none, and so does a computer that the user hides or unpairs. Gives the function that stops the listener. `yonder.on("hosts", fn)` is the same. |
 
 For the rows of every computer, name `"/mcp"` in `calls` and `list_workers` in `tools`:
 
@@ -195,7 +196,20 @@ const lists = await Promise.all(
     return all.filter((w) => !w.parent && w.status !== "closed").map((w) => ({ ...w, computer: name }));
   }),
 );
+// Then follow the changes, so the page asks again only when a row of another computer moves.
+const off = yonder.hosts.on(({ name, change }) => {
+  for (const row of change.added) add({ ...row, computer: name });
+  for (const row of change.changed) update({ ...row, computer: name });
+  for (const id of change.removed) remove(id);
+});
 ```
+
+`yonder.hosts.on` is for a page that shows the rows of every computer. The app asks each
+other computer for `list_workers` about every 3 seconds while the page listens, so a row
+arrives in a moment, and a page that shows nothing of the other computers asks nothing. The
+first answer for a computer is its baseline, because the page read the list itself, so the
+listener hears nothing of it. A computer that does not answer, such as one with the lid
+closed, does not delay the rows of the others. Stop the listener when the page goes away.
 
 A chat of another computer comes from its own bridge, so show the same turns as one here:
 `await yonder.host(name).api("/conversation", { worker: id })`. A computer that is asleep gives

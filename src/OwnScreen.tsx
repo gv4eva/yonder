@@ -17,7 +17,7 @@ import { pictures } from "./page-pictures";
 
 // The SDK in front of each page: the groups of the skill (bridge/skills/yonder-screens/SKILL.md), and the flat calls of version 1.
 const SDK = `<script>(() => {
-  const waits = new Map(); const subs = {}; let n = 0;
+  const waits = new Map(); const subs = {}; let n = 0; let hosting = 0;
   const ask = (op, args) => new Promise((ok, no) => { const id = ++n; waits.set(id, [ok, no]); parent.postMessage({ yonder: 2, id, op, args: args || {} }, "*"); });
   const report = (error) => parent.postMessage({ yonder: 2, op: "error", args: { error: String((error && error.message) || error) } }, "*");
   addEventListener("message", (e) => {
@@ -64,7 +64,17 @@ const SDK = `<script>(() => {
     settings: { get: () => ask("settings.get"), schema: () => ask("settings.schema"), set: (key, value) => ask("settings.set", { key, value }), open: () => ask("settings.open") },
     screen: { list: () => ask("screen.list"), use: (id) => ask("screen.use", { id }), rename: (id, name) => ask("screen.rename", { id, name }) },
     environment: { list: () => ask("environment.list"), switch: (name) => ask("environment.switch", { name }) },
-    hosts: { list: () => ask("hosts.list") },
+    // The rows of the other computers start to arrive when the page listens, and stop with its last listener, so a page
+    // that shows only this computer asks nothing (hosts.watch below).
+    hosts: {
+      list: () => ask("hosts.list"),
+      on: (f) => {
+        const stop = on("hosts", f);
+        if (!hosting++) ask("hosts.watch", { on: true });
+        let gone = false;
+        return () => { if (gone) return; gone = true; stop(); if (!--hosting) ask("hosts.watch", { on: false }); };
+      },
+    },
     host: (name) => ({ api: (path, args) => ask("host.api", { name, path, args }) }),
     attach: { camera: () => ask("attach.camera"), photo: () => ask("attach.photo"), file: () => ask("attach.file"), paste: () => ask("attach.paste"), location: () => ask("attach.location"), version: () => ask("attach.version") },
     apps: {
@@ -187,6 +197,13 @@ const dropDictation = () => {
   heard?.then((d) => d.cancel(), () => {});
   heard = undefined;
 };
+// The pages that listen to the rows of the other computers (`yonder.hosts.on`), each with the stop of its feed. The feed
+// asks each other computer only while a page listens (src/elsewhere.ts), so a page that shows only this computer asks
+// nothing, and two pages share one poll.
+const watching = new Map<Ctx["given"], () => void>();
+const dropHosts = (given?: Ctx["given"]) => {
+  for (const [of, off] of [...watching]) if (!given || of === given) (off(), watching.delete(of));
+};
 const gate = async (c: Ctx, ability: string) => {
   if (!c.look.abilities?.includes(ability)) throw new Error(`This screen may not use ${ability}. Add it to "abilities" in its theme.json.`);
   const key = `allow:${c.id.split("@")[0]}:${ability}`;
@@ -282,6 +299,13 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   "environment.list": () => yonder.environment.list(),
   "environment.switch": (a) => yonder.environment.switch(String(a.name ?? "")),
   "hosts.list": () => yonder.hosts.list(),
+  // A page listens to the rows of the other computers, or stops: each page has one feed, and the last page that listens
+  // stops the poll. A page that asks twice keeps one feed.
+  "hosts.watch": async (a, c) => {
+    if (!a.on) dropHosts(c.given);
+    else if (!watching.has(c.given)) watching.set(c.given, yonder.hosts.on((value) => c.emit("hosts", value)));
+    return null;
+  },
   // A call of the bridge API of another computer, so a page shows the agents of every computer that the user paired. The
   // same gate as `api`: the page names the path in `calls` of its theme.json. A tool of another computer is a tool, so
   // its name also goes in `tools`, as for this computer (`yonder.tool`).
@@ -433,7 +457,7 @@ export function OwnScreen({ id, look, mode, route, context, onBadge, onError, on
     const offProject = yonder.projects.on((value) => post({ event: "project", value }));
     const timer = setTimeout(() => ready.current || ctx.current.fail("The page did not call yonder.ready() in 5 seconds."), 5000);
     // A page that goes away with the keyboard open leaves no typing behind for the default screen.
-    return () => (removeEventListener("message", onMessage), offMice(), offCall(), offProject(), clearTimeout(timer), hearer === ctx.current.given && dropDictation(), meterOf === ctx.current.given && stopMeter(), typing(false));
+    return () => (removeEventListener("message", onMessage), offMice(), offCall(), offProject(), clearTimeout(timer), hearer === ctx.current.given && dropDictation(), dropHosts(ctx.current.given), meterOf === ctx.current.given && stopMeter(), typing(false));
   }, [id, doc]);
 
   // A switch of light and dark, and a new accent of the Color row (applyAccent in src/Settings.tsx), reach the page with

@@ -133,6 +133,15 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
   a tool there: a page reads `list_workers` of another computer, and names the path in `calls` and the
   tool in `tools`. Limit: a Mac's list has no computer in use, because no path of a bridge that a page may reach gives
   the name of the computer itself, so its page reads this computer with `yonder.mice`.
+- **A page that shows every computer follows their rows with `yonder.hosts.on`, and the app asks each computer for
+  `list_workers` while it listens.** No bridge has a stream of the changes of its agents: `/events` says only that a
+  window on Linux or Windows is open, and a relay link carries neither it nor a change of a row. So a push needs a new
+  stream in each bridge and in the relay, and a poll of about 3 seconds is the v1 (`watchHosts` in `src/elsewhere.ts`).
+  That is the pace of the app's own list of agents, which is a poll too: 3 s on a phone and 1 s on a Mac, in `src/App.tsx`.
+  Limit: a row of another computer arrives up to 3 seconds late, and each other computer gets one `list_workers` every
+  3 seconds while a page listens. Each computer is asked on its own turn, so one that does not answer, such as a Mac with
+  the lid closed, does not slow the others. A page that never calls `hosts.on` asks nothing, so it behaves as before, and the
+  computer in use is never asked, because its rows come from `yonder.mice`.
 - **The default screen uses the same API.** So a new feature reaches each front end. `bun src/api-check.ts` counts
   the direct calls left in the default screen. The count is 0, and the check fails when it rises.
 - **A page is 4 MB or less, and 1 MB or less when gzipped.** The relay sends one answer in one frame of 1 MiB.

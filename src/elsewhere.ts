@@ -104,9 +104,11 @@ export async function switchEnvironment(name: string): Promise<{ switched: true;
 // polls do not ask it until then. A quick "offline" answer costs nothing, so it does not rest.
 const resting = new Map<string, number>();
 const asking = new Map<string, Promise<unknown>>();
-async function askOthers(tool: string, all = false, args: Record<string, unknown> = {}): Promise<{ mac: string; name: string; data?: unknown }[]> {
+// `only` asks one computer, for the looks of `hosts.on` (watchHosts below), so a computer that does not answer holds no
+// other one back.
+async function askOthers(tool: string, all = false, args: Record<string, unknown> = {}, only?: string): Promise<{ mac: string; name: string; data?: unknown }[]> {
   if (!phone)
-    return Promise.all((await computers(all)).map((c) => {
+    return Promise.all((await computers(all)).filter((c) => !only || c.mac === only).map((c) => {
       // Each ask waits for the ask before it to the same computer.
       const turn = (asking.get(c.name) ?? Promise.resolve()).then(async () => {
         if ((resting.get(c.name) ?? 0) > Date.now()) return c;
@@ -125,8 +127,8 @@ async function askOthers(tool: string, all = false, args: Record<string, unknown
   const [current, pairings] = await Promise.all([loadPairing().catch(() => undefined), loadPairings().catch(() => [] as Pairing[])]);
   // After a switch, the computer in use talks through src/bridge.ts, so its link here closes.
   if (current) drop(current.mac);
-  const others = pairings.filter((p) => p.mac !== current?.mac && (all || !hidden().includes(p.mac)));
-  if (!all) for (const mac of links.keys()) if (!others.some((p) => p.mac === mac)) drop(mac);
+  const others = pairings.filter((p) => p.mac !== current?.mac && (all || !hidden().includes(p.mac)) && (!only || p.mac === only));
+  if (!all && !only) for (const mac of links.keys()) if (!others.some((p) => p.mac === mac)) drop(mac);
   return Promise.all(
     others.map(async (p) => {
       const base = { mac: p.mac, name: macName(p) };
@@ -309,4 +311,145 @@ export async function hostApi(name: string, path: string, args: Record<string, u
   } catch {
     return text;
   }
+}
+
+// The changes of the agents of each other computer, for a page that shows them all (`yonder.hosts.on`, docs/wiki/screens.md).
+// A page asks again today. The bridge of a computer has no stream of the changes of its agents: the only stream, /events,
+// says that a window on Linux or Windows is open, and a relay link carries neither it nor a change of a row. So the app
+// asks each other computer for `list_workers` while a page listens, and gives the page only the rows that changed. The
+// rows are those of that call, so a page puts them where the rows of
+// `yonder.host(name).api("/mcp", { tool: "list_workers", args: { full: true } })` go.
+export type HostDiff = { added: Worker[]; changed: Worker[]; removed: string[] };
+export type HostEvent = { name: string; change: HostDiff };
+
+const listeners = new Set<(e: HostEvent) => void>();
+// The rows of each computer at the last look, as the JSON of each record, so a change of any field counts.
+let seen = new Map<string, Map<string, string>>();
+// The rows that a page has not heard of yet, and the timer of each computer: one event for a computer at most in `gap` ms,
+// so a computer that changes a hundred rows at once gives one event.
+const pending = new Map<string, { name: string; added: Map<string, Worker>; changed: Map<string, Worker>; removed: Set<string> }>();
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+// The look of each computer runs at the pace of the app's own list of agents, which is a poll too: 3 s on a phone and 1 s
+// on a Mac (`setInterval(tick, phone ? 3000 : 1000)`, src/App.tsx). A page sees a row of another computer as late as the
+// app sees one of its own.
+let every = 3_000;
+let gap = 250;
+let timer: ReturnType<typeof setInterval> | undefined;
+// The computers whose look is under way, so a look that takes longer than `every` does not pile up on one computer.
+const lookingAt = new Set<string>();
+// A look that started before the last listener left writes nothing: `stop` moves the generation on.
+let generation = 0;
+
+// A page listens, and the first one starts the looks: a screen that never calls `yonder.hosts.on` asks nothing, as before.
+// The answer is the function that stops this listener. `every` and `gap` are for a check with a shorter clock.
+export function watchHosts(fn: (e: HostEvent) => void, each = 3_000, coalesce = 250): () => void {
+  listeners.add(fn);
+  if (listeners.size === 1) {
+    every = each;
+    gap = coalesce;
+    void look();
+    timer = setInterval(() => void look(), every);
+  }
+  return () => {
+    if (!listeners.delete(fn) || listeners.size) return;
+    clearInterval(timer);
+    timer = undefined;
+    for (const t of timers.values()) clearTimeout(t);
+    timers.clear();
+    pending.clear();
+    seen = new Map();
+    generation++;
+  };
+}
+
+// The computers that a look asks: the ones that `hosts` shows, without the one in use, whose rows come from `yonder.mice`.
+async function looked(): Promise<string[]> {
+  if (!phone) return (await computers()).map((c) => c.mac);
+  const [current, all] = await Promise.all([loadPairing().catch(() => undefined), loadPairings().catch(() => [] as Pairing[])]);
+  return all.filter((p) => p.mac !== current?.mac && !hidden().includes(p.mac)).map((p) => p.mac);
+}
+
+// One look, at the pace of the app's own list of agents, which is a poll too: 3 s on a phone and 1 s on a Mac
+// (`setInterval(tick, phone ? 3000 : 1000)`, src/App.tsx). Each computer is asked on its own turn, so a computer that does
+// not answer holds no other one back: a Mac with the lid closed would otherwise set the pace of them all.
+async function look() {
+  const g = generation;
+  let macs: string[];
+  try {
+    macs = await looked();
+  } catch {
+    return;
+  }
+  if (g !== generation) return;
+  // A computer that left the list, because the user hid it, unpaired it or switched to it, forgets its rows, closes its
+  // link and gives no event.
+  const here = new Set(macs);
+  for (const mac of [...seen.keys()]) if (!here.has(mac)) (seen.delete(mac), forget(mac), drop(mac));
+  for (const mac of macs) void lookAt(mac, g);
+}
+
+// One computer's rows now, against the rows of its last look. A computer that gives no answer keeps the rows of its last
+// look, so it gives no event and no error, and it delays no other computer. The first look is its baseline: the page read
+// the list itself.
+async function lookAt(mac: string, g: number) {
+  if (lookingAt.has(mac)) return;
+  lookingAt.add(mac);
+  try {
+    const [answer] = await askOthers("list_workers", false, { full: true }, mac);
+    if (!answer || !Array.isArray(answer.data) || g !== generation) return;
+    const rows = answer.data as Worker[];
+    const now = new Map(rows.map((w) => [w.id, JSON.stringify(w)]));
+    const was = seen.get(mac);
+    seen.set(mac, now);
+    if (!was) return;
+    const added: Worker[] = [];
+    const changed: Worker[] = [];
+    const removed: string[] = [];
+    for (const w of rows) {
+      const before = was.get(w.id);
+      if (before === undefined) added.push(w);
+      else if (before !== now.get(w.id)) changed.push(w);
+    }
+    for (const id of was.keys()) if (!now.has(id)) removed.push(id);
+    if (added.length || changed.length || removed.length) push(mac, answer.name, { added, changed, removed });
+  } catch {
+    // A look that fails leaves the rows where they are, and the next one asks again.
+  } finally {
+    lookingAt.delete(mac);
+  }
+}
+
+// Adds the rows of one look to the event that waits for that computer, and sends it `gap` ms after its first change. A row
+// that went within the gap is gone, and a row that appeared is added, also when it changed again in the same gap.
+function push(mac: string, name: string, d: HostDiff) {
+  let p = pending.get(mac);
+  if (!p) pending.set(mac, (p = { name, added: new Map(), changed: new Map(), removed: new Set() }));
+  p.name = name;
+  for (const id of d.removed) (p.added.delete(id), p.changed.delete(id), p.removed.add(id));
+  for (const w of d.added) (p.removed.delete(w.id), p.changed.delete(w.id), p.added.set(w.id, w));
+  for (const w of d.changed) if (!p.removed.has(w.id)) (p.added.has(w.id) ? p.added : p.changed).set(w.id, w);
+  if (!timers.has(mac)) timers.set(mac, setTimeout(() => flush(mac), gap));
+}
+
+// A page that throws in its listener does not stop the looks, nor the other pages.
+function flush(mac: string) {
+  clearTimeout(timers.get(mac));
+  timers.delete(mac);
+  const p = pending.get(mac);
+  pending.delete(mac);
+  if (!p || (!p.added.size && !p.changed.size && !p.removed.size)) return;
+  const event: HostEvent = { name: p.name, change: { added: [...p.added.values()], changed: [...p.changed.values()], removed: [...p.removed] } };
+  for (const fn of [...listeners])
+    try {
+      fn(event);
+    } catch (e) {
+      console.error(`a page that listens to the changes of ${p.name} threw`, e);
+    }
+}
+
+// A computer that left the list drops the event that waits for it.
+function forget(mac: string) {
+  clearTimeout(timers.get(mac));
+  timers.delete(mac);
+  pending.delete(mac);
 }

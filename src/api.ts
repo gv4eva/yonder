@@ -4,7 +4,7 @@
 // is one front end among many, on the same API.
 import { invoke, type InvokeArgs, type InvokeOptions } from "@tauri-apps/api/core";
 import { bridgeFetch, call, callTool, onceMore, type Project, type Worker } from "./bridge";
-import { environments, hostApi, hosts, switchEnvironment } from "./elsewhere";
+import { environments, hostApi, hosts, switchEnvironment, watchHosts, type HostEvent } from "./elsewhere";
 import { runAbility, setCalls } from "./abilities";
 import { syncPhoneConfig, KEYS } from "./phone-config";
 import { DEFAULT, loadMine, pickScreen, rename as renameScreen, SAMPLES } from "./look";
@@ -464,6 +464,9 @@ export const yonder = {
   // a tool there with `{ tool, args }`.
   hosts: {
     list: (): Promise<{ name: string; current: boolean }[]> => hosts(),
+    // A page that shows the agents of every computer hears of a row that another computer added, changed or removed, so
+    // it asks again only then (watchHosts in src/elsewhere.ts). The rows of the computer in use come from `mice`.
+    on: (fn: (e: HostEvent) => void): (() => void) => watchHosts(fn),
   },
   host: (name: string) => ({
     api: (path: string, args: Record<string, unknown> = {}) => hostApi(String(name ?? ""), path, args && typeof args === "object" && !Array.isArray(args) ? args : {}),
