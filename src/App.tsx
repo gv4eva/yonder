@@ -45,7 +45,7 @@ import { dropSync, giveSync, giveTunnel, onAccount, refreshAccount, saved, signO
 import { ACCENTS, accentPicks, applyAccent, applyFonts, Dropdown, type Keys, DEFAULT_KEYS, KEY_SETTINGS, Settings, applyShortcuts, hit } from "./Settings";
 import { syncPhoneConfig } from "./phone-config";
 import { copy, DEFAULT as DEFAULT_SCREEN, headerOf, loadLook, loadPage, type Look as Theme, type PageChrome, marketLink, nameOf as screenName, onLook, onNotice, pageCopy, pickScreen, routes as routesNow, screenOfTab, shown as shownLook, tabIds, tabOfScreen, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
-import { isScreen, isView, SCREENS, type PageRoute, type Route, type Screen, type ViewRoute } from "./routes";
+import { homeTab, isScreen, isView, SCREENS, tabOfId, type PageRoute, type Route, type Screen, type ViewRoute } from "./routes";
 import { PreviewBar } from "./Looks";
 import { LookBubble } from "./LookBubble";
 import { attach as attachApi, changed as apiChanged, ownerName, snapshot, yonder } from "./api";
@@ -441,7 +441,7 @@ export function App() {
       .then((r: { id?: string; error?: string }) => {
         if (!r.id) return failed(r.error ?? "The task did not start.");
         if (viewOf(viewRef.current.tab) === "agents" && selectedRef.current === ALL.path) setOpened(r.id);
-        else ((openNext.current = r.id), setSelected(ALL.path), setTab(tabOfScreen("agents")));
+        else ((openNext.current = r.id), setSelected(ALL.path), setTab(tabOfScreen("agents"), true));
       }, (e: Error) => failed(e.message));
   };
   const [workers, setWorkers] = useState<Worker[]>([]);
@@ -482,20 +482,28 @@ export function App() {
   const routes = routesNow();
   // Is this the id of a tab of the bar, and not the Projects view or the Calls view?
   const inBar = (id: string) => routes.some((r) => r.id === id);
-  // A saved view gives the tab that shows its view, or a tab of the bar. A view that the theme does not show, and no
-  // view at all, give the first tab.
-  const [tab, setTab] = useState<string>(() => {
-    if (resumed.tab === "projects" || resumed.tab === "calls") return resumed.tab;
-    const view = viewOf(resumed.tab ?? "");
-    return (routes.find((r) => r.id === resumed.tab) ?? routes.find((r) => r.screen === view) ?? routes[0]).id;
-  });
-  // A new screen brings a new bar: a tab that it does not have goes to the first one.
+  // Home is the first tab of the theme, also when it is a page (src/routes.ts).
+  const home = homeTab(routes);
+  // A saved id gives a tab of the bar, a panel, or the tab that shows its view. Any other id gives home, so a theme that
+  // drops a tab never opens the view of it at the next start (docs/wiki/screens.md).
+  const [tab, moveTab] = useState<string>(() => tabOfId(routes, resumed.tab ?? ""));
+  // A tab that the theme does not carry opens only when the user asks for it: a link, the voice, the search key, the
+  // workspaces and the calls. A saved tab, a return and a close go to home, so a theme with no Agents tab never shows
+  // the Agents view by itself (docs/wiki/screens.md).
+  const setTab = (id: string, asked = false) => moveTab(asked ? id : tabOfId(routesNow(), id));
+  // A new screen brings a new bar: a tab that it does not carry comes back to the first one.
   const barKey = routes.map((r) => r.id).join("\n");
   const [lastBar, setLastBar] = useState(barKey);
   if (lastBar !== barKey) {
     setLastBar(barKey);
-    if (tab !== "projects" && tab !== "calls" && !inBar(tab)) setTab(routes[0].id);
+    setTab(tab);
   }
+  // The tab of the bar that showed before the workspaces or the calls, so that a close goes back to it.
+  const barTab = useRef(home);
+  if (inBar(tab) && barTab.current !== tab) barTab.current = tab;
+  // A close of the workspaces shows the agents of the picked one. A theme with no Agents tab goes back to the tab that
+  // the workspaces were opened from, else to home.
+  const closePanel = () => setTab(tabIds().includes(tabOfScreen("agents")) ? tabOfScreen("agents") : barTab.current);
   // A view that the theme hides, opened by a link, the voice or the search key: it has a panel, and no tab in the bar.
   const panels: Route[] = !inBar(tab) && isScreen(tab) ? [...routes, { id: tab, screen: tab }] : routes;
   // The number that a page tab sets on its tab (yonder.tab.badge), by the id of the tab.
@@ -592,7 +600,8 @@ export function App() {
   const library = useRef<HTMLInputElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
   // Grok's show_agent tool changes the tab and the project, and opens an agent at the same time.
-  const openNext = useRef(resumed.opened ?? "");
+  // A start on a page tab opens no saved chat: only a view and the calls can show it, and the bars wait under an open chat.
+  const openNext = useRef(viewOf(tab) || tab === "calls" ? (resumed.opened ?? "") : "");
   useEffect(() => {
     setOpened(openNext.current);
     openNext.current = "";
@@ -758,7 +767,7 @@ export function App() {
           return;
         }
         const ids = tabIds();
-        setTab((tab) => ids[ids.indexOf(tab) + step] ?? tab);
+        moveTab((tab) => ids[ids.indexOf(tab) + step] ?? tab);
         return;
       }
       // Command 1 to the last tab opens the tab in that place, in the order of the bar of the theme.
@@ -795,7 +804,7 @@ export function App() {
       const v = e.state as typeof here | null;
       if (!v?.tab) return;
       if (v.tab !== shownView.current.tab || v.selected !== shownView.current.selected) openNext.current = v.opened;
-      setTab(v.tab);
+      setTab(v.tab, true);
       setSelected(v.selected);
       setOpened(v.opened);
     };
@@ -885,7 +894,7 @@ export function App() {
       const open = e.key === "Enter" || (e.key === " " && !filter);
       if (open && (filter || el === document.body) && selectedRef.current) {
         e.preventDefault();
-        setTab(tabOfScreen("agents"));
+        closePanel();
       }
     };
     window.addEventListener("keydown", key);
@@ -1735,7 +1744,7 @@ export function App() {
           const views = ["projects", "calls", ...SCREENS];
           if (!route && !views.includes(next))
             return `Error: the tab must be one of ${[...list.map((r) => `${r.id} (${nameOfRoute(r)})`), "projects (the workspaces)", "calls (the calls of the past)"].join(", ")}.`;
-          setTab(route?.id ?? next);
+          setTab(route?.id ?? next, true);
           // On the same tab, an open conversation or call stays open, so close it.
           setOpened("");
           return `The screen now shows the ${route ? `${nameOfRoute(route)} tab` : next}.`;
@@ -1812,7 +1821,9 @@ export function App() {
     if (near.length > 1) return `Several workspaces match "${name}": ${near.map((p) => p.name).join(", ")}. Ask the user which one.`;
     setSelected(near[0].path);
     setTab(tabOfScreen("agents"));
-    return `The screen now shows the agents of the workspace ${near[0].name}.`;
+    return routes.some((r) => r.screen === "agents")
+      ? `The screen now shows the agents of the workspace ${near[0].name}.`
+      : `The workspace is now ${near[0].name}. The theme has no Agents tab, so the screen stays on its first tab.`;
   }
 
   // The + button: the Agents tab of the selected project, with a new agent open. With All projects, the bridge picks the
@@ -1829,7 +1840,7 @@ export function App() {
     if (opened !== "new") back.current = { tab, selected: selectedRef.current, opened };
     if (viewOf(tab) === "agents") return setOpened("new");
     openNext.current = "new";
-    setTab(tabOfScreen("agents"));
+    setTab(tabOfScreen("agents"), true);
   }
   // The key of the voice note (talk-key of the Mac app) with no agent open starts a new agent in the talk view,
   // as the + button does. A hold sends at the release (keyPress).
@@ -1863,7 +1874,7 @@ export function App() {
     if (t === viewRef.current.tab && s === selectedRef.current) return setOpened(o);
     openNext.current = o;
     setSelected(s);
-    setTab(t);
+    setTab(t, true);
   }
 
   // The new agent of the New agent view, first with its short ID (`was`), then with its session ID. A user who opened
@@ -1871,6 +1882,9 @@ export function App() {
   function openStarted(w: Worker, was = "") {
     if (localStorage.getItem("openNewAgent") === "off") return;
     if (openedRef.current !== back.current.opened && openedRef.current !== was && openedRef.current !== w.id) return;
+    // The chat opens on the tab of its view. A theme that does not carry that tab keeps the tab of the New agent view,
+    // which goes back to home: the + opens a panel for the words, and not a screen of the app (docs/wiki/screens.md).
+    if (!routes.some((r) => r.screen === tabOf(w))) return;
     openWorker(w);
   }
 
@@ -1911,7 +1925,7 @@ export function App() {
     else {
       openNext.current = w.id;
       setSelected(project);
-      setTab(tabOfScreen(view));
+      setTab(tabOfScreen(view), true);
     }
   }
 
@@ -1996,7 +2010,7 @@ export function App() {
     projectsEdited.current = Date.now();
     setProjects((list) => (list.some((p) => p.path === path) ? list : [...list, { name: path.split("/").pop() ?? path, path, starred: false }]));
     setSelected(path);
-    setTab(tabOfScreen("agents"));
+    closePanel();
     yonder.tool(tool, args)
       .catch((e) => setError(`Yonder cannot add ${path}: ${(e as Error).message}`))
       .finally(loadProjects);
@@ -2273,7 +2287,7 @@ export function App() {
         setOthers(e);
         const at = `@${o.mac} ${id}`;
         if (tabOf(fw) === viewOf(viewRef.current.tab) && selectedRef.current === ALL.path) setOpened(at);
-        else ((openNext.current = at), setSelected(ALL.path), setTab(tabOfScreen(tabOf(fw))));
+        else ((openNext.current = at), setSelected(ALL.path), setTab(tabOfScreen(tabOf(fw)), true));
       }, lost);
     };
     openLinked();
@@ -2587,7 +2601,7 @@ export function App() {
       e.preventDefault();
       if (!settingsRef.current) {
         if (tab === "projects") setScrolled(false);
-        else if (viewOf(tab) !== "search") setTab(tabOfScreen("search"));
+        else if (viewOf(tab) !== "search") setTab(tabOfScreen("search"), true);
       }
       const field = settingsRef.current ? ".page input[type=search]" : ".panel:not([hidden]) :is(.tools, .add-site) input";
       requestAnimationFrame(() => [...document.querySelectorAll<HTMLInputElement>(field)].pop()?.select());
@@ -2734,7 +2748,11 @@ export function App() {
   useEffect(() => void ((openedAgent || settings || talkView) && (hold.dirty = true)), [!!openedAgent, settings, talkView]);
   // The starred projects of the rail and of the project switcher: All projects, Yonder, then the starred projects.
   const ring = list.filter((p) => p === ALL || p.pinned || p.starred);
-  const goProject = (p: Project) => (setSelected(p.path), setTab((t) => (t === "projects" ? "agents" : t)));
+  // A pick of a project leaves the workspaces. A key handler of the first render calls it too, so it reads the tab of now.
+  const goProject = (p: Project) => {
+    setSelected(p.path);
+    if (viewRef.current.tab === "projects") closePanel();
+  };
   const projectMark = (p: Project) => (p === ALL ? <Icon name="folder" size={16} /> : <><span>{p.name.slice(0, 1).toUpperCase()}</span><Favicon path={p.path} draggable={false} loading="lazy" /></>);
   // ⌘D (projectKey of Settings › Keys) switches the project as ⌘Tab switches the app on the Mac: a hold of ⌘ shows the
   // starred projects, each ⌘D or arrow moves to the next one, and the release of ⌘ opens it. A tap of ⌘D opens the next
@@ -3291,7 +3309,10 @@ export function App() {
     applySettings,
     project: () => ({ name: current?.name ?? ALL.name, path: current?.path ?? ALL.path }),
     attach: attachFor,
-    selectProject: (path: string) => (setSelected(list.some((p) => p.path === path) ? path : ALL.path), setTab((t) => (t === "projects" ? "agents" : t))),
+    selectProject: (path: string) => {
+      setSelected(list.some((p) => p.path === path) ? path : ALL.path);
+      if (tab === "projects") closePanel();
+    },
   });
   // The front ends hear each change of the agents (`mice`) and the call (src/api.ts).
   useEffect(() => apiChanged("mice"), [workers]);
@@ -3691,7 +3712,7 @@ export function App() {
                 // choices in the card from the bottom.
                 <>
                   {header.includes("workspace") && (
-                    <button className="icon" aria-expanded={tab === "projects"} aria-label={`Workspace: ${current?.name ?? "none"}. ${tab === "projects" ? "Close" : "Show"} the workspaces`} onClick={() => setTab(tab === "projects" ? tabOfScreen("agents") : "projects")}>
+                    <button className="icon" aria-expanded={tab === "projects"} aria-label={`Workspace: ${current?.name ?? "none"}. ${tab === "projects" ? "Close" : "Show"} the workspaces`} onClick={() => (tab === "projects" ? closePanel() : setTab("projects"))}>
                       {titleIcon}
                       <Icon name="folder" />
                     </button>
@@ -3713,7 +3734,7 @@ export function App() {
                   className="select"
                   aria-expanded={tab === "projects"}
                   aria-label={`Workspace: ${farProject?.name ?? current?.name ?? "none"}. ${tab === "projects" ? "Close" : "Show"} the workspaces`}
-                  onClick={() => setTab(tab === "projects" ? tabOfScreen("agents") : "projects")}
+                  onClick={() => (tab === "projects" ? closePanel() : setTab("projects"))}
                 >
                   {titleIcon}
                   <span>{farProject?.name ?? (current === ALL ? copy("title", ALL.name) : current?.name)}</span>
@@ -4005,7 +4026,7 @@ export function App() {
                   className="pick"
                   onClick={() => {
                     setSelected(p.path);
-                    setTab(tabOfScreen("agents"));
+                    closePanel();
                   }}
                 >
                   {p === ALL ? (

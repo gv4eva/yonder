@@ -83,7 +83,18 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
   needs a call with a gate first. `bun src/page-check.ts` checks it.
 - **An own screen over the whole screen has no page tabs under it.** Its `tabs` do not count (`routes` in `src/look.ts`).
 - **A view that a theme hides still opens** from a link, the voice and the search key, with no tab in the bar (`tabFor`).
-  Only a start and a new bar go to the first tab. An icon that the app does not have keeps the icon of the view.
+  That open is the only one that keeps a panel with no tab in the bar: every other tab goes through `tabOfId`, which gives
+  home for a view that the theme does not carry. An icon that the app does not have keeps the icon of the view.
+- **Home is the first tab of the theme (`homeTab`), also when it is a page.** A tab that the theme does not carry comes
+  back there: a saved tab at the next start, a close of the workspaces, and the start of a new agent. So a theme that
+  drops the Agents tab keeps its own first tab, and the built-in Agents view never shows by itself.
+- **The workspaces close on the Agents tab, and with a theme that has none, on the tab that they were opened from**
+  (`closePanel`, `barTab`). The close, a pick in the list and a new workspace show the agents of that workspace, as the
+  user picks one to work in it. With no Agents tab, the user comes back to their own tab, and to home when the list was
+  open at the start. Limit: no control closes the calls, so the bar leaves them, or the back key of the Mac.
+- **A theme with no Agents tab starts an agent without opening its chat.** The + shows the Agents view as a panel for the
+  words of the task, and the start goes back to the tab of the New agent view. Limit: the chat of such an agent opens only
+  from a link or the voice, and the next start comes back to the first tab, because the bar keeps no tab of it.
 - **`projects`, `calls`, `new` and `canvas` are not tabs.** They are views of the app with no tab in the bar, so a theme
   cannot take their ids.
 - **The native tab bar of iOS mirrors the routes** of a style that keeps it (`chrome: "native"`), with the names, the counts and the icons of the theme, in the order
