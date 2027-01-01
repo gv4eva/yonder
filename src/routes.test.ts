@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { DEFAULT_ROUTES, isView, routesOf, SCREENS } from "./routes";
+import { DEFAULT_ROUTES, homeTab, isView, routesOf, SCREENS, tabOfId } from "./routes";
 
 test("a theme with no tabs keeps the tabs of the default screen", () => {
   expect(routesOf(undefined)).toBe(DEFAULT_ROUTES);
@@ -92,4 +92,29 @@ test("a tab shows a page that the theme carries", () => {
     { id: "closed", screen: "closed", title: "Closed" },
     { id: "sneaky", screen: "agents" },
   ]);
+});
+
+test("home is the first tab, and a tab that the theme does not carry comes back to it", () => {
+  const routes = routesOf([
+    { id: "inbox", page: "inbox", title: "Inbox" },
+    { id: "archive", screen: "closed" },
+    { id: "apps", screen: "preview" },
+  ]);
+  expect(homeTab(routes)).toBe("inbox");
+  // A saved tab of the Agents view, which this theme does not carry, gives the first tab and not the Agents view.
+  expect(tabOfId(routes, "agents")).toBe("inbox");
+  expect(tabOfId(routes, "inbox")).toBe("inbox");
+  expect(tabOfId(routes, "ghost")).toBe("inbox");
+  // A view that the theme carries opens under the id of its own tab, and a panel keeps its id.
+  expect(tabOfId(routes, "closed")).toBe("archive");
+  expect(tabOfId(routes, "archive")).toBe("archive");
+  expect(["projects", "calls"].map((id) => tabOfId(routes, id))).toEqual(["projects", "calls"]);
+  // A view that the theme hides, such as the search, comes back to home.
+  expect(tabOfId(routes, "search")).toBe("inbox");
+  expect(tabOfId(routesOf([{ id: "find", screen: "search" }, { id: "closed" }]), "search")).toBe("find");
+  // The default screen keeps its bar, so each view is the tab of the same name.
+  expect(homeTab(DEFAULT_ROUTES)).toBe("agents");
+  expect(tabOfId(DEFAULT_ROUTES, "closed")).toBe("closed");
+  // The Agents view under another id is still the tab of its view, so a return to it lands there.
+  expect(tabOfId(routesOf([{ id: "work", screen: "agents" }, { id: "closed" }]), "agents")).toBe("work");
 });
