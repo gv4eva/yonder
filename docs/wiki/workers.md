@@ -129,9 +129,10 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
 - **The ACP host keeps the `usage_update` of a session, so a worker in another CLI shows the context that it uses and
   the size of its window, as a worker of Claude Code does.** The CLI reports both, the host writes them as a `usage`
   line of the log, and the worker reads the last one. A size of 0 is no window, because a window of 0 is a wrong number
-  and not a small one: the worker keeps the tokens and no window, and the app prints the tokens alone. A session has no
-  context before the first API call of its turn, because a CLI knows the tokens only after a request, so the head of a
-  new agent shows nothing for a moment.
+  and not a small one: the worker keeps the tokens and no window, and the app prints the tokens alone. A new session has
+  no context before the first API call of its first turn, because a CLI knows the tokens only after a request, so the
+  head of a new agent shows nothing for a moment. A later turn keeps the number of the turn before it until the first
+  update of the new one.
 
 ## herdr-core
 
