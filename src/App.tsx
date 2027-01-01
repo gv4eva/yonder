@@ -440,10 +440,8 @@ export function App() {
       .then((r) => r.json())
       .then((r: { id?: string; error?: string }) => {
         if (!r.id) return failed(r.error ?? "The task did not start.");
-        // A theme with no Agents tab keeps the tab of the card, and its page shows the agent (docs/wiki/screens.md).
-        if (!routes.some((rt) => rt.screen === "agents")) return;
         if (viewOf(viewRef.current.tab) === "agents" && selectedRef.current === ALL.path) setOpened(r.id);
-        else ((openNext.current = r.id), setSelected(ALL.path), setTab(tabOfScreen("agents")));
+        else ((openNext.current = r.id), setSelected(ALL.path), setTab(tabOfScreen("agents"), true));
       }, (e: Error) => failed(e.message));
   };
   const [workers, setWorkers] = useState<Worker[]>([]);
@@ -503,8 +501,9 @@ export function App() {
   // The tab of the bar that showed before the workspaces or the calls, so that a close goes back to it.
   const barTab = useRef(home);
   if (inBar(tab) && barTab.current !== tab) barTab.current = tab;
-  // A close of the workspaces goes back to the tab that it was opened from, else to home.
-  const closePanel = () => setTab(barTab.current);
+  // A close of the workspaces shows the agents of the picked one. A theme with no Agents tab goes back to the tab that
+  // the workspaces were opened from, else to home.
+  const closePanel = () => setTab(tabIds().includes(tabOfScreen("agents")) ? tabOfScreen("agents") : barTab.current);
   // A view that the theme hides, opened by a link, the voice or the search key: it has a panel, and no tab in the bar.
   const panels: Route[] = !inBar(tab) && isScreen(tab) ? [...routes, { id: tab, screen: tab }] : routes;
   // The number that a page tab sets on its tab (yonder.tab.badge), by the id of the tab.
@@ -587,7 +586,8 @@ export function App() {
   const library = useRef<HTMLInputElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
   // Grok's show_agent tool changes the tab and the project, and opens an agent at the same time.
-  const openNext = useRef(resumed.opened ?? "");
+  // A start on a page tab opens no saved chat: only a view and the calls can show it, and the bars wait under an open chat.
+  const openNext = useRef(viewOf(tab) || tab === "calls" ? (resumed.opened ?? "") : "");
   useEffect(() => {
     setOpened(openNext.current);
     openNext.current = "";
@@ -2731,10 +2731,10 @@ export function App() {
   useEffect(() => void ((openedAgent || settings || talkView) && (hold.dirty = true)), [!!openedAgent, settings, talkView]);
   // The starred projects of the rail and of the project switcher: All projects, Yonder, then the starred projects.
   const ring = list.filter((p) => p === ALL || p.pinned || p.starred);
-  // A pick of a project leaves the workspaces for the tab that they were opened from.
+  // A pick of a project leaves the workspaces. A key handler of the first render calls it too, so it reads the tab of now.
   const goProject = (p: Project) => {
     setSelected(p.path);
-    if (tab === "projects") setTab(barTab.current);
+    if (viewRef.current.tab === "projects") closePanel();
   };
   const projectMark = (p: Project) => (p === ALL ? <Icon name="folder" size={16} /> : <><span>{p.name.slice(0, 1).toUpperCase()}</span><Favicon path={p.path} draggable={false} loading="lazy" /></>);
   // ⌘D (projectKey of Settings › Keys) switches the project as ⌘Tab switches the app on the Mac: a hold of ⌘ shows the
@@ -3294,7 +3294,7 @@ export function App() {
     attach: attachFor,
     selectProject: (path: string) => {
       setSelected(list.some((p) => p.path === path) ? path : ALL.path);
-      if (tab === "projects") setTab(barTab.current);
+      if (tab === "projects") closePanel();
     },
   });
   // The front ends hear each change of the agents (`mice`) and the call (src/api.ts).
