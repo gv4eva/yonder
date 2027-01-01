@@ -43,7 +43,12 @@ new acp.AgentSideConnection(
       const update = (u: acp.SessionUpdate) => client.sessionUpdate({ sessionId: p.sessionId, update: u });
       let stopped = false;
       stops.set(p.sessionId, () => (stopped = true));
-      await update({ sessionUpdate: "usage_update", size: 200_000, used: 32_000 });
+      // The context in use, as Hermes and Zed's indicator report it: the size of the window and the tokens used. A
+      // prompt with ZEROSIZE reports a size of 0, which is no window. A turn reports the use twice, as a real CLI does
+      // after each request, so the last one must win.
+      const use = (size: number, used: number) => update({ sessionUpdate: "usage_update", size, used });
+      if (text.includes("ZEROSIZE")) await use(0, 12_000);
+      else await use(200_000, 32_000);
       await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "I read " } });
       await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "the README." } });
       await update({ sessionUpdate: "tool_call", toolCallId: "call-1", title: "Run", kind: "execute", status: "pending", rawInput: {} });
@@ -51,6 +56,8 @@ new acp.AgentSideConnection(
       await update({ sessionUpdate: "tool_call_update", toolCallId: "call-1", status: "completed" });
       for (let i = 0; i < (text.includes("SLOW") ? 40 : 1) && !stopped; i++) await Bun.sleep(150);
       if (stopped) return { stopReason: "cancelled" };
+      // A second request in the same turn reports the use again: the last one is the number that the worker keeps.
+      if (!text.includes("ZEROSIZE")) await use(200_000, 48_000);
       await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "The README title is fixed." } });
       return { stopReason: "end_turn" };
     },

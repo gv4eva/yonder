@@ -153,6 +153,18 @@ async function until(id: string, status: string, seconds: number) {
   }
   throw new Error(`FAIL: agent ${id} is not ${status} after ${seconds} seconds: ${JSON.stringify(await agent(id))}`);
 }
+// Sends a message and waits for the end of the turn that it starts. The status alone would return at once: a worker that
+// is done stays done for a moment after the message. The start of the new turn tells the two apart.
+async function turn(id: string, message: string, seconds = 15) {
+  const before = (await agent(id)).startedAt;
+  await call("message_worker", { worker: id, message });
+  for (let i = 0; i < seconds * 4; i++) {
+    const w = await agent(id);
+    if (w?.status === "done" && w.startedAt > before) return w;
+    await Bun.sleep(250);
+  }
+  throw new Error(`FAIL: agent ${id} did not answer "${message}": ${JSON.stringify(await agent(id))}`);
+}
 
 try {
   await connect();
@@ -174,7 +186,8 @@ try {
   const done = await until(id, "done", 15);
   assert(/README title is fixed/.test(done.result), "the agent is done with the last text as its result");
   const measured = await agent(id);
-  assert(measured.context?.used === 32_000 && measured.context?.window === 200_000, "the usage update of the session gives the context of the worker");
+  // The turn reports the use twice, 32k and then 48k: the worker keeps the last one, as the number of its last request.
+  assert(measured.context?.used === 48_000 && measured.context?.window === 200_000, "the last usage update of the session gives the context of the worker");
 
   await call("message_worker", { worker: id, message: "Add a test" });
   await until(id, "done", 15);
@@ -279,6 +292,21 @@ try {
   db.close();
   await call("remove_worker", { worker: hermes.id });
   await call("remove_worker", { worker: named.id });
+
+  // The context that a Hermes agent uses: its ACP server sends a `usage_update` with the size of the window and the
+  // tokens of its last request, the same update as Zed's context indicator. The last one of a turn is the number that
+  // the worker keeps. A size of 0 is no window, because 0 is a wrong window and not a small one, so the record keeps the
+  // tokens alone; the update is required to carry a size, so no size at all cannot reach the bridge.
+  const ctx = await call("start_worker", { project, task: "Read the README", name: "Context", cli: "hermes" });
+  const first = await until(ctx.id, "done", 15);
+  assert(first.context?.used === 48_000 && first.context?.window === 200_000, "a Hermes agent carries the tokens in use and the size of its window after its first turn");
+  await call("remove_worker", { worker: ctx.id });
+  const zero = await call("start_worker", { project, task: "ZEROSIZE read the README", name: "No window", cli: "hermes" });
+  const noWindow = await until(zero.id, "done", 15);
+  assert(noWindow.context?.used === 12_000 && noWindow.context?.window === undefined, "a usage update with a size of 0 keeps the tokens, and gives no window");
+  const later = await turn(zero.id, "Read it again");
+  assert(later.context?.used === 48_000 && later.context?.window === 200_000, "a later turn gives the window that the first one did not");
+  await call("remove_worker", { worker: zero.id });
   // An ACP error that the agent did not catch gives its details, not only "Internal error" (Sentry YONDER-1G).
   mkdirSync(join(home, "broken"));
   const broken = await call("start_worker", { project: join(home, "broken"), task: "Fix it", name: "Fix it", cli: "hermes" }).then(() => "", (e) => (e as Error).message);
