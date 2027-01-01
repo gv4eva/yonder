@@ -199,7 +199,7 @@ const lists = await Promise.all(
 
 A chat of another computer comes from its own bridge, so show the same turns as one here:
 `await yonder.host(name).api("/conversation", { worker: id })`. A computer that is asleep gives
-no answer, so catch the error and show a line for it. A computer that the user hid in the Show
+no answer in 8 seconds, so catch the error and show a line for it. A computer that the user hid in the Show
 list is not in the list, so its agents stay off the page.
 
 ## The phone and the tools

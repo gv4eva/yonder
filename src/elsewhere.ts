@@ -54,7 +54,16 @@ function linkOf(p: Pairing) {
 // so the Mac asks them through its own bridge, and the name of a computer is its key. Thus each Mac shows the other
 // environments too, not only the phone.
 const viaBridge = (args: Record<string, unknown>) => callTool("other_computer", args).then((t) => JSON.parse(t));
-const within = <T,>(p: Promise<T>) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error("timeout")), PEER_READ_MS))]);
+// A read of another computer ends after PEER_READ_MS, as the app's own lists do: a computer that is asleep gives no
+// answer, and a page shows a line for it instead of waiting the two minutes of a request on a link (src/link.ts). The
+// timer stops with the answer, so a call that came back leaves none behind.
+// shortcut: a chat that a slow link would give in more than 8 seconds fails too, as the app's own read of another
+// computer already does.
+const within = <T,>(p: Promise<T>, why = "timeout") =>
+  new Promise<T>((ok, no) => {
+    const timer = setTimeout(() => no(new Error(why)), PEER_READ_MS);
+    p.then((v) => (clearTimeout(timer), ok(v)), (e) => (clearTimeout(timer), no(e)));
+  });
 
 // The other computers of this device, for the environment dropdown of the title bar. `all` also gives the hidden ones.
 export async function computers(all = false): Promise<{ mac: string; name: string }[]> {
@@ -271,7 +280,8 @@ export function reach(mac: string) {
 // of that bridge, such as "/conversation", and `args` go in its query. A path of "/mcp" runs a tool there, with
 // `{ tool, args }`, so a page reads the agents of another computer with `list_workers`. The page names the path in
 // `calls` of its theme.json, and the tool in `tools`, in src/OwnScreen.tsx. The answer is the value of the bridge, and a
-// refusal of the bridge goes to the page as its message.
+// refusal of the bridge goes to the page as its message. A computer that gives no answer in PEER_READ_MS fails the call,
+// so a page catches it and shows a line.
 // Only these paths: the link of a phone also reaches paths that no page may read, such as /token with the key of a voice
 // provider, and the files of /media.
 const HOST_PATHS = ["/mcp", "/conversation", "/summary", "/commands", "/subagents", "/tool", "/version", "/claude-usage"];
@@ -290,7 +300,7 @@ export async function hostApi(name: string, path: string, args: Record<string, u
     const tool = String(args.tool ?? "");
     if (!tool) throw new Error(`A call of /mcp on another computer names its tool, as { tool: "list_workers" }.`);
     const given = args.args && typeof args.args === "object" && !Array.isArray(args.args) ? (args.args as Record<string, unknown>) : {};
-    const text = String(await within(reach(await to()).call(tool, given)));
+    const text = String(await within(reach(await to()).call(tool, given), `${name} did not answer.`));
     try {
       return JSON.parse(text);
     } catch {
@@ -301,7 +311,9 @@ export async function hostApi(name: string, path: string, args: Record<string, u
     .filter(([, v]) => v !== undefined && v !== null && v !== "")
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
     .join("&");
-  const res = await reach(await to()).fetch(query ? `${p}?${query}` : p);
+  // A computer that is asleep gives no answer, and a page shows a line for it: the call ends in PEER_READ_MS, as the
+  // app's own polls of another computer do, and not in the two minutes that a request on a link waits (src/link.ts).
+  const res = await within(reach(await to()).fetch(query ? `${p}?${query}` : p), `${name} did not answer.`);
   const text = await res.text();
   if (!res.ok) throw new Error(text.trim() || `The computer answered ${res.status}.`);
   try {

@@ -131,8 +131,10 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
   is not one of them. The path is one of `HOST_PATHS`, which hold the agents and their chats: the link of a phone
   also reaches paths with keys and files, such as `/token` and `/media`, and no page may read them. A path of `/mcp` runs
   a tool there: a page reads `list_workers` of another computer, and names the path in `calls` and the
-  tool in `tools`. Limit: a Mac's list has no computer in use, because no path of a bridge that a page may reach gives
-  the name of the computer itself, so its page reads this computer with `yonder.mice`.
+  tool in `tools`. A call of a page ends after 8 seconds (`PEER_READ_MS`, `within` in `src/elsewhere.ts`), as the app's
+  own poll of another computer does, so a page shows a line for a computer that is asleep instead of waiting the two
+  minutes that a request on a link keeps (`src/link.ts`). Limit: a Mac's list has no computer in use, because no path of
+  a bridge that a page may reach gives the name of the computer itself, so its page reads this computer with `yonder.mice`.
 - **The default screen uses the same API.** So a new feature reaches each front end. `bun src/api-check.ts` counts
   the direct calls left in the default screen. The count is 0, and the check fails when it rises.
 - **A page is 4 MB or less, and 1 MB or less when gzipped.** The relay sends one answer in one frame of 1 MiB.
